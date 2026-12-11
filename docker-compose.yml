@@ -134,6 +134,8 @@ services:
     volumes:
       - .:/var/www/html
       - node_modules:/var/www/html/node_modules
+      # Ziggy's JS helpers are imported from vendor/ (tsc, SSR build): read-only share of the PHP vendor volume.
+      - vendor:/var/www/html/vendor:ro
     ports:
       - "127.0.0.1:${FORWARD_VITE_PORT:-5173}:5173"
     command: >

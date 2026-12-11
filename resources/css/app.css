@@ -1,3 +1,64 @@
+@import '@fontsource-variable/inter';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 249 250 251; /* gray-50 */
+        --foreground: 15 23 42; /* slate-900 */
+        --surface: 255 255 255;
+        --surface-muted: 243 244 246; /* gray-100 */
+        --muted: 241 245 249; /* slate-100 */
+        --muted-foreground: 100 116 139; /* slate-500 */
+        --border: 226 232 240; /* slate-200 */
+        --ring: 79 70 229; /* indigo-600 */
+        --primary: 79 70 229; /* indigo-600 */
+        --primary-hover: 67 56 202; /* indigo-700 */
+        --primary-foreground: 255 255 255;
+        --primary-soft: 238 242 255; /* indigo-50 */
+        --destructive: 220 38 38;
+        --destructive-foreground: 255 255 255;
+        --success: 22 163 74;
+        --warning: 217 119 6;
+        --shadow: 15 23 42;
+        color-scheme: light;
+    }
+
+    .dark {
+        --background: 2 6 23; /* slate-950 */
+        --foreground: 241 245 249; /* slate-100 */
+        --surface: 15 23 42; /* slate-900 */
+        --surface-muted: 30 41 59; /* slate-800 */
+        --muted: 30 41 59;
+        --muted-foreground: 148 163 184; /* slate-400 */
+        --border: 51 65 85; /* slate-700 */
+        --ring: 129 140 248; /* indigo-400 */
+        --primary: 99 102 241; /* indigo-500 */
+        --primary-hover: 129 140 248;
+        --primary-foreground: 255 255 255;
+        --primary-soft: 30 27 75; /* indigo-950 */
+        --destructive: 239 68 68;
+        --destructive-foreground: 255 255 255;
+        --success: 74 222 128;
+        --warning: 251 191 36;
+        --shadow: 0 0 0;
+        color-scheme: dark;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+
+    :focus-visible {
+        @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, ::before, ::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}

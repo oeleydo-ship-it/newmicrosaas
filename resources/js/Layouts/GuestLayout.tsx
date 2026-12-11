@@ -1,19 +1,17 @@
-import ApplicationLogo from '@/Components/ApplicationLogo';
-import { Link } from '@inertiajs/react';
 import { PropsWithChildren } from 'react';
+import PublicLayout from './PublicLayout';
 
+/**
+ * Auth pages. The card stays light in both themes (`bg-white text-gray-900`)
+ * because the legacy Breeze form components are light-only; restyle them with
+ * the ui/* primitives when the auth pages are next revisited.
+ */
 export default function Guest({ children }: PropsWithChildren) {
     return (
-        <div className="flex min-h-screen flex-col items-center bg-gray-100 pt-6 sm:justify-center sm:pt-0">
-            <div>
-                <Link href="/">
-                    <ApplicationLogo className="h-20 w-20 fill-current text-gray-500" />
-                </Link>
+        <PublicLayout>
+            <div className="mx-auto flex w-full max-w-md px-4 py-12 sm:py-16">
+                <div className="w-full rounded-lg border border-border bg-white px-6 py-6 text-gray-900 shadow-card">{children}</div>
             </div>
-
-            <div className="mt-6 w-full overflow-hidden bg-white px-6 py-4 shadow-md sm:max-w-md sm:rounded-lg">
-                {children}
-            </div>
-        </div>
+        </PublicLayout>
     );
 }
