@@ -1,0 +1,120 @@
+<?php
+
+use App\Domain\Identity\Models\Profile;
+use App\Domain\Identity\Models\Role;
+use App\Models\User;
+use Database\Seeders\DevSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Gate;
+
+function userWithRole(string $role, bool $verified = true): User
+{
+    $user = $verified ? User::factory()->create() : User::factory()->unverified()->create();
+    $user->assignRole($role);
+
+    return $user;
+}
+
+test('seeder creates the five roles idempotently', function () {
+    $this->seed(RoleSeeder::class);
+
+    expect(Role::pluck('slug')->sort()->values()->all())
+        ->toBe(['admin', 'moderator', 'product_owner', 'super_admin', 'user']);
+});
+
+test('user has role helpers', function () {
+    $user = userWithRole('moderator');
+
+    expect($user->hasRole('moderator'))->toBeTrue()
+        ->and($user->hasRole('admin'))->toBeFalse()
+        ->and($user->hasAnyRole(['admin', 'moderator']))->toBeTrue();
+});
+
+test('permissions are resolved through roles and gates', function () {
+    $moderator = userWithRole('moderator');
+    $user = userWithRole('user');
+
+    expect($moderator->can('moderation.review'))->toBeTrue()
+        ->and($moderator->can('admin.settings'))->toBeFalse()
+        ->and($user->can('moderation.review'))->toBeFalse()
+        ->and($user->can('products.submit'))->toBeTrue();
+});
+
+test('super admin passes every gate', function () {
+    $super = userWithRole('super_admin');
+
+    expect($super->can('admin.settings'))->toBeTrue()
+        ->and(Gate::forUser($super)->allows('anything.at.all'))->toBeTrue();
+});
+
+test('moderator cannot access admin settings', function () {
+    $this->actingAs(userWithRole('moderator'))
+        ->get('/admin/settings')
+        ->assertForbidden();
+});
+
+test('admin can access admin dashboard', function () {
+    $this->actingAs(userWithRole('admin'))
+        ->get('/admin')
+        ->assertOk();
+});
+
+test('moderator can access moderation area but regular user cannot', function () {
+    $this->actingAs(userWithRole('moderator'))->get('/moderation')->assertOk();
+    $this->actingAs(userWithRole('user'))->get('/moderation')->assertForbidden();
+});
+
+test('guests are redirected to login from admin', function () {
+    $this->get('/admin')->assertRedirect('/login');
+});
+
+test('email unverified user cannot submit', function () {
+    $this->actingAs(userWithRole('user', verified: false))
+        ->post('/submit')
+        ->assertRedirect('/verify-email');
+});
+
+test('verified user can submit', function () {
+    $this->actingAs(userWithRole('user'))
+        ->post('/submit')
+        ->assertNoContent();
+});
+
+test('registration assigns the user role and creates a profile', function () {
+    $this->post('/register', [
+        'name' => 'New Person',
+        'email' => 'new@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertRedirect();
+
+    $user = User::where('email', 'new@example.com')->firstOrFail();
+
+    expect($user->hasRole('user'))->toBeTrue()
+        ->and($user->hasRole('admin'))->toBeFalse()
+        ->and($user->profile)->toBeInstanceOf(Profile::class)
+        ->and($user->profile->username)->not->toBeEmpty();
+});
+
+test('profile usernames are unique', function () {
+    $a = User::factory()->create();
+    $b = User::factory()->create();
+    $a->profile()->create(['username' => 'same']);
+
+    expect(fn () => $b->profile()->create(['username' => 'same']))
+        ->toThrow(QueryException::class);
+});
+
+test('profile exposes privacy flags defaulting to public', function () {
+    $profile = User::factory()->create()->profile()->create(['username' => 'jane', 'links' => ['https://example.com']]);
+
+    expect($profile->fresh()->is_public)->toBeTrue()
+        ->and($profile->fresh()->show_email)->toBeFalse()
+        ->and($profile->fresh()->links)->toBe(['https://example.com']);
+});
+
+test('dev seeder does not run outside local', function () {
+    expect(app()->environment('local'))->toBeFalse();
+    $this->seed(DevSeeder::class);
+    expect(User::whereHas('roles', fn ($q) => $q->where('slug', 'super_admin'))->count())->toBe(0);
+});

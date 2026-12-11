@@ -83,3 +83,14 @@ test('correct password must be provided to delete account', function () {
 
     $this->assertNotNull($user->fresh());
 });
+
+test('deleting an account also removes its profile and role assignments', function () {
+    $user = User::factory()->create();
+    $user->assignRole('user');
+    $user->profile()->create(['username' => 'goner']);
+
+    $this->actingAs($user)->delete('/profile', ['password' => 'password'])->assertRedirect('/');
+
+    $this->assertDatabaseMissing('profiles', ['username' => 'goner']);
+    $this->assertDatabaseMissing('role_user', ['user_id' => $user->id]);
+});

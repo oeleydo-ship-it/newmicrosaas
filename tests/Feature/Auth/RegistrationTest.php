@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
+
 test('registration screen can be rendered', function () {
     $response = $this->get('/register');
 
@@ -16,4 +20,20 @@ test('new users can register', function () {
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('registration sends a verification notification and gates dashboard until verified', function () {
+    Notification::fake();
+
+    $this->post('/register', [
+        'name' => 'Verify Me',
+        'email' => 'verify@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $user = User::where('email', 'verify@example.com')->firstOrFail();
+    Notification::assertSentTo($user, VerifyEmail::class);
+
+    $this->get('/dashboard')->assertRedirect('/verify-email');
 });
