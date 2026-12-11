@@ -1,0 +1,173 @@
+x-php: &php
+  build:
+    context: ./docker/php
+  image: aidirectory-php
+  working_dir: /var/www/html
+  volumes:
+    - .:/var/www/html
+    - vendor:/var/www/html/vendor
+    - node_modules_php:/var/www/html/node_modules
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  networks: [default]
+
+services:
+  app:
+    <<: *php
+    container_name: aidirectory-app
+    ports:
+      - "${FORWARD_APP_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",8000)?0:1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    command: >
+      sh -c "if [ -f vendor/autoload.php ]; then php artisan serve --host=0.0.0.0 --port=8000; else sleep infinity; fi"
+
+  queue:
+    <<: *php
+    container_name: aidirectory-queue
+    command: >
+      sh -c "if [ -d vendor/laravel/horizon ]; then php artisan horizon; else sleep infinity; fi"
+    healthcheck:
+      test: ["CMD-SHELL", "true"]
+      interval: 30s
+
+  scheduler:
+    <<: *php
+    container_name: aidirectory-scheduler
+    command: >
+      sh -c "if [ -f vendor/autoload.php ]; then php artisan schedule:work; else sleep infinity; fi"
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: aidirectory-postgres
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-aidirectory}
+      POSTGRES_USER: ${DB_USERNAME:-aidirectory}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${FORWARD_DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-aidirectory} -d ${DB_DATABASE:-aidirectory}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aidirectory-redis
+    volumes:
+      - redisdata:/data
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: aidirectory-meilisearch
+    environment:
+      MEILI_MASTER_KEY: ${MEILISEARCH_KEY:-dev-master-key-change-me}
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - meilidata:/meili_data
+    ports:
+      - "${FORWARD_MEILISEARCH_PORT:-7700}:7700"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # MinIO (S3-compatible). The official minio/minio image is no longer published on Docker Hub,
+  # so the bitnamilegacy mirror is used for local dev. MINIO_DEFAULT_BUCKETS creates the bucket on boot.
+  minio:
+    image: bitnamilegacy/minio:latest
+    container_name: aidirectory-minio
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:-minioadmin}
+      MINIO_DEFAULT_BUCKETS: ${AWS_BUCKET:-aidirectory}
+    volumes:
+      - miniodata:/bitnami/minio/data
+    ports:
+      - "${FORWARD_MINIO_PORT:-9000}:9000"
+      - "${FORWARD_MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: aidirectory-mailpit
+    ports:
+      - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+      - "${FORWARD_MAILPIT_PORT:-1025}:1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  node:
+    image: node:22-bookworm-slim
+    container_name: aidirectory-node
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - node_modules:/var/www/html/node_modules
+    ports:
+      - "${FORWARD_VITE_PORT:-5173}:5173"
+    command: >
+      sh -c "if [ -f package.json ]; then npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0; else sleep infinity; fi"
+    healthcheck:
+      test: ["CMD-SHELL", "true"]
+      interval: 30s
+
+  # Filtered egress proxy: the only route out of the internal network for the screenshot service.
+  # Placeholder tinyproxy-style stub; real allow/deny filtering is implemented in Task 9.
+  egress-proxy:
+    image: ubuntu/squid:latest
+    container_name: aidirectory-egress-proxy
+    networks: [default, screenshot_internal]
+
+  screenshot:
+    build:
+      context: ./docker/screenshot
+    container_name: aidirectory-screenshot
+    environment:
+      HTTP_PROXY: http://egress-proxy:3128
+      HTTPS_PROXY: http://egress-proxy:3128
+    networks: [screenshot_internal]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  default:
+  screenshot_internal:
+    internal: true
+
+volumes:
+  vendor:
+  node_modules:
+  node_modules_php:
+  pgdata:
+  redisdata:
+  meilidata:
+  miniodata:

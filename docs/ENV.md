@@ -1,0 +1,71 @@
+# Environment variables
+
+Every variable in `.env.example`. Copy it to `.env` and run `php artisan key:generate` (inside the `app` container). Defaults point at the docker compose services.
+
+Note: docker compose does not inject `.env` into the PHP containers; Laravel reads it from the bind-mounted project root. Compose itself reads `.env` for `${...}` substitution (ports, DB/MinIO/Meilisearch credentials).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `APP_NAME` | `"AI SaaS Directory"` | Application display name (also used for mail from-name and VITE_APP_NAME). |
+| `APP_ENV` | `local` | Runtime environment (`local`, `testing`, `production`). |
+| `APP_KEY` | `` | Encryption key. Generate with `php artisan key:generate`; never commit. |
+| `APP_DEBUG` | `true` | Show detailed errors. Must be `false` in production. |
+| `APP_URL` | `http://localhost:8000` | Public base URL of the app. |
+| `APP_LOCALE` | `en` | Default locale. |
+| `APP_FALLBACK_LOCALE` | `en` | Fallback locale. |
+| `APP_FAKER_LOCALE` | `en_US` | Locale used by Faker factories/seeders. |
+| `APP_MAINTENANCE_DRIVER` | `file` | Maintenance mode driver (`file` or `cache`). |
+| `BCRYPT_ROUNDS` | `12` | Bcrypt cost factor for password hashing. |
+| `LOG_CHANNEL` | `stack` | Default log channel. |
+| `LOG_STACK` | `single` | Channels in the `stack` channel. |
+| `LOG_DEPRECATIONS_CHANNEL` | `null` | Channel for deprecation warnings (`null` disables). |
+| `LOG_LEVEL` | `debug` | Minimum log level. |
+| `DB_CONNECTION` | `pgsql` | Database driver. PostgreSQL (`pgsql`) is the source of truth. |
+| `DB_HOST` | `postgres` | Postgres host (docker service `postgres`). |
+| `DB_PORT` | `5432` | Postgres port inside the network. |
+| `DB_DATABASE` | `aidirectory` | Database name. Tests use `<DB_DATABASE>_test` (created by `docker/postgres/init`). |
+| `DB_USERNAME` | `aidirectory` | Postgres user (also seeds the postgres container). |
+| `DB_PASSWORD` | `secret` | Postgres password (also seeds the postgres container). Change outside dev. |
+| `SESSION_DRIVER` | `redis` | Session store (`redis`). |
+| `SESSION_LIFETIME` | `120` | Session lifetime in minutes. |
+| `SESSION_ENCRYPT` | `false` | Encrypt session payloads. |
+| `SESSION_PATH` | `/` | Session cookie path. |
+| `SESSION_DOMAIN` | `null` | Session cookie domain (`null` = current host). |
+| `BROADCAST_CONNECTION` | `log` | Broadcast driver (`log` until realtime is added). |
+| `FILESYSTEM_DISK` | `s3` | Default filesystem disk (`s3` = MinIO locally). |
+| `QUEUE_CONNECTION` | `redis` | Queue backend (`redis`, processed by Horizon). |
+| `CACHE_STORE` | `redis` | Cache store (`redis`). |
+| `CACHE_PREFIX` | `aidirectory` | Prefix for cache keys. |
+| `REDIS_CLIENT` | `phpredis` | PHP Redis client (`phpredis`). |
+| `REDIS_HOST` | `redis` | Redis host (docker service `redis`). |
+| `REDIS_PASSWORD` | `null` | Redis password (`null` = none). |
+| `REDIS_PORT` | `6379` | Redis port. |
+| `MAIL_MAILER` | `smtp` | Mail transport (`smtp` to Mailpit locally). |
+| `MAIL_SCHEME` | `null` | SMTP scheme (`null` = plain). |
+| `MAIL_HOST` | `mailpit` | SMTP host (docker service `mailpit`). |
+| `MAIL_PORT` | `1025` | SMTP port. |
+| `MAIL_USERNAME` | `null` | SMTP username. |
+| `MAIL_PASSWORD` | `null` | SMTP password. |
+| `MAIL_FROM_ADDRESS` | `"hello@example.com"` | Default from address. |
+| `MAIL_FROM_NAME` | `"${APP_NAME}"` | Default from name. |
+| `AWS_ACCESS_KEY_ID` | `minioadmin` | S3/MinIO access key (also the MinIO root user locally). |
+| `AWS_SECRET_ACCESS_KEY` | `minioadmin` | S3/MinIO secret key (also the MinIO root password locally). |
+| `AWS_DEFAULT_REGION` | `us-east-1` | S3 region. |
+| `AWS_BUCKET` | `aidirectory` | Bucket name (auto-created in MinIO). |
+| `AWS_ENDPOINT` | `http://minio:9000` | S3 endpoint used by the app (docker service `minio`). |
+| `AWS_URL` | `http://localhost:9000/aidirectory` | Public URL prefix for stored objects. |
+| `AWS_USE_PATH_STYLE_ENDPOINT` | `true` | Path-style addressing; required for MinIO. |
+| `SCOUT_DRIVER` | `meilisearch` | Laravel Scout search driver (`meilisearch`). |
+| `MEILISEARCH_HOST` | `http://meilisearch:7700` | Meilisearch URL (docker service `meilisearch`). |
+| `MEILISEARCH_KEY` | `dev-master-key-change-me` | Meilisearch master key (also seeds the container). Change outside dev. |
+| `SCREENSHOT_SERVICE_URL` | `http://screenshot:3000` | Internal URL of the screenshot service (placeholder until Task 9). |
+| `VITE_APP_NAME` | `"${APP_NAME}"` | App name exposed to the frontend bundle. |
+| `FORWARD_APP_PORT` | `8000` | Host port for the app (container 8000). |
+| `FORWARD_VITE_PORT` | `5173` | Host port for the Vite dev server. |
+| `FORWARD_DB_PORT` | `5432` | Host port for Postgres. |
+| `FORWARD_REDIS_PORT` | `6379` | Host port for Redis. |
+| `FORWARD_MEILISEARCH_PORT` | `7700` | Host port for Meilisearch. |
+| `FORWARD_MINIO_PORT` | `9000` | Host port for the MinIO S3 API. |
+| `FORWARD_MINIO_CONSOLE_PORT` | `9001` | Host port for the MinIO console. |
+| `FORWARD_MAILPIT_PORT` | `1025` | Host port for Mailpit SMTP. |
+| `FORWARD_MAILPIT_DASHBOARD_PORT` | `8025` | Host port for the Mailpit web UI. |
