@@ -1,9 +1,12 @@
 <?php
 
+use App\Domain\Identity\Models\Permission;
 use App\Domain\Identity\Models\Profile;
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DevSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Gate;
 
@@ -117,4 +120,37 @@ test('dev seeder does not run outside local', function () {
     expect(app()->environment('local'))->toBeFalse();
     $this->seed(DevSeeder::class);
     expect(User::whereHas('roles', fn ($q) => $q->where('slug', 'super_admin'))->count())->toBe(0);
+});
+
+test('dev seeder creates the super admin in local', function () {
+    app()->detectEnvironment(fn () => 'local');
+
+    $this->seed(DevSeeder::class);
+    $this->seed(DevSeeder::class);
+
+    $admin = User::where('email', 'superadmin@example.test')->firstOrFail();
+    expect($admin->hasRole('super_admin'))->toBeTrue()
+        ->and(User::count())->toBe(1);
+});
+
+test('database seeder is idempotent and seeds all roles', function () {
+    $this->seed(DatabaseSeeder::class);
+    $counts = [Role::count(), Permission::count(), User::count()];
+    $this->seed(DatabaseSeeder::class);
+
+    expect(Role::count())->toBe(5)
+        ->and([Role::count(), Permission::count(), User::count()])->toBe($counts);
+});
+
+test('provisioning failure leaves no user row behind', function () {
+    Role::where('slug', 'user')->delete();
+
+    $this->post('/register', [
+        'name' => 'Orphan',
+        'email' => 'orphan@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    expect(User::where('email', 'orphan@example.com')->exists())->toBeFalse();
 });

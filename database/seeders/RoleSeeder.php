@@ -18,6 +18,8 @@ class RoleSeeder extends Seeder
     ];
 
     /**
+     * Route access uses role middleware; these permissions are for finer abilities later.
+     *
      * Permissions per role. Super Admin bypasses all gates (see AppServiceProvider)
      * and is also granted every permission here for completeness.
      *
