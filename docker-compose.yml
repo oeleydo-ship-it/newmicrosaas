@@ -1,3 +1,7 @@
+# LOCAL DEVELOPMENT ONLY. Do not use this file in production: services use default credentials,
+# Redis has no password, and the images/settings are not hardened. All published ports are bound to
+# 127.0.0.1 so they are not reachable from other machines.
+
 x-php: &php
   build:
     context: ./docker/php
@@ -17,7 +21,7 @@ services:
     <<: *php
     container_name: aidirectory-app
     ports:
-      - "${FORWARD_APP_PORT:-8000}:8000"
+      - "127.0.0.1:${FORWARD_APP_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",8000)?0:1);'"]
       interval: 10s
@@ -53,7 +57,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "${FORWARD_DB_PORT:-5432}:5432"
+      - "127.0.0.1:${FORWARD_DB_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-aidirectory} -d ${DB_DATABASE:-aidirectory}"]
       interval: 5s
@@ -66,7 +70,7 @@ services:
     volumes:
       - redisdata:/data
     ports:
-      - "${FORWARD_REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${FORWARD_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -83,17 +87,18 @@ services:
     volumes:
       - meilidata:/meili_data
     ports:
-      - "${FORWARD_MEILISEARCH_PORT:-7700}:7700"
+      - "127.0.0.1:${FORWARD_MEILISEARCH_PORT:-7700}:7700"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # MinIO (S3-compatible). The official minio/minio image is no longer published on Docker Hub,
-  # so the bitnamilegacy mirror is used for local dev. MINIO_DEFAULT_BUCKETS creates the bucket on boot.
+  # MinIO (S3-compatible). DEV-ONLY STAND-IN: bitnamilegacy/minio is an unmaintained legacy image (pinned);
+  # the official minio/minio image is no longer published on Docker Hub. Production must use real S3 or a
+  # maintained S3-compatible image. MINIO_DEFAULT_BUCKETS creates the bucket on boot.
   minio:
-    image: bitnamilegacy/minio:latest
+    image: bitnamilegacy/minio:2025.5.24
     container_name: aidirectory-minio
     environment:
       MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minioadmin}
@@ -102,8 +107,8 @@ services:
     volumes:
       - miniodata:/bitnami/minio/data
     ports:
-      - "${FORWARD_MINIO_PORT:-9000}:9000"
-      - "${FORWARD_MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${FORWARD_MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${FORWARD_MINIO_CONSOLE_PORT:-9001}:9001"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live"]
       interval: 5s
@@ -111,11 +116,11 @@ services:
       retries: 10
 
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.29.7
     container_name: aidirectory-mailpit
     ports:
-      - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
-      - "${FORWARD_MAILPIT_PORT:-1025}:1025"
+      - "127.0.0.1:${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+      - "127.0.0.1:${FORWARD_MAILPIT_PORT:-1025}:1025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -130,7 +135,7 @@ services:
       - .:/var/www/html
       - node_modules:/var/www/html/node_modules
     ports:
-      - "${FORWARD_VITE_PORT:-5173}:5173"
+      - "127.0.0.1:${FORWARD_VITE_PORT:-5173}:5173"
     command: >
       sh -c "if [ -f package.json ]; then npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0; else sleep infinity; fi"
     healthcheck:
@@ -138,9 +143,9 @@ services:
       interval: 30s
 
   # Filtered egress proxy: the only route out of the internal network for the screenshot service.
-  # Placeholder tinyproxy-style stub; real allow/deny filtering is implemented in Task 9.
+  # Placeholder squid proxy (default config); real allow/deny filtering is implemented in Task 9.
   egress-proxy:
-    image: ubuntu/squid:latest
+    image: ubuntu/squid:6.13-25.04_beta
     container_name: aidirectory-egress-proxy
     networks: [default, screenshot_internal]
 

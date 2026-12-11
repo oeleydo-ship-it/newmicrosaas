@@ -1,5 +1,7 @@
 # Environment variables
 
+> **Local development only.** These defaults (database password, MinIO keys, Meilisearch master key, passwordless Redis) are dev credentials for `docker-compose.yml`, which binds all ports to 127.0.0.1. Never reuse them in production; set strong secrets and use managed/hardened services there.
+
 Every variable in `.env.example`. Copy it to `.env` and run `php artisan key:generate` (inside the `app` container). Defaults point at the docker compose services.
 
 Note: docker compose does not inject `.env` into the PHP containers; Laravel reads it from the bind-mounted project root. Compose itself reads `.env` for `${...}` substitution (ports, DB/MinIO/Meilisearch credentials).
@@ -69,3 +71,11 @@ Note: docker compose does not inject `.env` into the PHP containers; Laravel rea
 | `FORWARD_MINIO_CONSOLE_PORT` | `9001` | Host port for the MinIO console. |
 | `FORWARD_MAILPIT_PORT` | `1025` | Host port for Mailpit SMTP. |
 | `FORWARD_MAILPIT_DASHBOARD_PORT` | `8025` | Host port for the Mailpit web UI. |
+
+## Test database
+
+`aidirectory_test` (used by `php artisan test`) is created by `docker/postgres/init/01-test-db.sh` only when the `pgdata` volume is fresh. On an existing volume create it with:
+
+```
+docker compose exec postgres psql -U aidirectory -d aidirectory -c "CREATE DATABASE aidirectory_test OWNER aidirectory;"
+```
