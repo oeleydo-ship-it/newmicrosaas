@@ -253,6 +253,7 @@ it('never exposes owner_id or status in directory or detail props', function () 
     $detail = $this->get("/products/{$p->slug}")->viewData('page')['props'];
 
     foreach ([$card, $detail['product']] as $arr) {
-        expect($arr)->not->toHaveKeys(['owner_id', 'status']);
+        expect($arr)->not->toHaveKey('owner_id');
+        expect($arr)->not->toHaveKey('status');
     }
 });
