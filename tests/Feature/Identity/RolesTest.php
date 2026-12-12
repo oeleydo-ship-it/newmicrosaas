@@ -148,7 +148,8 @@ test('dev seeder creates the super admin in local', function () {
 
     $admin = User::where('email', 'superadmin@example.test')->firstOrFail();
     expect($admin->hasRole('super_admin'))->toBeTrue()
-        ->and(User::count())->toBe(1);
+        ->and(User::where('email', 'member@example.test')->firstOrFail()->hasRole('user'))->toBeTrue()
+        ->and(User::count())->toBe(2); // super admin + the verified dev member used by the e2e
 });
 
 test('database seeder is idempotent and seeds all roles', function () {

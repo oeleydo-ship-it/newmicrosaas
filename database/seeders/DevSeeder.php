@@ -27,5 +27,13 @@ class DevSeeder extends Seeder
 
         $user->assignRole(Role::SUPER_ADMIN);
         $user->profile()->firstOrCreate([], ['username' => 'dev_super_admin']);
+
+        // A regular verified user for trying the submission flow (and the Playwright e2e). Local only, like the rest.
+        $member = User::updateOrCreate(
+            ['email' => 'member@example.test'],
+            ['name' => 'Dev Member', 'password' => Hash::make('dev-member-password'), 'email_verified_at' => now()],
+        );
+        $member->assignRole(Role::USER);
+        $member->profile()->firstOrCreate([], ['username' => 'dev_member']);
     }
 }

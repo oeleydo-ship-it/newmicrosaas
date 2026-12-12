@@ -11,6 +11,9 @@ x-php: &php
     - .:/var/www/html
     - vendor:/var/www/html/vendor
     - node_modules_php:/var/www/html/node_modules
+  # E2E_ALLOW_HOSTS / AI_DRIVER / SCREENSHOT_DRIVER come from the host .env (or shell) for `npm run test:e2e`; see docs/E2E.md.
+  environment:
+    E2E_ALLOW_HOSTS: ${E2E_ALLOW_HOSTS:-}
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -145,6 +148,20 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "true"]
       interval: 30s
+
+  # ---- E2E fixture site (profile "e2e"; docs/E2E.md) ----------------------------------------------------------------
+  # Static pages from tests/fixtures/sites. The dotted alias passes UrlNormalizer (no single-label or .local/.internal
+  # host, port 80) and resolves to a private address, which SafeFetcher only accepts for hosts listed in E2E_ALLOW_HOSTS
+  # in the local/testing environments.
+  e2e-fixture:
+    image: nginx:1.27-alpine
+    profiles: [e2e]
+    container_name: aidirectory-e2e-fixture
+    volumes:
+      - ./tests/fixtures/sites:/usr/share/nginx/html:ro
+    networks:
+      default:
+        aliases: [fixture.e2e.example.com]
 
   # ---- Screenshot service (docs/SCREENSHOTS.md) -------------------------------------------------------------------
   # Playwright/Chromium renders untrusted pages, so it is isolated:

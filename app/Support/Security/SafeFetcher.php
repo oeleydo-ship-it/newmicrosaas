@@ -233,7 +233,8 @@ class SafeFetcher
             throw new FetchFailedException('DNS resolution failed.', 'dns_failed');
         }
         foreach ($ips as $ip) {
-            if (! $this->ipGuard->isPublic($ip)) {
+            // E2E-only exception (never active outside local/testing): see FetchAllowList.
+            if (! $this->ipGuard->isPublic($ip) && ! FetchAllowList::permits($host)) {
                 throw new UnsafeUrlException(
                     'Host resolves to a non-public address.',
                     $isRedirect ? 'redirect_to_private' : 'private_ip',

@@ -143,3 +143,18 @@ Guzzle/Symfony clients, `stream_context_create`, raw sockets, `SoapClient`, and 
 `CurlTransportNetworkTest` (real cURL against a local `php -S` server: pinning, Host header, abort, decoded cap, timeout)
 and `SafeFetcherNetworkTest` (real stack REFUSES `http://127.0.0.1:<port>` and the server logs zero hits; public fetch
 skipped when offline).
+
+## E2E allow-list (testing only)
+
+The Playwright workflow-A spec (docs/E2E.md) fetches a fixture site that lives on the private compose network, which
+SafeFetcher would normally refuse (`private_ip`). A narrow exception exists, and only for that purpose:
+
+- `config('security.fetch_allow_hosts')` is built from the env var `E2E_ALLOW_HOSTS` (comma separated, exact hostnames).
+- `App\Support\Security\FetchAllowList::permits($host)` is true ONLY when the app environment is `local` or `testing`
+  AND the host is in that list (exact, case-insensitive match; no wildcards or suffixes). In every other environment
+  (production, staging, anything else) the list is ignored whatever the env var says; `tests/Unit/Security/FetchAllowListTest.php`
+  asserts this.
+- It skips only the "resolves to a public address" check. URL normalization (scheme, port 80/443, blocked suffixes, IP
+  literals), DNS pinning, per-hop redirect checks (a redirect to a different private host is still refused), size and
+  time caps all still apply, and the default is an empty list. SafeFetcher itself is not otherwise loosened.
+- Never set `E2E_ALLOW_HOSTS` in a deployed environment.
