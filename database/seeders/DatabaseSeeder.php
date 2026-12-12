@@ -9,8 +9,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(RoleSeeder::class);
+        $this->call(CategorySeeder::class); // reference data, all environments
 
-        // DevSeeder is a no-op outside the local environment.
+        // DevSeeder and DevCatalogSeeder are no-ops outside the local environment.
         $this->call(DevSeeder::class);
+        $this->call(DevCatalogSeeder::class);
     }
 }

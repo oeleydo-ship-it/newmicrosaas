@@ -5,6 +5,7 @@ namespace App\Domain\Catalog\Services;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
@@ -39,9 +40,9 @@ class HomeFeed
         $trending = [];
         foreach ($windows as $key => $since) {
             $trending[$key] = self::cards(
-                self::published()
-                    ->when($since, fn (Builder $q) => $q->where('published_at', '>=', $since))
-                    ->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
+                self::trendingOrder(
+                    self::published()->when($since, fn (Builder $q) => $q->where('published_at', '>=', $since)),
+                ),
             );
         }
 
@@ -59,7 +60,13 @@ class HomeFeed
         ];
     }
 
-    private static function published(): Builder
+    /** Shared with the directory's "trending" sort (until Task 16 replaces both). */
+    public static function trendingOrder(Builder $query): Builder
+    {
+        return $query->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id');
+    }
+
+    public static function published(): Builder
     {
         return Product::query()->where('status', ProductStatus::Published->value);
     }
@@ -67,19 +74,7 @@ class HomeFeed
     private static function cards(Builder $query): array
     {
         return $query->with('categories:id,name,slug')->limit(self::LIMIT)->get()
-            ->map(fn (Product $p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'slug' => $p->slug,
-                'tagline' => $p->tagline,
-                'logo_url' => $p->logo_path ? '/storage/'.ltrim($p->logo_path, '/') : null,
-                'pricing_model' => $p->pricing_model,
-                'votes_count' => $p->votes_count,
-                'rating_avg' => $p->rating_avg !== null ? (float) $p->rating_avg : null,
-                'reviews_count' => $p->reviews_count,
-                'is_featured' => $p->is_featured,
-                'category' => $p->categories->first()?->only(['name', 'slug']),
-            ])->all();
+            ->map(fn (Product $p) => ProductCardPresenter::card($p))->all();
     }
 
     private static function categories(): array

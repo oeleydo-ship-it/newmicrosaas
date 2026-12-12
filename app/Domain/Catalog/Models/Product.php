@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */

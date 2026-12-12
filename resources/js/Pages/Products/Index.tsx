@@ -1,0 +1,24 @@
+import { DirectoryFilters, DirectoryOptions } from '@/Components/domain/FilterSidebar';
+import { Paginated, ProductListing, Seo } from '@/Components/domain/ProductListing';
+import { ProductCardData } from '@/Components/domain/ProductCard';
+import PublicLayout from '@/Layouts/PublicLayout';
+import { Head } from '@inertiajs/react';
+
+export default function Index(props: {
+    products: Paginated<ProductCardData>;
+    filters: DirectoryFilters;
+    sort: string;
+    options: DirectoryOptions;
+    seo: Seo;
+    categories: { name: string; slug: string }[];
+}) {
+    return (
+        <PublicLayout>
+            <Head title="Browse AI and SaaS products" />
+            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+                <h1 className="mb-6 text-3xl font-semibold tracking-tight">Browse products</h1>
+                <ProductListing {...props} action="/products" />
+            </div>
+        </PublicLayout>
+    );
+}

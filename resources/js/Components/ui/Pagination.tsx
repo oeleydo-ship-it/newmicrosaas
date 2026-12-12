@@ -9,6 +9,12 @@ export interface PaginationLink {
     active: boolean;
 }
 
+/** Laravel labels may contain HTML entities (e.g. "&laquo;"); render them as plain text, never as markup. */
+const entities: Record<string, string> = { '&laquo;': '\u00ab', '&raquo;': '\u00bb', '&hellip;': '\u2026', '&amp;': '&', '&nbsp;': ' ' };
+function plainLabel(label: string): string {
+    return label.replace(/&[a-z]+;/gi, (m) => entities[m.toLowerCase()] ?? '').replace(/[<>]/g, '');
+}
+
 const base = 'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm font-medium';
 
 export function Pagination({ links, className }: { links: PaginationLink[]; className?: string }) {
@@ -25,7 +31,7 @@ export function Pagination({ links, className }: { links: PaginationLink[]; clas
                 ) : isNext ? (
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                    <span dangerouslySetInnerHTML={{ __html: link.label }} />
+                    <span>{plainLabel(link.label)}</span>
                 );
 
                 if (!link.url) {

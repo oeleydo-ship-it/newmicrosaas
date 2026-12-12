@@ -1,7 +1,7 @@
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import { Link } from '@inertiajs/react';
-import { ArrowBigUp, Star } from 'lucide-react';
+import { ArrowBigUp, ExternalLink, Star } from 'lucide-react';
 
 export interface ProductCardData {
     id: number;
@@ -15,6 +15,8 @@ export interface ProductCardData {
     reviews_count: number;
     is_featured: boolean;
     category: { name: string; slug: string } | null;
+    website_url?: string | null;
+    tags?: { name: string; slug: string }[];
 }
 
 export function ProductCard({ product }: { product: ProductCardData }) {
@@ -40,6 +42,17 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                     {product.tagline && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.tagline}</p>}
                 </div>
             </div>
+            {product.tags && product.tags.length > 0 && (
+                <ul className="relative z-10 flex flex-wrap gap-1.5" aria-label="Tags">
+                    {product.tags.slice(0, 3).map((t) => (
+                        <li key={t.slug}>
+                            <Link href={`/products?tag=${encodeURIComponent(t.slug)}`} className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+                                #{t.name}
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
             <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {product.category && <Badge variant="primary">{product.category.name}</Badge>}
                 {product.is_featured && <Badge variant="warning">Featured</Badge>}
@@ -51,6 +64,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                             <span className="sr-only">Rated {product.rating_avg.toFixed(1)} out of 5</span>
                         </span>
                     )}
+                    {product.reviews_count > 0 && <span>({product.reviews_count})</span>}
                     <span className="inline-flex items-center gap-0.5">
                         <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
                         <span aria-hidden="true">{product.votes_count}</span>
@@ -58,6 +72,18 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                     </span>
                 </span>
             </div>
+            {product.website_url && (
+                <a
+                    href={product.website_url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="relative z-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                >
+                    Visit Website
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+            )}
         </Card>
     );
 }
