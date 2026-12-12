@@ -15,9 +15,11 @@ use Throwable;
  * Order matters: size cap -> magic-byte sniff (the declared Content-Type is never trusted) -> SVG refusal -> dimension
  * check from the HEADER ONLY (a 30000x30000 PNG a few hundred bytes long is rejected before any pixel is allocated)
  * -> decode -> scale down -> re-encode. Re-encoding drops every trailing byte and every metadata block, so a polyglot
- * (valid image + HTML/zip appended) or an EXIF/XMP payload cannot survive into storage.
+ * (valid image + HTML/zip appended) or an EXIF/XMP payload cannot survive into storage. GIFs are structure-checked
+ * first (one frame only, frame inside the logical screen) and decoded first-frame-only; animated GIFs are refused
+ * (`animated_gif`) because frame coalescing can exhaust memory.
  *
- * Supported inputs: PNG, JPEG, GIF (first frame), WebP, ICO (PNG or BMP payload; decoded here because GD cannot read ICO).
+ * Supported inputs: PNG, JPEG, GIF (single frame only; animated = rejected), WebP, ICO (PNG or BMP payload; decoded here because GD cannot read ICO).
  */
 class ImageOptimizer
 {
@@ -33,6 +35,12 @@ class ImageOptimizer
         'favicon' => [2 * 1024 * 1024, 512],
         'og-image' => [2 * 1024 * 1024, 1200],
     ];
+
+    /** Hard cap on decoded pixels (width x height), independent of the per-edge cap. */
+    public const MAX_PIXELS = 16_777_216;
+
+    /** Decoding needs roughly 4 bytes per pixel plus a working copy; require this multiple of headroom. */
+    private const BYTES_PER_PIXEL_BUDGET = 12;
 
     private const ICO_MAX_ENTRIES = 64;
 
@@ -78,6 +86,9 @@ class ImageOptimizer
             throw new ImageRejectedException('too_large');
         }
         $type = $this->sniff($bytes);
+        if ($type === 'gif') {
+            $this->assertSingleFrameGif($bytes);
+        }
         if ($type === 'ico') {
             $bytes = $this->icoToPng($bytes);
             $type = 'png';
@@ -87,19 +98,108 @@ class ImageOptimizer
         if ($info === false || ($info[0] ?? 0) < 1 || ($info[1] ?? 0) < 1) {
             throw new ImageRejectedException('bad_dimensions');
         }
-        if ($info[0] > self::MAX_EDGE || $info[1] > self::MAX_EDGE) {
+        if ($info[0] > self::MAX_EDGE || $info[1] > self::MAX_EDGE || $info[0] * $info[1] > self::MAX_PIXELS) {
             throw new ImageRejectedException('dimensions_too_large');
         }
+        $this->assertMemoryHeadroom($info[0] * $info[1]);
         $expected = ['png' => IMAGETYPE_PNG, 'jpeg' => IMAGETYPE_JPEG, 'gif' => IMAGETYPE_GIF, 'webp' => IMAGETYPE_WEBP][$type];
         if ($info[2] !== $expected) {
             throw new ImageRejectedException('unsupported_type');
         }
 
         try {
-            return ($this->manager ?? new ImageManager(new Driver))->read($bytes);
+            // decodeAnimation: false = first frame only. The default coalesces EVERY frame onto a full-size truecolor canvas,
+            // which let a 12KB GIF exhaust memory (uncatchable fatal).
+            return ($this->manager ?? new ImageManager(new Driver, decodeAnimation: false))->read($bytes);
         } catch (Throwable) {
             throw new ImageRejectedException('decode_failed');
         }
+    }
+
+    /** @throws ImageRejectedException when decoding $pixels would not fit comfortably in the remaining memory */
+    private function assertMemoryHeadroom(int $pixels): void
+    {
+        $limit = $this->memoryLimitBytes();
+        if ($limit > 0 && $pixels * self::BYTES_PER_PIXEL_BUDGET > $limit - memory_get_usage(true)) {
+            throw new ImageRejectedException('insufficient_memory');
+        }
+    }
+
+    private function memoryLimitBytes(): int
+    {
+        $raw = trim((string) ini_get('memory_limit'));
+        if ($raw === '' || $raw === '-1') {
+            return 0;
+        }
+        $n = (int) $raw;
+
+        return match (strtolower(substr($raw, -1))) {
+            'g' => $n * 1024 ** 3,
+            'm' => $n * 1024 ** 2,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
+    /**
+     * Walks the GIF block structure WITHOUT decoding any pixels. Rejects animation (more than one image descriptor), a
+     * logical screen or frame beyond the dimension caps, and a frame that does not fit inside the logical screen.
+     *
+     * @throws ImageRejectedException
+     */
+    private function assertSingleFrameGif(string $b): void
+    {
+        $len = strlen($b);
+        if ($len < 13) {
+            throw new ImageRejectedException('decode_failed');
+        }
+        $screen = unpack('vw/vh/Cflags', substr($b, 6, 5));
+        if ($screen['w'] < 1 || $screen['h'] < 1 || $screen['w'] > self::MAX_EDGE || $screen['h'] > self::MAX_EDGE || $screen['w'] * $screen['h'] > self::MAX_PIXELS) {
+            throw new ImageRejectedException('dimensions_too_large');
+        }
+        $pos = 13 + (($screen['flags'] & 0x80) ? 3 * (1 << (($screen['flags'] & 7) + 1)) : 0);
+        $frames = 0;
+        while ($pos < $len) {
+            $marker = ord($b[$pos]);
+            if ($marker === 0x3B) { // trailer
+                break;
+            }
+            if ($marker === 0x21) { // extension: label + sub-blocks
+                $pos = $this->skipGifSubBlocks($b, $pos + 2);
+            } elseif ($marker === 0x2C) { // image descriptor
+                if ($pos + 10 > $len) {
+                    throw new ImageRejectedException('decode_failed');
+                }
+                $f = unpack('vleft/vtop/vw/vh/Cflags', substr($b, $pos + 1, 9));
+                if (++$frames > 1) {
+                    throw new ImageRejectedException('animated_gif');
+                }
+                if ($f['w'] < 1 || $f['h'] < 1 || $f['left'] + $f['w'] > $screen['w'] || $f['top'] + $f['h'] > $screen['h']) {
+                    throw new ImageRejectedException('bad_dimensions');
+                }
+                $pos += 10 + (($f['flags'] & 0x80) ? 3 * (1 << (($f['flags'] & 7) + 1)) : 0);
+                $pos = $this->skipGifSubBlocks($b, $pos + 1); // skip the LZW minimum code size byte, then data
+            } else {
+                throw new ImageRejectedException('decode_failed');
+            }
+        }
+        if ($frames === 0) {
+            throw new ImageRejectedException('decode_failed');
+        }
+    }
+
+    private function skipGifSubBlocks(string $b, int $pos): int
+    {
+        $len = strlen($b);
+        while ($pos < $len) {
+            $size = ord($b[$pos]);
+            $pos += 1 + $size;
+            if ($size === 0) {
+                return $pos;
+            }
+        }
+
+        return $len; // truncated: the caller's loop ends and the decode step rejects it
     }
 
     /** @return 'png'|'jpeg'|'gif'|'webp'|'ico' */

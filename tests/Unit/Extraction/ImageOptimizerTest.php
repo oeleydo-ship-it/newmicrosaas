@@ -144,3 +144,37 @@ it('builds a 640px wide thumbnail for screenshots', function () {
     $thumb = optimizer()->thumbnail(ImageFixtures::png(1440, 900), 640);
     expect($thumb->width)->toBe(640)->and($thumb->height)->toBe(400)->and(isWebp($thumb->bytes))->toBeTrue();
 });
+
+it('rejects animated gifs by block structure without decoding (21 frames on a 4096x4096 canvas)', function () {
+    $gif = ImageFixtures::gifFrames(4096, 4096, 21);
+    expect(strlen($gif))->toBeLessThan(2000);
+    $before = memory_get_peak_usage(true);
+
+    try {
+        optimizer()->optimize($gif, 'logo');
+        $this->fail('expected rejection');
+    } catch (ImageRejectedException $e) {
+        expect($e->reason)->toBe('animated_gif');
+    }
+    expect(memory_get_peak_usage(true) - $before)->toBeLessThan(64 * 1024 * 1024);
+});
+
+it('decodes a single-frame gif on a big canvas as first frame only within a small memory delta', function () {
+    $before = memory_get_peak_usage(true);
+    $out = optimizer()->optimize(ImageFixtures::gifFrames(1024, 1024, 1), 'logo');
+
+    expect($out->width)->toBeLessThanOrEqual(512)->and(memory_get_peak_usage(true) - $before)->toBeLessThan(64 * 1024 * 1024);
+});
+
+it('rejects a gif frame that exceeds its logical screen, and screens over the caps', function (string $gif, string $reason) {
+    try {
+        optimizer()->optimize($gif, 'logo');
+        $this->fail('expected rejection');
+    } catch (ImageRejectedException $e) {
+        expect($e->reason)->toBe($reason);
+    }
+})->with([
+    'frame bigger than screen' => [fn () => ImageFixtures::gifFrames(10, 10, 1, 20, 20), 'bad_dimensions'],
+    'screen over 4096' => [fn () => ImageFixtures::gifFrames(5000, 10, 1), 'dimensions_too_large'],
+    'truncated structure' => [fn () => substr(ImageFixtures::gifFrames(10, 10, 1), 0, 15), 'decode_failed'],
+]);

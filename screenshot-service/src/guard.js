@@ -72,6 +72,15 @@ export function createGuard({ lookup = defaultLookup, dnsTimeoutMs = 3000 } = {}
   return { check };
 }
 
+/** request.frame() throws when the frame is already gone (popup/context closing): then treat any navigation as main-frame (stricter). */
+export function isMainFrameNavigation(request) {
+  try {
+    return request.isNavigationRequest() && request.frame()?.parentFrame() == null;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Playwright route handler: block anything the guard refuses, otherwise let it continue (to the egress proxy).
  * `state.blocked` collects what was refused so the API can report blocked_url for the main frame.
@@ -83,7 +92,7 @@ export function createRouteHandler(guard, state) {
   return async (route) => {
     const request = route.request();
     const url = request.url();
-    const navigation = request.isNavigationRequest() && request.frame()?.parentFrame() == null;
+    const navigation = isMainFrameNavigation(request);
     let verdict;
     try {
       verdict = await guard.check(url, { navigation });

@@ -89,4 +89,15 @@ final class ImageFixtures
     {
         return '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script><rect width="10" height="10"/></svg>';
     }
+
+    /** Hand-built GIF: $w x $h logical screen with $frames 1x1 frames (or custom frame size). Tiny file, huge canvas. */
+    public static function gifFrames(int $w, int $h, int $frames, int $frameW = 1, int $frameH = 1): string
+    {
+        $out = 'GIF89a'.pack('vvCCC', $w, $h, 0x80, 0, 0)."\xff\xff\xff\x00\x00\x00";
+        for ($i = 0; $i < $frames; $i++) {
+            $out .= "!\xf9\x04\x01\x00\x00\x00\x00".',' .pack('vvvvC', 0, 0, $frameW, $frameH, 0)."\x02\x02D\x01\x00";
+        }
+
+        return $out.';';
+    }
 }

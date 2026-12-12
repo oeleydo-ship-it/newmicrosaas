@@ -122,9 +122,9 @@ See `docs/EXTRACTION.md`.
 | `SCREENSHOT_SERVICE_URL` | `http://screenshot-service:3000` | Fixed, operator-set base URL of the internal screenshot service (compose network `screenshot_api`). Never user-controlled. Empty = screenshots off. |
 | `SCREENSHOT_SERVICE_TOKEN` | empty | Secret, 16+ chars. Sent as `X-Screenshot-Token` and compared in constant time by the service, which refuses to start without it. Docker compose passes the same value to the `screenshot-service` container. Blank in `.env.example`; with no token the app captures no screenshots. |
 | `SCREENSHOT_DRIVER` | `http` if the URL and token are set, else `null`; `null` under `APP_ENV=testing` | `http` or `null`. |
-| `SCREENSHOT_TIMEOUT` | `30` | Seconds the app waits for the service (the service enforces its own 25s request budget). |
+| `SCREENSHOT_TIMEOUT` | `30` | Seconds the app waits for the service (the service enforces its own 22s request budget (plus 3s queue wait and 3s DNS pre-check)). |
 | `SCREENSHOT_ASSETS_BUDGET` | `20` | Shared seconds for fetching logo/og-image/favicon candidates (3 max, each also capped at 10s). |
-| `SCREENSHOT_MAX_CONCURRENCY` | `2` | Compose only: pages the service renders at once; extra requests wait up to 5s, then get `busy`. |
+| `SCREENSHOT_MAX_CONCURRENCY` | `2` | Compose only: pages the service renders at once; extra requests wait up to 3s, then get `busy`. |
 | `SCREENSHOT_DISK` | `s3` | Filesystem disk for processed images; must be private. Objects: `submissions/{id}/{kind}-{sha256-prefix}.webp`. |
 
-Service-internal tunables (container env, rarely changed): `NAVIGATION_TIMEOUT_MS` (15000), `REQUEST_BUDGET_MS` (25000), `MAX_RESOURCE_BYTES` (10MB), `MAX_TOTAL_BYTES` (25MB), `MAX_SCREENSHOT_BYTES` (8MB), `CHROMIUM_SANDBOX` (`true`), `EGRESS_PROXY_URL` (set by compose). See docs/SCREENSHOTS.md.
+Service-internal tunables (container env, rarely changed): `NAVIGATION_TIMEOUT_MS` (15000), `REQUEST_BUDGET_MS` (22000), `MAX_RESOURCE_BYTES` (10MB), `MAX_TOTAL_BYTES` (25MB), `MAX_SCREENSHOT_BYTES` (8MB), `CHROMIUM_SANDBOX` (`true`), `EGRESS_PROXY_URL` (set by compose). See docs/SCREENSHOTS.md.

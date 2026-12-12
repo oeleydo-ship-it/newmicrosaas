@@ -1,8 +1,17 @@
 // One capture = one request budget, fresh browser context per viewport, every request gated by the guard.
 
 import { chromium } from 'playwright';
-import { createGuard, createRouteHandler } from './guard.js';
+import { createGuard, createRouteHandler, isMainFrameNavigation } from './guard.js';
 import { VIEWPORTS } from './config.js';
+
+// WebRTC sends UDP (STUN/ICE) that neither route() nor the HTTP proxy sees. Layer 1: the browser never uses non-proxied UDP.
+// Layer 2 (this script, run in every document before page scripts): the APIs do not exist.
+export const WEBRTC_DISABLE_SCRIPT = `(() => {
+  const kill = (target, names) => { for (const n of names) { try { Object.defineProperty(target, n, { value: undefined, configurable: false, writable: false }); } catch (e) {} } };
+  kill(window, ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCRtpSender', 'RTCRtpReceiver', 'RTCRtpTransceiver', 'RTCSctpTransport', 'RTCDtlsTransport', 'RTCIceTransport', 'RTCCertificate', 'MediaStreamTrack', 'MediaRecorder']);
+  try { Object.defineProperty(Navigator.prototype, 'mediaDevices', { get: () => undefined, configurable: false }); } catch (e) {}
+  try { Object.defineProperty(Navigator.prototype, 'getUserMedia', { value: undefined, configurable: false }); } catch (e) {}
+})();`;
 
 const MOBILE_UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -30,6 +39,11 @@ export function getBrowser(config) {
       '--disable-component-update',
       '--no-first-run',
       '--mute-audio',
+      '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+      '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+      '--disable-quic',
+      '--dns-prefetch-disable',
+      '--disable-features=NetworkPrediction,Preconnect',
       // Chromium must never resolve target hostnames itself: with an HTTP proxy it sends the hostname to squid, and
       // everything except the proxy host is unresolvable locally as a second barrier against direct connections.
       ...(config.proxy ? [`--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE ${new URL(config.proxy).hostname}`] : []),
@@ -71,9 +85,10 @@ export async function closeBrowser() {
  * @param {object} p.config
  * @param {(msg: string, extra?: object) => void} p.log
  * @param {{check: Function}} [p.guard] injectable for tests
+ * @param {AbortSignal} [p.signal] aborted when the client goes away: the capture is torn down
  * @returns {Promise<{screenshots: object, errors: object, blocked: number}>}
  */
-export async function capture({ url, viewport, config, log, guard = createGuard() }) {
+export async function capture({ url, viewport, config, log, guard = createGuard(), signal }) {
   const wanted = viewport === 'both' ? ['desktop', 'mobile'] : [viewport];
   const startedAt = Date.now();
   const deadline = startedAt + config.requestBudgetMs;
@@ -106,8 +121,15 @@ export async function capture({ url, viewport, config, log, guard = createGuard(
     }
   })();
 
+  const aborted = new Promise((_, reject) => {
+    const onAbort = () => reject(new CaptureError('client_closed', 499));
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  aborted.catch(() => {});
+
   try {
-    await Promise.race([work, budget]);
+    await Promise.race([work, budget, aborted]);
   } catch (e) {
     for (const c of liveContexts) await c.close().catch(() => {});
     work.catch(() => {});
@@ -156,7 +178,7 @@ async function captureViewport({ browser, name, url, config, guard, state, remai
     // The hard stop for the hop itself is the egress proxy, which denies private destinations (docs/SCREENSHOTS.md).
     context.on('request', (req) => {
       if (!req.redirectedFrom()) return;
-      const navigation = req.isNavigationRequest() && req.frame()?.parentFrame() == null;
+      const navigation = isMainFrameNavigation(req);
       const p = guard
         .check(req.url(), { navigation })
         .catch(() => ({ ok: false, reason: 'guard_error' }))
@@ -171,10 +193,16 @@ async function captureViewport({ browser, name, url, config, guard, state, remai
     // WebSockets bypass route(); close every one.
     await context.routeWebSocket(/.*/, (ws) => ws.close({ code: 1008, reason: 'blocked' }));
 
+    let mainPage = null;
+    // Any page other than the one we opened (window.open, target=_blank, anything else) is closed the moment it appears.
+    context.on('page', (p) => {
+      if (mainPage !== null && p !== mainPage) p.close().catch(() => {});
+    });
+    await context.addInitScript(WEBRTC_DISABLE_SCRIPT);
     const page = await context.newPage();
+    mainPage = page;
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     page.on('download', (d) => d.cancel().catch(() => {}));
-    page.on('popup', (p) => p.close().catch(() => {}));
 
     // Byte accounting per resource and in total. Chromium reports bytes three ways (Content-Length at the response,
     // streamed chunks, final encoded size); take the largest figure seen per request so nothing is counted twice.

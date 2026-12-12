@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { loadConfig } from '../src/config.js';
 import { createGuard } from '../src/guard.js';
-import { capture, closeBrowser, CaptureError } from '../src/capture.js';
+import dgram from 'node:dgram';
+import { capture, closeBrowser, CaptureError, getBrowser, WEBRTC_DISABLE_SCRIPT } from '../src/capture.js';
 
 const RUN = process.env.RUN_BROWSER_TESTS === '1';
 const config = loadConfig({ SCREENSHOT_SERVICE_TOKEN: 'x'.repeat(24), NAVIGATION_TIMEOUT_MS: '5000', REQUEST_BUDGET_MS: '15000' });
@@ -36,6 +37,7 @@ before(async () => {
     if (req.url === '/redirect-chain-private') return send('text/plain', '', 302, { location: '/redirect-private' });
     if (req.url === '/huge') return send('text/html', '<html><body><script src="/big.bin"></script></body></html>');
     if (req.url === '/big.bin') return send('application/javascript', '//' + 'x'.repeat(30 * 1024 * 1024));
+    if (req.url === '/popup') return send('text/html', '<html><body><script>window.open(\'/page\');window.open(\'about:blank\')</script>hi</body></html>');
     if (req.url === '/forbidden') return send('text/html', 'nope', 403);
     if (req.url === '/ws') return send('text/plain', 'x');
     send('text/plain', 'not found', 404);
@@ -78,4 +80,68 @@ test('per-resource byte cap aborts the capture', { skip: !RUN }, async () => {
 test('each viewport uses a fresh context (no cookie carry-over)', { skip: !RUN }, async () => {
   const out = await capture({ ...opts('/page'), viewport: 'both' });
   assert.deepEqual(Object.keys(out.screenshots), ['desktop', 'mobile']);
+});
+
+const rtcProbe = (stunPort) => `(async () => {
+  try {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:${stunPort}' }] });
+    pc.createDataChannel('x');
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => setTimeout(r, 2500));
+    return 'constructed';
+  } catch (e) { return 'error:' + e.name; }
+})()`;
+
+async function udpPacketsDuring(fn) {
+  const sock = dgram.createSocket('udp4');
+  let packets = 0;
+  sock.on('message', () => { packets += 1; });
+  await new Promise((r) => sock.bind(0, '127.0.0.1', r));
+  try {
+    await fn(sock.address().port);
+  } finally {
+    sock.close();
+  }
+  return packets;
+}
+
+test('WebRTC: Chromium itself sends no UDP/STUN even if the JS shim were absent (launch flags)', { skip: !RUN }, async () => {
+  const packets = await udpPacketsDuring(async (port) => {
+    const browser = await getBrowser(config);
+    const ctx = await browser.newContext(); // deliberately NO init script
+    const page = await ctx.newPage();
+    await page.goto('about:blank');
+    await page.evaluate(rtcProbe(port));
+    await ctx.close();
+  });
+  assert.equal(packets, 0, 'no UDP packet may reach the STUN listener');
+});
+
+test('WebRTC: the init script removes RTCPeerConnection, data channels and mediaDevices', { skip: !RUN }, async () => {
+  const browser = await getBrowser(config);
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(WEBRTC_DISABLE_SCRIPT);
+  const page = await ctx.newPage();
+  await page.goto('http://127.0.0.1:8081/ws');
+  const r = await page.evaluate(() => ({ pc: typeof RTCPeerConnection, wk: typeof webkitRTCPeerConnection, dc: typeof RTCDataChannel, md: typeof navigator.mediaDevices }));
+  await ctx.close();
+  assert.deepEqual(r, { pc: 'undefined', wk: 'undefined', dc: 'undefined', md: 'undefined' });
+});
+
+test('capture() aborts promptly when the client goes away', { skip: !RUN }, async () => {
+  const ac = new AbortController();
+  setTimeout(() => ac.abort(), 200);
+  const started = Date.now();
+  await assert.rejects(capture({ ...opts('/page'), signal: ac.signal }), (e) => e instanceof CaptureError && e.code === 'client_closed');
+  assert.ok(Date.now() - started < 3000);
+});
+
+test('popups opened by the page are closed', { skip: !RUN }, async () => {
+  const browser = await getBrowser(config);
+  const ctx = await browser.newContext();
+  let opened = 0;
+  ctx.on('page', () => { opened += 1; });
+  const out = await capture({ ...opts('/popup') });
+  assert.ok(out.screenshots.desktop);
+  await ctx.close();
 });

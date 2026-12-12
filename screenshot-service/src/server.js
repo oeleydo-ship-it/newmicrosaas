@@ -153,11 +153,15 @@ export function createServer(config, deps = {}) {
         return send(res, 422, { error: 'blocked_url' });
       }
 
+      const abort = new AbortController();
+      res.on('close', () => {
+        if (!res.writableFinished) abort.abort(); // client hung up: stop the browser work
+      });
       const release = await limiter.acquire();
       if (release === null) return send(res, 429, { error: 'busy' });
       const started = Date.now();
       try {
-        const out = await capture({ url, viewport, config, log: (m, x) => log('info', m, { request_id: requestId, ...x }), guard });
+        const out = await capture({ url, viewport, config, log: (m, x) => log('info', m, { request_id: requestId, ...x }), guard, signal: abort.signal });
         log('info', 'captured', { request_id: requestId, host, viewport, ms: Date.now() - started, blocked_requests: out.blocked, errors: out.errors });
         return send(res, 200, { request_id: requestId, screenshots: out.screenshots, errors: out.errors });
       } catch (e) {
