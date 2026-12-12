@@ -207,7 +207,8 @@ return [
             'maxJobs' => 0,
             'memory' => 128,
             'tries' => 1,
-            'timeout' => 60,
+            // Must be >= the longest job $timeout (RunExtraction: 180s); queue retry_after (240s) is above both.
+            'timeout' => 200,
             'nice' => 0,
         ],
     ],

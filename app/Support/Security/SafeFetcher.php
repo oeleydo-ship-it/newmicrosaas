@@ -51,11 +51,30 @@ class SafeFetcher
         ?callable $clock = null,
         private readonly int $maxBytes = self::MAX_BODY_BYTES,
         private readonly int $maxRedirects = self::MAX_REDIRECTS,
+        private readonly int $totalTimeoutSeconds = self::TOTAL_TIMEOUT_SECONDS,
     ) {
         $this->logger = $logger ?? new NullLogger;
         $this->allowedContentTypes = array_map('strtolower', $allowedContentTypes ?? self::DEFAULT_CONTENT_TYPES);
         // Monotonic by default: hrtime is unaffected by system clock steps (NTP, manual changes).
         $this->clock = $clock ?? fn (): float => hrtime(true) / 1_000_000_000;
+    }
+
+    /**
+     * A fetcher with the same DNS/transport/IP policy but different caps (e.g. image types, 2MB, a shorter deadline).
+     * The SSRF checks cannot be loosened this way: only the accepted content types, body size and total time change,
+     * and the time can only shrink.
+     *
+     * @param  list<string>|null  $allowedContentTypes
+     */
+    public function withLimits(?array $allowedContentTypes = null, ?int $maxBytes = null, ?int $totalTimeoutSeconds = null): self
+    {
+        return new self(
+            $this->dns, $this->transport, $this->normalizer, $this->ipGuard, $this->logger,
+            $allowedContentTypes ?? $this->allowedContentTypes, $this->clock,
+            $maxBytes === null ? $this->maxBytes : min($maxBytes, $this->maxBytes),
+            $this->maxRedirects,
+            $totalTimeoutSeconds === null ? $this->totalTimeoutSeconds : max(1, min($totalTimeoutSeconds, $this->totalTimeoutSeconds)),
+        );
     }
 
     /**
@@ -76,7 +95,7 @@ class SafeFetcher
 
     private function fetch(string $url): FetchedPage
     {
-        $deadline = ($this->clock)() + self::TOTAL_TIMEOUT_SECONDS;
+        $deadline = ($this->clock)() + $this->totalTimeoutSeconds;
         $redirects = [];
         $current = $url;
         $previousScheme = null;
@@ -100,7 +119,7 @@ class SafeFetcher
             if ($remaining <= 0) {
                 throw new FetchFailedException('Total fetch time exceeded.', 'timeout');
             }
-            $timeoutMs = max(1, (int) floor(min($remaining, self::TOTAL_TIMEOUT_SECONDS) * 1000));
+            $timeoutMs = max(1, (int) floor(min($remaining, $this->totalTimeoutSeconds) * 1000));
             $connectMs = min($timeoutMs, self::CONNECT_TIMEOUT_SECONDS * 1000);
 
             $request = new TransportRequest(

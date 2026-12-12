@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['submission_id', 'data', 'confidence', 'fetched_final_url'])]
+#[Fillable(['submission_id', 'data', 'confidence', 'assets', 'fetched_final_url'])]
 class ExtractionResult extends Model
 {
     /** @use HasFactory<ExtractionResultFactory> */
@@ -33,7 +33,7 @@ class ExtractionResult extends Model
 
     protected function casts(): array
     {
-        return ['data' => 'array', 'confidence' => 'array'];
+        return ['data' => 'array', 'confidence' => 'array', 'assets' => 'array'];
     }
 
     public function submission(): BelongsTo

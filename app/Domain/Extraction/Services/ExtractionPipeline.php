@@ -4,6 +4,7 @@ namespace App\Domain\Extraction\Services;
 
 use App\Contracts\AiClient;
 use App\Domain\Extraction\Exceptions\AiBudgetExceededException;
+use App\Domain\Extraction\Data\AssetsResult;
 use App\Domain\Extraction\Models\ExtractionJob;
 use App\Domain\Extraction\Models\ExtractionResult;
 use App\Domain\Extraction\Schema\ListingSchema;
@@ -22,6 +23,9 @@ use Throwable;
  * shows a stage as reached early. Exceptions propagate; RunExtraction decides terminal vs retry.
  *
  *   validating -> fetching -> analyzing -> capturing -> generating -> preparing -> done
+ *
+ * 'capturing' covers the screenshot service call AND the image step (OptimizeImages: screenshots + logo/og/favicon).
+ * Worst-case wall time: fetch 10s + screenshots 30s + images 20s (+encoding) + AI 30s, well inside RunExtraction::\$timeout.
  */
 class ExtractionPipeline
 {
@@ -37,6 +41,7 @@ class ExtractionPipeline
         private readonly CategoryMapper $categories,
         private readonly AiCostCalculator $cost,
         private readonly ScreenshotCapturer $screenshots,
+        private readonly OptimizeImages $images,
     ) {}
 
     public function run(Submission $submission, ExtractionJob $job): void
@@ -61,7 +66,15 @@ class ExtractionPipeline
         } catch (Throwable $e) {
             // A screenshot is optional: never fail the extraction over it.
             Log::notice('Screenshot capture failed; continuing without one.', ['submission_id' => $submission->id, 'error' => $e::class]);
-            $shots = ScreenshotResult::none();
+            $shots = ScreenshotResult::failed('capture_exception');
+        }
+        $job->update(['screenshot_error' => $shots->error]);
+        try {
+            $assets = $this->images->run($submission->id, $meta, $shots);
+        } catch (Throwable $e) {
+            // Images are optional too (storage down, bad bytes...): the listing is still worth reviewing.
+            Log::notice('Image optimization failed; continuing without assets.', ['submission_id' => $submission->id, 'error' => $e::class]);
+            $assets = new AssetsResult(skipped: [['kind' => 'assets', 'url' => null, 'reason' => 'assets_exception']]);
         }
 
         $this->stage($job, 'generating');
@@ -95,14 +108,13 @@ class ExtractionPipeline
             'categories' => $mapping,
             'moderation_flags' => $mapping['unmatched'] === [] ? [] : ['unknown_category'],
             'pricing_evidence' => $content->pricingSnippets,
-            'screenshots' => $shots->files,
         ];
 
-        DB::transaction(function () use ($submission, $job, $data, $confidence, $sources, $page) {
+        DB::transaction(function () use ($submission, $job, $data, $confidence, $sources, $page, $assets) {
             // Unique per submission: a retry after partial progress replaces the row and its sources.
             $result = ExtractionResult::query()->where('submission_id', $submission->id)->lockForUpdate()->first()
                 ?? new ExtractionResult(['submission_id' => $submission->id]);
-            $result->fill(['data' => $data, 'confidence' => $confidence, 'fetched_final_url' => $page->finalUrl])->save();
+            $result->fill(['data' => $data, 'confidence' => $confidence, 'assets' => $assets->toArray(), 'fetched_final_url' => $page->finalUrl])->save();
             $result->sources()->delete();
             $now = now();
             $result->sources()->insert(array_map(fn ($s) => $s + ['extraction_result_id' => $result->id, 'created_at' => $now, 'updated_at' => $now], $sources));

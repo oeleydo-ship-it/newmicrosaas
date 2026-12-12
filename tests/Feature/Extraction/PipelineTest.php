@@ -30,6 +30,7 @@ use Tests\Support\Ssrf\FakeTransport;
 beforeEach(function () {
     config(['submission.concurrency_store' => 'array', 'submission.max_concurrent_extractions' => 2, 'ai.driver' => 'fake']);
     Cache::store('array')->flush();
+    \Illuminate\Support\Facades\Storage::fake('s3');
     $this->seed(CategorySeeder::class);
 });
 
@@ -121,7 +122,7 @@ it('runs the happy path to ready with a result, sources and accounting', functio
         ->and($result->data['metadata']['favicon_url'])->toBe('https://acme.test/favicon.png')
         ->and($result->data['metadata']['og_image_url'])->toBe('https://acme.test/img/og.png')
         ->and(collect($result->data['metadata']['social_links'])->pluck('platform')->all())->toContain('github')
-        ->and($result->data['screenshots'])->toBe([])
+        ->and($result->assets['screenshots'])->toBe([])
         ->and($result->confidence['description']['confidence'])->toBe(0.9);
 
     $sources = ExtractionSource::where('extraction_result_id', $result->id)->get();

@@ -7,8 +7,13 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Extraction\Exceptions\AiNotConfiguredException;
+use App\Domain\Extraction\Screenshot\HttpScreenshotCapturer;
 use App\Domain\Extraction\Screenshot\NullScreenshotCapturer;
 use App\Domain\Extraction\Screenshot\ScreenshotCapturer;
+use App\Domain\Extraction\Screenshot\ScreenshotServiceTransport;
+use App\Domain\Extraction\Services\ImageOptimizer;
+use App\Domain\Extraction\Services\OptimizeImages;
+use App\Infrastructure\CurlScreenshotServiceTransport;
 use App\Domain\Extraction\Services\ExtractionConcurrency;
 use App\Domain\Identity\Models\Role;
 use App\Domain\Submission\Models\Submission;
@@ -23,6 +28,7 @@ use App\Support\DestructiveDbGuard;
 use App\Support\Security\CurlTransport;
 use App\Support\Security\DnsResolver;
 use App\Support\Security\HttpTransport;
+use App\Support\Security\SafeFetcher;
 use App\Support\Security\SystemDnsResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -53,8 +59,27 @@ class AppServiceProvider extends ServiceProvider
                 default => throw new AiNotConfiguredException('Unknown or missing ai.driver (set AI_DRIVER to openai).'),
             };
         });
-        // Part A ships only the null capturer; the Playwright-backed one replaces this binding.
-        $this->app->bind(ScreenshotCapturer::class, NullScreenshotCapturer::class);
+        // Screenshots (docs/SCREENSHOTS.md): screenshots.driver=http talks to the internal Playwright service; anything else
+        // (testing, no service URL configured) means "no screenshot". The service URL is operator config, never user input.
+        $this->app->bind(ScreenshotServiceTransport::class, fn () => new CurlScreenshotServiceTransport((string) config('screenshots.service_url')));
+        $this->app->bind(ScreenshotCapturer::class, function ($app) {
+            if (config('screenshots.driver') !== 'http' || ! config('screenshots.service_url') || ! config('screenshots.token')) {
+                return $app->make(NullScreenshotCapturer::class);
+            }
+
+            return new HttpScreenshotCapturer(
+                $app->make(ScreenshotServiceTransport::class),
+                $app->make(DnsResolver::class),
+                token: (string) config('screenshots.token'),
+                timeoutSeconds: (int) config('screenshots.timeout'),
+            );
+        });
+        $this->app->bind(OptimizeImages::class, fn ($app) => new OptimizeImages(
+            $app->make(ImageOptimizer::class),
+            $app->make(SafeFetcher::class),
+            budgetSeconds: (float) config('screenshots.assets_budget_seconds'),
+            maxCandidates: (int) config('screenshots.max_candidates'),
+        ));
     }
 
     /**

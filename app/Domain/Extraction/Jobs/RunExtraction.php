@@ -45,7 +45,11 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
     /** @var list<int> */
     public array $backoff = [30, 120, 600];
 
-    public int $timeout = 120;
+    /**
+     * Worst case: SafeFetcher 10s + screenshot service 30s + image budget 20s (+ encoding/storage) + AI 30s ~ 100s, plus
+     * DB work and slack. Queue `retry_after` MUST stay above this (config/queue.php, 240s; asserted by a test).
+     */
+    public int $timeout = 180;
 
     /** Unique lock lifetime (seconds): longer than retryUntil so a hard-killed worker cannot hold it forever. */
     public int $uniqueFor = 10800;
@@ -103,7 +107,7 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
         $job = $this->currentJob($submission);
         $job->forceFill([
             'status' => 'processing', 'stage' => 'validating', 'attempts' => $job->attempts + 1,
-            'started_at' => now(), 'finished_at' => null, 'error_code' => null, 'error_message' => null,
+            'started_at' => now(), 'finished_at' => null, 'error_code' => null, 'error_message' => null, 'screenshot_error' => null,
         ])->save();
         $submission->forceFill(['status' => SubmissionStatus::Processing, 'failure_reason' => null, 'attempts' => $submission->attempts + 1])->save();
 
