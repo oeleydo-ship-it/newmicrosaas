@@ -16,6 +16,15 @@ class ExtractionResult extends Model
     /** @use HasFactory<ExtractionResultFactory> */
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saving(function (ExtractionResult $r) {
+            if (! $r->exists || $r->isDirty('fetched_final_url')) {
+                $r->final_host = \App\Domain\Submission\HostKey::make()->fromUrl($r->fetched_final_url);
+            }
+        });
+    }
+
     protected static function newFactory(): ExtractionResultFactory
     {
         return ExtractionResultFactory::new();

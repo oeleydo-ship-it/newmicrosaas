@@ -15,6 +15,7 @@
     <groups>
         <exclude>
             <group>network</group>
+            <group>redis</group>
         </exclude>
     </groups>
     <source>

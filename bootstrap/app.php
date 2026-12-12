@@ -12,6 +12,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Client IP for rate limiters. TRUSTED_PROXIES empty (default) = X-Forwarded-* is ignored; "*" or a comma-separated
+        // list of IPs/CIDRs = those proxies are trusted. See docs/ENV.md before using "*".
+        $trusted = trim((string) env('TRUSTED_PROXIES', ''));
+        if ($trusted !== '') {
+            $middleware->trustProxies(
+                at: $trusted === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $trusted)))),
+                headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_PREFIX,
+            );
+        }
+
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,

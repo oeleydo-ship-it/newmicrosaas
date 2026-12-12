@@ -80,3 +80,27 @@ Note: docker compose does not inject `.env` into the PHP containers; Laravel rea
 ```
 docker compose exec postgres psql -U aidirectory -d aidirectory -c "CREATE DATABASE aidirectory_test OWNER aidirectory;"
 ```
+
+## Trusted proxies
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TRUSTED_PROXIES` | _(empty)_ | Proxies whose `X-Forwarded-For/Host/Port/Proto/Prefix` headers are trusted. Empty = none trusted: forwarding headers are ignored and the client IP is the TCP peer. `*` or a comma-separated list of IPs/CIDRs (e.g. `10.0.0.0/8,172.16.0.0/12`). |
+
+Rate limiters (`submit`, `analyze-guest`, search) key on `$request->ip()`. If you run behind a load balancer and leave this empty, every visitor shares the proxy's IP; if you set it too broadly, clients can spoof `X-Forwarded-For` and evade limits. **`*` is only safe when the proxy strips client-supplied forwarding headers** (and the app is not reachable except through it). Prefer listing your proxy CIDRs.
+
+## Running tests
+
+Tests use the `aidirectory_test` database. Copy `.env.testing.example` to `.env.testing` (git-ignored) and fill in `APP_KEY`/`DB_PASSWORD` from `.env`; Laravel loads it whenever `APP_ENV=testing`, so `php artisan test` and `php artisan migrate:fresh --env=testing` never touch the dev database. As a second line of defence `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback` and `db:wipe` refuse to run unless the connected database name ends in `_test`, `APP_ENV=testing`, or `ALLOW_DESTRUCTIVE_DB=1` is set deliberately.
+
+Real-Redis tests (the extraction concurrency semaphore) are excluded from the default run: `php artisan test --group=redis`.
+
+## Submission / extraction
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SUBMISSION_MAX_CONCURRENT_EXTRACTIONS` | `5` | Global cap on simultaneous extractions. |
+| `SUBMISSION_CONCURRENCY_STORE` | `redis` | Store for the lease semaphore (`redis` uses atomic Lua scripts). |
+| `SUBMISSION_REDIS_CONNECTION` / `SUBMISSION_REDIS_PREFIX` | `default` / `extraction` | Redis connection and key prefix of the lease set. |
+| `SUBMISSION_SLOT_TTL` | `300` | Seconds before an unreleased lease expires. |
+| `SUBMISSION_MAX_ACTIVE_PER_USER` / `SUBMISSION_MAX_PER_DAY` | `3` / `25` | Per-user caps. |

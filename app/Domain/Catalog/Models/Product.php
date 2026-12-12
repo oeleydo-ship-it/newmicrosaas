@@ -31,6 +31,16 @@ class Product extends Model
     /** @use HasFactory<ProductFactory> */
     use HasFactory, HasUniqueSlug, Searchable, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        // Keep the indexed duplicate-detection host in step with website_url (unparseable URLs store null).
+        static::saving(function (Product $p) {
+            if (! $p->exists || $p->isDirty('website_url')) {
+                $p->website_host = \App\Domain\Submission\HostKey::make()->fromUrl($p->website_url);
+            }
+        });
+    }
+
     protected static function newFactory(): ProductFactory
     {
         return ProductFactory::new();

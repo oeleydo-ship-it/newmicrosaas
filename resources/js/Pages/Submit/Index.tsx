@@ -3,8 +3,8 @@ import { Button } from '@/Components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
 import PublicLayout from '@/Layouts/PublicLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { FormEvent, useState } from 'react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { FormEvent, useEffect, useState } from 'react';
 
 interface DuplicatePayload {
     published: boolean;
@@ -75,14 +75,29 @@ export default function SubmitIndex({ mode, duplicate, example }: { mode: Mode; 
     const [analysis, setAnalysis] = useState<AnalyzeResult | null>(null);
     const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
+    const [rateLimited, setRateLimited] = useState<string | null>(null);
+
+    // A throttled POST /submit (429) is not an Inertia response: show it inline instead of Inertia's error modal.
+    useEffect(
+        () =>
+            router.on('invalid', (event) => {
+                if (event.detail.response.status === 429) {
+                    event.preventDefault();
+                    setRateLimited('You are submitting too quickly. Please wait a while and try again.');
+                }
+            }),
+        [],
+    );
+
     const processing = form.processing || analyzing;
-    const error = localError ?? form.errors.url ?? analyzeError;
+    const error = localError ?? form.errors.url ?? analyzeError ?? rateLimited;
     const shownDuplicate = analysis?.status === 'duplicate' ? (analysis.duplicate ?? null) : (duplicate ?? null);
 
     const onSubmit = async (e: FormEvent) => {
         e.preventDefault();
         setAnalysis(null);
         setAnalyzeError(null);
+        setRateLimited(null);
         const problem = clientCheck(form.data.url);
         setLocalError(problem);
         if (problem) return;

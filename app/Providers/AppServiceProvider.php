@@ -30,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(\App\Domain\Extraction\Services\ExtractionConcurrency::class);
+
         // SSRF guard (docs/SECURITY-SSRF.md): SafeFetcher is auto-resolved with these production collaborators.
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
         $this->app->bind(HttpTransport::class, CurlTransport::class);
@@ -41,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        \App\Support\DestructiveDbGuard::apply();
 
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);

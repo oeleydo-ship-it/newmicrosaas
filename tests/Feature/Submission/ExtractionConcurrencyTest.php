@@ -55,3 +55,29 @@ test('the limit follows configuration', function () {
 test('default cap is five', function () {
     expect((require config_path('submission.php'))['max_concurrent_extractions'])->toBe(5);
 });
+
+test('a late release of a replaced lease cannot free the new holder (cache store)', function () {
+    config(['submission.max_concurrent_extractions' => 1]);
+    $old = new ExtractionConcurrency;
+    $old->acquire(1);
+
+    Carbon::setTestNow(now()->addSeconds(301)); // old lease expired
+    $new = new ExtractionConcurrency;
+    expect($new->acquire(2))->toBeTrue();
+
+    $old->release(1);
+    expect($new->inUse())->toBe(1)->and((new ExtractionConcurrency)->acquire(3))->toBeFalse();
+    Carbon::setTestNow();
+});
+
+test('a redis outage surfaces as ConcurrencyUnavailable with a logged reason', function () {
+    config(['submission.concurrency_store' => 'redis']);
+    Illuminate\Support\Facades\Log::spy();
+    Illuminate\Support\Facades\Redis::shouldReceive('connection')->andThrow(new RuntimeException('connection refused'));
+
+    expect(fn () => (new ExtractionConcurrency)->acquire(1))
+        ->toThrow(App\Domain\Extraction\Services\ConcurrencyUnavailable::class);
+
+    Illuminate\Support\Facades\Log::shouldHaveReceived('warning')
+        ->withArgs(fn ($msg, $ctx) => ($ctx['reason'] ?? null) === 'concurrency_store_unavailable')->once();
+});

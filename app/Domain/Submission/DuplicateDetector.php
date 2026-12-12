@@ -8,8 +8,6 @@ use App\Domain\Catalog\Models\ProductAlias;
 use App\Domain\Extraction\Models\ExtractionResult;
 use App\Domain\Submission\Models\Submission;
 use App\Support\Security\NormalizedUrl;
-use App\Support\Security\UnsafeUrlException;
-use App\Support\Security\UrlNormalizer;
 
 /**
  * Finds the existing product (any status, soft-deleted included, so a host stays reserved) that a submitted
@@ -28,12 +26,12 @@ use App\Support\Security\UrlNormalizer;
  *   - hosts where identity is the path (github.com/acme/tool): only canonical equality applies
  *     (config submission.path_scoped_hosts).
  *
- * website_url is free text, so (a)/(c) narrow candidates with an anchored case-insensitive regex in SQL and then
- * confirm each with UrlNormalizer in PHP (no prefix/substring matches such as acme.com.evil.net).
+ * (a)/(c) are plain indexed equality on products.website_host / extraction_results.final_host, which the models keep in
+ * step with the URL on save (HostKey tolerates schemeless, uppercase, userinfo and Unicode-IDN URLs). No regex or LIKE.
  */
 class DuplicateDetector
 {
-    public function __construct(private readonly UrlNormalizer $normalizer) {}
+    public function __construct(private readonly HostKey $hosts) {}
 
     public function find(NormalizedUrl $url): ?Product
     {
@@ -48,13 +46,12 @@ class DuplicateDetector
 
         if ($key !== null) {
             $pathScoped = in_array($key, (array) config('submission.path_scoped_hosts', []), true);
-            $pattern = '^https?://(www\.)?'.str_replace('.', '\.', $key).'([:/?#]|$)';
 
-            // (a) product website_url
-            $products = Product::withTrashed()->whereNotNull('website_url')->whereRaw('website_url ~* ?', [$pattern])->get(['id', 'website_url']);
+            // (a) product website_url, by indexed equality on products.website_host
+            $products = Product::withTrashed()->where('website_host', $key)->get(['id', 'website_url']);
             foreach ($products as $p) {
-                $n = $this->tryNormalize($p->website_url);
-                if ($n !== null && $this->hostKey($n->host) === $key && (! $pathScoped || $n->canonical === $canonical)) {
+                // Path-scoped hosts (github.com/...) only count when the whole canonical URL is the same.
+                if (! $pathScoped || $this->hosts->normalize($p->website_url)?->canonical === $canonical) {
                     $ids[$p->id] = true;
                 }
             }
@@ -63,18 +60,12 @@ class DuplicateDetector
                 // (b) aliases
                 $this->addIds($ids, ProductAlias::query()->where('domain', $key)->pluck('product_id'));
 
-                // (c) redirect destinations recorded on a product's extraction results
-                $results = ExtractionResult::query()
+                // (c) redirect destinations recorded on a product-linked extraction result (indexed final_host)
+                $this->addIds($ids, ExtractionResult::query()
                     ->join('submissions', 'submissions.id', '=', 'extraction_results.submission_id')
                     ->whereNotNull('submissions.product_id')
-                    ->whereRaw('extraction_results.fetched_final_url ~* ?', [$pattern])
-                    ->get(['extraction_results.fetched_final_url', 'submissions.product_id']);
-                foreach ($results as $r) {
-                    $n = $this->tryNormalize((string) $r->fetched_final_url);
-                    if ($n !== null && $this->hostKey($n->host) === $key) {
-                        $ids[(int) $r->product_id] = true;
-                    }
-                }
+                    ->where('extraction_results.final_host', $key)
+                    ->pluck('submissions.product_id'));
             }
         }
 
@@ -91,12 +82,7 @@ class DuplicateDetector
     /** Lowercase host without "www."; null for a bare shared hosting suffix, which identifies nobody. */
     public function hostKey(string $host): ?string
     {
-        $host = strtolower($host);
-        if (str_starts_with($host, 'www.')) {
-            $host = substr($host, 4);
-        }
-
-        return in_array($host, (array) config('submission.shared_hosting_suffixes', []), true) ? null : $host;
+        return $this->hosts->fromHost($host);
     }
 
     private function rank(Product $p): int
@@ -111,15 +97,6 @@ class DuplicateDetector
             ProductStatus::Draft => 2,
             default => 5,
         };
-    }
-
-    private function tryNormalize(string $url): ?NormalizedUrl
-    {
-        try {
-            return $this->normalizer->normalize(trim($url));
-        } catch (UnsafeUrlException) {
-            return null;
-        }
     }
 
     /** @param array<int, true> $ids */

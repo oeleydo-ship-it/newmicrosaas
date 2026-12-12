@@ -10,6 +10,10 @@ return [
     // Cache store holding the slot keys. Must be shared by all workers (redis); tests use "array".
     'concurrency_store' => env('SUBMISSION_CONCURRENCY_STORE', 'redis'),
 
+    // Redis connection and key prefix for the lease sorted set (only used when concurrency_store is "redis").
+    'redis_connection' => env('SUBMISSION_REDIS_CONNECTION', 'default'),
+    'redis_prefix' => env('SUBMISSION_REDIS_PREFIX', 'extraction'),
+
     // Seconds before an unreleased slot expires on its own (a crashed worker cannot hold it forever).
     // Keep above the job timeout (120s) plus the longest expected wait.
     'slot_ttl' => (int) env('SUBMISSION_SLOT_TTL', 300),
