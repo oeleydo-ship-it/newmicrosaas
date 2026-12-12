@@ -238,3 +238,21 @@ it('seeds ~50 sample products in the local environment with mixed statuses', fun
         ->and(Product::where('status', 'published')->count())->toBe(38)
         ->and(Product::where('website_url', 'not like', '%.example')->count())->toBe(0);
 });
+
+it('nulls non-http website urls and survives malformed ones on the detail page', function () {
+    $js = pub(['website_url' => 'javascript:alert(1)']);
+    $bad = pub(['website_url' => 'http://%']);
+
+    $this->get("/products/{$js->slug}")->assertOk()->assertInertia(fn (Assert $p) => $p->where('product.website_url', null));
+    $this->get("/products/{$bad->slug}")->assertOk()->assertInertia(fn (Assert $p) => $p->where('product.website_url', null));
+});
+
+it('never exposes owner_id or status in directory or detail props', function () {
+    $p = pub();
+    $card = $this->get('/products')->viewData('page')['props']['products']['data'][0];
+    $detail = $this->get("/products/{$p->slug}")->viewData('page')['props'];
+
+    foreach ([$card, $detail['product']] as $arr) {
+        expect($arr)->not->toHaveKeys(['owner_id', 'status']);
+    }
+});

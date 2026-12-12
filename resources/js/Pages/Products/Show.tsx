@@ -47,6 +47,14 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
     );
 }
 
+function hostname(url: string): string {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return url;
+    }
+}
+
 const socialTypes = ['twitter', 'x', 'linkedin', 'github', 'facebook', 'youtube', 'discord'];
 
 export default function Show({ product, similar, seo }: { product: ProductDetail; similar: ProductCardData[]; seo: { canonical: string } }) {
@@ -184,7 +192,7 @@ export default function Show({ product, similar, seo }: { product: ProductDetail
                                 <Row term="Website">
                                     {product.website_url ? (
                                         <a href={product.website_url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">
-                                            {new URL(product.website_url).hostname}
+                                            {hostname(product.website_url)}
                                         </a>
                                     ) : (
                                         <span className="text-muted-foreground">Not provided</span>

@@ -9,7 +9,11 @@ class ProductCardPresenter
     /** Only http(s) URLs may ever reach an href. */
     public static function safeUrl(?string $url): ?string
     {
-        return $url !== null && preg_match('#^https?://[^\s]+$#i', $url) ? $url : null;
+        if ($url === null || ! preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) && parse_url($url, PHP_URL_HOST) ? $url : null;
     }
 
     public static function logoUrl(?string $path): ?string

@@ -67,13 +67,13 @@ export function FilterSidebar({
             if (v !== '' && !(k === 'sort' && v === 'recent')) data[k] = v;
         });
         if (filters.tag) data.tag = filters.tag;
-        router.get(action, data, { preserveScroll: true });
+        router.get(action, data, {
+            preserveScroll: true,
+            onFinish: () => document.getElementById('results-heading')?.focus(),
+        });
     };
-    const set = (key: keyof typeof values) => (e: { target: { value: string } }) => {
-        const next = { ...values, [key]: e.target.value };
-        setValues(next);
-        if (key !== 'q') submit(next);
-    };
+    // No navigation on change (WCAG 3.2.2): only Apply / Enter submits.
+    const set = (key: keyof typeof values) => (e: { target: { value: string } }) => setValues({ ...values, [key]: e.target.value });
     const onSubmit = (e: FormEvent) => {
         e.preventDefault();
         submit();
@@ -106,6 +106,9 @@ export function FilterSidebar({
                     </label>
                     <select id="f-category" value={values.category} onChange={set('category')} className={field}>
                         <option value="">All categories</option>
+                        {values.category !== '' && !categories.some((c) => c.slug === values.category) && (
+                            <option value={values.category}>{values.category}</option>
+                        )}
                         {categories.map((c) => (
                             <option key={c.slug} value={c.slug}>
                                 {c.name}

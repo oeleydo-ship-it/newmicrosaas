@@ -44,9 +44,12 @@ export function ProductListing({
             </Head>
             <div className="grid gap-8 lg:grid-cols-[16rem_1fr]">
                 <aside aria-label="Filters">
-                    <FilterSidebar action={action} filters={filters} sort={sort} options={options} categories={categories} />
+                    <FilterSidebar key={JSON.stringify([filters, sort])} action={action} filters={filters} sort={sort} options={options} categories={categories} />
                 </aside>
                 <section aria-label="Results">
+                    <h2 id="results-heading" tabIndex={-1} className="sr-only">
+                        Results
+                    </h2>
                     <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
                         {products.total} {products.total === 1 ? 'product' : 'products'}
                     </p>

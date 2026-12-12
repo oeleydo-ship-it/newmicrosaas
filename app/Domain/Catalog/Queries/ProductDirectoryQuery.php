@@ -67,6 +67,7 @@ class ProductDirectoryQuery
                 $like = '%'.addcslashes($term, '\\%_').'%';
                 $q->where(fn (Builder $w) => $w->where('name', 'ilike', $like)->orWhere('tagline', 'ilike', $like));
             })
+            // An unknown category/tag slug is a real filter on a non-existent entity: it yields an empty list (by design).
             ->when($filters['category'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('categories', fn ($c) => $c->where('categories.slug', $slug)))
             ->when($filters['tag'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('tags', fn ($t) => $t->where('tags.slug', $slug)))
             ->when($filters['pricing'] ?? null, fn (Builder $q, string $v) => $q->where('pricing_model', $v))
