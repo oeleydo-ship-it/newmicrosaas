@@ -5,7 +5,8 @@
  *
  * Scanned: app/, routes/, database/, bootstrap/, config/ (*.php) and resources/views (*.php, *.blade.php).
  * Not scanned: vendor/ (third-party clients such as Scout/Meilisearch live there and are configured with fixed hosts),
- * tests/, storage/. Dynamic calls ($fn(...), call_user_func) cannot be detected statically; code review covers those.
+ *  tests/, storage/. Fully-qualified (\\copy) and namespace-relative calls are judged like plain ones;
+ * `use function <url function> as alias` is flagged outright (an alias would hide later calls). Dynamic calls ($fn(...), call_user_func) cannot be detected statically; code review covers those.
  *
  * Two rule families, both evaluated on code with comments removed:
  *   1. SSRF_FORBIDDEN: constructs that are never acceptable outside the allow-list, whatever their arguments.
@@ -178,13 +179,23 @@ function ssrfScanCode(string $code, string $rel): array
         }
     }
 
+    // Aliasing a URL-capable function hides later calls from the scan, so the import itself is flagged outright.
+    if (preg_match('/\buse\s+function\s+[^;]*\\b(?:'.implode('|', SSRF_URL_FUNCTIONS).')\\b/i', $stripped)) {
+        $violations[] = "{$rel}: use function <url-capable function> (aliasing is not allowed)";
+    }
+
     $tokens = token_get_all($stripped);
     $n = count($tokens);
     for ($i = 0; $i < $n; $i++) {
-        if (! is_array($tokens[$i]) || $tokens[$i][0] !== T_STRING) {
+        // PHP 8 tokenizes \\file_get_contents as T_NAME_FULLY_QUALIFIED and namespace\\x as T_NAME_RELATIVE: judge them by
+        // their last segment exactly like a plain T_STRING.
+        if (! is_array($tokens[$i]) || ! in_array($tokens[$i][0], [T_STRING, T_NAME_FULLY_QUALIFIED, T_NAME_RELATIVE, T_NAME_QUALIFIED], true)) {
             continue;
         }
         $name = $tokens[$i][1];
+        if ($tokens[$i][0] !== T_STRING) {
+            $name = substr($name, (int) strrpos($name, '\\') + 1);
+        }
         $prev = $i - 1;
         while ($prev >= 0 && is_array($tokens[$prev]) && $tokens[$prev][0] === T_WHITESPACE) {
             $prev--;
@@ -319,6 +330,15 @@ it('fires on each forbidden construct (and honours the allow-list)', function (s
     'fsockopen' => '$s = fsockopen("x", 80);',
     'stream_socket_client' => '$s = stream_socket_client("tcp://x:80");',
     'SoapClient' => '$s = new SoapClient($wsdl);',
+    'FQ file_get_contents' => '\\file_get_contents($u);',
+    'FQ fopen' => "\\fopen(\$u, 'r');",
+    'FQ copy' => '\\copy($u, $d);',
+    'FQ get_headers' => '\\get_headers($u);',
+    'FQ getimagesize' => '\\getimagesize($u);',
+    'FQ simplexml_load_file' => '\\simplexml_load_file($u);',
+    'namespace-relative file_get_contents' => 'namespace\\file_get_contents($u);',
+    'use function alias' => 'use function file_get_contents as g; g($u);',
+    'use function FQ alias' => 'use function \\copy as c;',
     'file_get_contents(url literal)' => 'file_get_contents("http://x");',
     'file_get_contents(https literal)' => "file_get_contents('https://x/y');",
     'file_get_contents(variable)' => 'file_get_contents($url);',
@@ -346,6 +366,7 @@ it('allows file functions with plain literal local paths and path helpers', func
     '__DIR__ concat' => "file_get_contents(__DIR__.'/x.json');",
     'base_path helper' => "file_get_contents(base_path('composer.json'));",
     'storage_path helper' => "copy(storage_path('a'), storage_path('b'));",
+    'FQ with literal local path' => "\\file_get_contents(__DIR__.'/x');",
     'method named copy is not the function' => '$this->copy($x);',
     'function definition' => 'function copy($x) {}',
 ]);

@@ -54,7 +54,8 @@ class SafeFetcher
     ) {
         $this->logger = $logger ?? new NullLogger;
         $this->allowedContentTypes = array_map('strtolower', $allowedContentTypes ?? self::DEFAULT_CONTENT_TYPES);
-        $this->clock = $clock ?? fn (): float => microtime(true);
+        // Monotonic by default: hrtime is unaffected by system clock steps (NTP, manual changes).
+        $this->clock = $clock ?? fn (): float => hrtime(true) / 1_000_000_000;
     }
 
     /**
