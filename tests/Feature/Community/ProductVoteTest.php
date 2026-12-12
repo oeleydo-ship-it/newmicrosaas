@@ -5,11 +5,13 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Community\Actions\ReconcileVoteCounts;
 use App\Domain\Community\Actions\ToggleProductVote;
+use App\Domain\Community\Jobs\ReindexProductVotes;
 use App\Domain\Community\Models\AbuseFlag;
 use App\Domain\Community\Services\MergeProductVotes;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function votable(): Product
@@ -268,4 +270,66 @@ it('product pages expose the viewer vote state', function () {
             && collect($rows)->firstWhere('id', $other->id)['viewer_voted'] === false));
     $this->actingAs($user)->get('/')
         ->assertInertia(fn (Assert $page) => $page->where('feed.recent', fn ($rows) => collect($rows)->firstWhere('id', $voted->id)['viewer_voted'] === true));
+});
+
+it('a burst of votes queues ONE debounced reindex per product, after commit, never inline', function () {
+    Queue::fake();
+    $p = votable();
+    $other = votable();
+
+    foreach (User::factory()->count(5)->create() as $u) {
+        $this->actingAs($u)->postJson(voteUrl($p))->assertOk();
+    }
+    $this->actingAs(User::factory()->create())->postJson(voteUrl($other))->assertOk();
+
+    Queue::assertPushed(ReindexProductVotes::class, 2);
+    Queue::assertPushed(ReindexProductVotes::class, fn ($j) => $j->productId === $p->id && $j->delay !== null && $j->afterCommit === true);
+});
+
+it('no-op votes do not queue a reindex', function () {
+    $user = User::factory()->create();
+    $p = votable();
+    app(ToggleProductVote::class)->handle($user, $p, true);
+    Queue::fake();
+
+    app(ToggleProductVote::class)->handle($user, $p, true);
+    app(ToggleProductVote::class)->handle(User::factory()->create(), votable(), false);
+
+    Queue::assertNothingPushed();
+});
+
+it('the reindex job pushes the product with its current vote count to the search index', function () {
+    \Tests\Support\SpyEngine::reset();
+    app(\Laravel\Scout\EngineManager::class)->extend('spy', fn () => new \Tests\Support\SpyEngine);
+    config(['scout.driver' => 'spy']);
+    $p = votable();
+    app(ToggleProductVote::class)->handle(User::factory()->create(), $p, true);
+    $draft = Product::factory()->status(ProductStatus::Draft)->create();
+    \Tests\Support\SpyEngine::reset();
+
+    (new ReindexProductVotes($p->id))->handle();
+    (new ReindexProductVotes($draft->id))->handle();
+
+    expect(\Tests\Support\SpyEngine::$calls)->toBe(['update:'.$p->id]);
+});
+
+it('reconcile queues a reindex only for the products it corrected', function () {
+    $fixed = votable();
+    $fine = votable();
+    app(ToggleProductVote::class)->handle(User::factory()->create(), $fine, true);
+    $fixed->forceFill(['votes_count' => 9])->save();
+    Queue::fake();
+
+    expect(app(ReconcileVoteCounts::class)->handle())->toBe(1);
+
+    Queue::assertPushed(ReindexProductVotes::class, 1);
+    Queue::assertPushed(ReindexProductVotes::class, fn ($j) => $j->productId === $fixed->id);
+});
+
+it('pages show the live vote count even when the cached home feed is stale', function () {
+    $p = votable();
+    $this->get('/')->assertOk(); // warms the cached feed with votes_count 0
+    app(ToggleProductVote::class)->handle(User::factory()->create(), $p, true);
+
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('feed.recent', fn ($rows) => collect($rows)->firstWhere('id', $p->id)['votes_count'] === 1));
 });

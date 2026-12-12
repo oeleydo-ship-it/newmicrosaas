@@ -4,6 +4,7 @@ namespace App\Domain\Community\Actions;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Community\Data\VoteState;
+use App\Domain\Community\Jobs\ReindexProductVotes;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,10 @@ class ToggleProductVote
                 );
             } else {
                 $count = (int) DB::table('products')->where('id', $product->getKey())->value('votes_count');
+            }
+
+            if ($changed) {
+                ReindexProductVotes::schedule($product->getKey()); // debounced, after commit, off the request
             }
 
             return new VoteState($voted, $count, $changed);
