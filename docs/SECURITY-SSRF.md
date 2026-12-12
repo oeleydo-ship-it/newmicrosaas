@@ -104,6 +104,19 @@ IPv6 is allowed only inside 2000::/3, minus 2001::/23 (Teredo, ORCHID, benchmark
 addresses `169.254.169.254`, `fd00:ec2::254`, `100.100.100.200` are also listed explicitly. Non-textual or malformed input
 (`127.1`, `[::1]`, zone ids, CIDR, whitespace, NUL) returns false.
 
+## Browser-driven fetching (screenshots)
+
+`SafeFetcher` covers HTTP fetches only. The headless browser used for screenshots is a second egress path (it follows
+redirects, loads subresources, runs JS), so it has its own layered defence, documented in docs/SCREENSHOTS.md: the app
+validates the URL (`UrlNormalizer` + `IpGuard` on every DNS answer) before calling the service; the service re-checks
+EVERY browser request (navigation, redirect hops, subresources, WebSockets blocked) against the same range policy
+(`screenshot-service/src/ipBlocklist.js` mirrors `IpGuard`); and Chromium's traffic can only leave through a squid proxy
+that denies the same ranges on the address it resolved (closing the DNS-rebinding window). Logo/favicon/og-image
+candidates are NOT fetched by the browser: they go through `SafeFetcher` with an image-only content-type list.
+`SafeFetcher::withLimits()` derives a fetcher with the same DNS/IP/pinning policy and only different content types, size
+cap and (shorter) deadline. `CurlScreenshotServiceTransport` is allow-listed in `SsrfArchitectureTest` because it talks to
+one fixed, operator-configured internal URL; user URLs only travel in the JSON body.
+
 ## Known limitations
 
 - **DNS64 / NAT64:** all NAT64 prefixes are refused, so a host that only has AAAA records synthesised by a DNS64 resolver

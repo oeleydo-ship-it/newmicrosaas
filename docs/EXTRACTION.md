@@ -10,9 +10,11 @@
 1. validating: acquire a global `ExtractionConcurrency` slot (cap hit or Redis down: `release(30)`, submission untouched, no try consumed), re-run `UrlNormalizer`.
 2. fetching: `SafeFetcher::get` (the only egress for user URLs).
 3. analyzing: `MetadataExtractor` + `ContentExtractor`.
-4. capturing: `ScreenshotCapturer` (Part A binds `NullScreenshotCapturer`; no screenshot is a valid outcome, errors are swallowed).
+4. capturing: `ScreenshotCapturer` (`screenshots.driver=http` calls the internal Playwright service once for BOTH viewports, desktop 1440x900 and mobile 390x844; `null` captures nothing), then `OptimizeImages` re-encodes the screenshots and up to 3 logo candidates (logo, og:image, favicon, fetched through `SafeFetcher` only) to WebP and stores them privately. No screenshot is a valid outcome: failures never fail the submission; a stable code is written to `extraction_jobs.screenshot_error` (`service_unavailable`, `service_timeout`, `service_unauthorized`, `service_busy`, `unsafe_url`, `blocked_url`, `navigation_timeout`, `http_403`, `invalid_response`, `capture_exception`, `not_configured`, or `mobile:<code>` / `desktop:<code>` for a partial result). Details: docs/SCREENSHOTS.md.
 5. generating: `AiInputSanitizer` -> `AiClient::generateListing` -> `ListingSchema::validate`. Tokens and cost (`ai_cost_micros`, integer micro-dollars) are recorded even if validation then fails.
 6. preparing: `CategoryMapper`, then in one transaction the result row is replaced (unique per submission), sources rewritten, submission `ready`, job `done/completed`.
+
+Time budget: `RunExtraction::$timeout` is 180s; worst case is fetch 10s + screenshot service 30s + image budget 20s (+ encoding/storage) + AI 30s. Queue `retry_after` is 240s (`QUEUE_RETRY_AFTER`), Horizon's supervisor timeout 200s; `QueueRetryAfterTest` asserts retry_after > timeout.
 
 Idempotency: submissions already `ready/submitted/approved/rejected/cancelled` are skipped. A rerun replaces the single result row.
 
@@ -49,7 +51,9 @@ URLs are resolved against the final URL; only http(s) survive (`javascript:`, `d
 
 ## Stored data (`extraction_results.data`)
 
-`listing` (validated), `metadata` (title, name, description, canonical, lang, logo/favicon/og-image URLs, social links; plain http(s) strings), `categories` (`primary_slug`, `secondary_slugs`, `unmatched`), `moderation_flags`, `pricing_evidence`, `screenshots`. `confidence` holds `{field: {source, confidence}}`; `extraction_sources` has one row per present field.
+`listing` (validated), `metadata` (title, name, description, canonical, lang, logo/favicon/og-image URLs, social links; plain http(s) strings), `categories` (`primary_slug`, `secondary_slugs`, `unmatched`), `moderation_flags`, `pricing_evidence`. `confidence` holds `{field: {source, confidence}}`; `extraction_sources` has one row per present field.
+
+`extraction_results.assets` (jsonb) holds the stored images: `screenshots` (`desktop`, `mobile`, `desktop_thumb`: `{path,width,height,bytes,mime}`), `images` (`logo`, `og_image`, `favicon`: same plus `source_url`), `chosen_logo` (`{kind, reason}`; prefer a logo >= 128px, then an og image >= 128px, then the favicon) and `skipped` (`{kind,url,reason}` for everything refused, e.g. `svg_not_supported`, `too_large`, `dimensions_too_large`, `unsupported_type`, `budget_exhausted`). Paths are keys on the private `s3` disk (`submissions/{id}/{kind}-{sha256-prefix}.webp`), never URLs.
 
 ## Adding an AI provider
 
