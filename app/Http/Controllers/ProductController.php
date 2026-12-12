@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Community\Services\ViewerVotes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,6 +33,7 @@ class ProductController extends Controller
             ->appends($filters + ($sort !== 'recent' ? ['sort' => $sort] : []));
 
         $products->through(fn (Product $p) => ProductCardPresenter::card($p));
+        ViewerVotes::markPaginator($products, $request->user());
 
         // Filtered, re-sorted or paginated-beyond-1 views are thin duplicates: noindex,follow; canonical is the base URL.
         $noindex = $filters !== [] || $sort !== 'recent' || $products->currentPage() > 1;
@@ -49,7 +51,7 @@ class ProductController extends Controller
         ];
     }
 
-    public function show(string $slug): Response
+    public function show(Request $request, string $slug): Response
     {
         $product = HomeFeed::published()
             ->where('slug', $slug)
@@ -70,6 +72,7 @@ class ProductController extends Controller
         return Inertia::render('Products/Show', [
             'product' => [
                 ...ProductCardPresenter::card($product),
+                'viewer_voted' => isset(ViewerVotes::votedAmong($request->user(), [$product->id])[$product->id]),
                 'description' => $product->description,
                 'product_type' => $product->product_type,
                 'published_at' => $product->published_at?->toIso8601String(),
@@ -88,7 +91,7 @@ class ProductController extends Controller
                     ->values()->all(),
                 'owner' => $username ? ['username' => $username] : null,
             ],
-            'similar' => $similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(),
+            'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
             'seo' => ['canonical' => url('/products/'.$product->slug), 'noindex' => false],
         ]);
     }

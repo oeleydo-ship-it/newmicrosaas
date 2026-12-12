@@ -7,6 +7,7 @@ use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
+use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
 use App\Domain\Search\Services\Highlighter;
 use App\Domain\Search\Services\ProductSearch;
@@ -50,6 +51,8 @@ class SearchController extends Controller
                 'tagline' => Highlighter::ranges($p->tagline, $terms),
             ],
         ]);
+
+        ViewerVotes::markPaginator($products, $request->user());
 
         return Inertia::render('Search', [
             'products' => $products,

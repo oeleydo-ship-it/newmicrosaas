@@ -99,6 +99,8 @@ class AppServiceProvider extends ServiceProvider
 
         DestructiveDbGuard::apply();
 
+        \App\Domain\Community\Services\MergeProductVotes::register();
+
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Tag::class, TagPolicy::class);
@@ -106,6 +108,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();
+        // Votes: 60/min per user (well above the abuse-flag threshold in config/community.php) and a generous per-IP
+        // ceiling so a shared office/campus IP is not throttled by its members' normal use.
+        RateLimiter::for('vote', fn (Request $r) => [
+            Limit::perMinute(60)->by('vote:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),
+            Limit::perMinute(600)->by('vote:ip:'.$r->ip()),
+        ]);
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));

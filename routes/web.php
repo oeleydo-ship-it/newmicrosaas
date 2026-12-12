@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductVoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SubmissionController;
@@ -15,6 +16,10 @@ Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::middleware(['auth', 'throttle:vote'])->group(function () {
+    Route::post('/products/{slug}/vote', [ProductVoteController::class, 'store'])->name('products.vote');
+    Route::delete('/products/{slug}/vote', [ProductVoteController::class, 'destroy'])->name('products.unvote');
+});
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
