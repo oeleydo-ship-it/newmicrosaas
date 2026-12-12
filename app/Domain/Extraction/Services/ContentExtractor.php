@@ -30,7 +30,8 @@ class ContentExtractor
 
     private const BLOCKS = '//p|//div|//li|//ul|//ol|//h1|//h2|//h3|//h4|//h5|//h6|//br|//tr|//section|//article|//header|//footer|//nav|//main|//aside|//dd|//dt|//blockquote|//pre|//table|//form|//figure|//figcaption';
 
-    private const PRICING_PATTERN = '/[$€£¥₹]\s?\d|\d\s?(?:usd|eur|gbp)\b|^free\b|\bfree\s+(?:plan|plans|tier|trial|forever|version|forever|to\s+use|for\s+(?:individuals|personal|teams|startups))\b|\b(?:is|100%|always)\s+free\b|\bfreemium\b|\bper\s+(?:month|year|user|seat|mo)\b|\/\s?(?:mo|month|yr|year|user|seat)\b|\bfree\s+trial\b|\bpricing\b/iu';
+    /** Explicit evidence only: a currency amount, a free plan/tier/trial, a billing period, or a sales/starting-at cue. */
+    private const PRICING_PATTERN = '/[$€£¥₹]\s?\d|\d\s?(?:usd|eur|gbp)\b|\bfree\s+(?:plan|tier|trial)\b|\bforever\s+free\b|\bfree\s+forever\b|\bfreemium\b|\bper\s+(?:month|year|user|seat|mo)\b|\/\s?(?:mo|month|yr|year|user|seat)\b|\bcontact\s+sales\b|\bstarting\s+at\b/iu';
 
     public function extract(string $html): ExtractedContent
     {
@@ -90,8 +91,18 @@ class ContentExtractor
         $body = $xp->query('//body')?->item(0) ?? $doc->documentElement;
         $lines = $this->lines($body);
 
+        // Pricing evidence must come from page content, not navigation chrome ("Pricing" links, footer blurbs).
+        $pricingLines = $lines;
+        if ($body !== null) {
+            $clone = $body->cloneNode(true);
+            foreach (iterator_to_array($xp->query('.//nav|.//header|.//footer', $clone) ?: []) as $n) {
+                $n->parentNode?->removeChild($n);
+            }
+            $pricingLines = $this->lines($clone);
+        }
+
         $pricing = [];
-        foreach ($lines as $line) {
+        foreach ($pricingLines as $line) {
             if (mb_strlen($line) <= 200 && preg_match(self::PRICING_PATTERN, $line) === 1 && ! in_array($line, $pricing, true)) {
                 $pricing[] = $line;
                 if (count($pricing) >= self::MAX_PRICING) {

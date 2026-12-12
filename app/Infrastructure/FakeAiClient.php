@@ -40,6 +40,8 @@ class FakeAiClient implements AiClient
         return $this;
     }
 
+    public function assertConfigured(): void {}
+
     public function generateListing(ExtractedContent $content, ExtractedMetadata $meta): AiResult
     {
         $user = (new PromptBuilder)->userMessage($content, $meta);

@@ -46,3 +46,17 @@ it('handles empty and garbage bodies', function () {
     expect(contentOf('')->text)->toBe('')
         ->and(contentOf("\x00\xff garbage")->mainHeading)->toBeNull();
 });
+
+it('does not treat a nav "Pricing" link or unrelated "Free shipping" copy as pricing evidence', function (string $html) {
+    $c = contentOf($html);
+    expect($c->pricingSnippets)->toBe([])->and($c->hasPricingEvidence())->toBeFalse();
+})->with([
+    'nav link' => ['<html><body><nav><a href="/p">Pricing</a></nav><h1>Tool</h1></body></html>'],
+    'free shipping' => ['<html><body><h1>Shop</h1><p>Free shipping on all gadgets we sell</p></body></html>'],
+    'footer cost mention' => ['<html><body><h1>Tool</h1><footer><p>Plans from $5 per month</p></footer></body></html>'],
+    'feel free' => ['<html><body><p>Feel free to reach out and say hello</p></body></html>'],
+]);
+
+it('still recognizes explicit pricing evidence', function (string $line) {
+    expect(contentOf("<html><body><p>{$line}</p></body></html>")->pricingSnippets)->toBe([$line]);
+})->with(['$19 a month', 'Only €9/mo', 'From 19 USD', 'Free plan for small teams', 'Free trial for 14 days', 'Forever free', '$5 per user', 'Contact sales for a quote', 'Starting at nine dollars']);

@@ -26,9 +26,10 @@ use Throwable;
  *  - Takes a global ExtractionConcurrency slot; when none is free (or Redis is down) the job is released back to the
  *    queue for 30s WITHOUT touching the submission. Releases must not use up the real retries, so the queue limits
  *    this job by `retryUntil()` + `$maxExceptions` (real failures) instead of `$tries`.
+ *  - Transient errors are retried by releasing with our own 30s/120s schedule keyed on real runs (see handleTransient);
+ *    unexpected exceptions are rethrown and limited by `$maxExceptions`.
  *  - Terminal failures (unsafe URL, non-retryable fetch errors, invalid AI output, AI not configured) mark the
- *    submission failed and finish the job normally. Transient ones (timeouts, 5xx, AI 429/5xx, connection errors) are
- *    rethrown so the queue retries with backoff; failed() marks the submission failed after the last try.
+ *    submission failed and finish the job normally. failed() marks the submission failed after the last try.
  *  - Idempotent: a submission already ready/submitted/approved/rejected/cancelled is left alone.
  */
 class RunExtraction implements ShouldBeUnique, ShouldQueue
@@ -45,6 +46,9 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
     public array $backoff = [30, 120, 600];
 
     public int $timeout = 120;
+
+    /** Unique lock lifetime (seconds): longer than retryUntil so a hard-killed worker cannot hold it forever. */
+    public int $uniqueFor = 10800;
 
     /** Submissions in these states are never re-processed. */
     private const SETTLED = ['ready', 'submitted', 'approved', 'rejected', 'cancelled'];
@@ -107,11 +111,9 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
             $pipeline->run($submission, $job);
         } catch (Throwable $e) {
             if ($this->isTransient($e)) {
-                [$code] = FailureMessages::for($e);
-                $job->forceFill(['status' => 'queued', 'error_code' => $code])->save();
-                Log::warning('Extraction hit a transient error; will retry.', ['submission_id' => $submission->id, 'reason' => $code, 'error' => $e::class]);
+                $this->handleTransient($submission, $job, $e);
 
-                throw $e;
+                return;
             }
             if ($this->isTerminal($e)) {
                 $this->markFailed($submission, $job, $e);
@@ -123,11 +125,32 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
         }
     }
 
+    /**
+     * Transient failure: retry on OUR schedule, counted per real run (extraction_jobs.attempts), so releases caused by a
+     * saturated concurrency cap never advance the 30/120 backoff or use up retries. The last allowed run fails the job.
+     */
+    private function handleTransient(Submission $submission, ExtractionJob $job, Throwable $e): void
+    {
+        [$code] = FailureMessages::for($e);
+        $runs = max(1, $job->attempts);
+        Log::warning('Extraction hit a transient error.', ['submission_id' => $submission->id, 'reason' => $code, 'error' => $e::class, 'run' => $runs]);
+
+        if ($runs >= $this->maxExceptions) {
+            $this->markFailed($submission, $job, $e);
+            $this->fail($e); // records it in failed_jobs and runs failed() (idempotent)
+
+            return;
+        }
+        $job->forceFill(['status' => 'queued', 'error_code' => $code])->save();
+        $this->release($this->backoff[$runs - 1] ?? end($this->backoff));
+    }
+
     /** Called by the queue after the last failure (retries or timeout exhausted). */
     public function failed(?Throwable $e): void
     {
         $submission = Submission::query()->find($this->submissionId);
-        if ($submission === null || in_array($submission->status->value, self::SETTLED, true)) {
+        // Already failed (e.g. handleTransient marked it before calling fail()): nothing more to record.
+        if ($submission === null || $submission->status === SubmissionStatus::Failed || in_array($submission->status->value, self::SETTLED, true)) {
             return;
         }
         $this->markFailed($submission, $this->currentJob($submission), $e ?? new \RuntimeException('Extraction job failed.'));

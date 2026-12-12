@@ -12,6 +12,13 @@ use App\Domain\Extraction\Exceptions\ExtractionException;
 interface AiClient
 {
     /**
+     * Cheap configuration check (no network). The pipeline calls it before fetching anything so a missing key fails fast.
+     *
+     * @throws AiNotConfiguredException
+     */
+    public function assertConfigured(): void;
+
+    /**
      * Ask the model for listing data. The input has ALREADY been sanitized by AiInputSanitizer. The returned data is
      * raw and UNVALIDATED: the caller must pass it through ListingSchema::validate().
      *

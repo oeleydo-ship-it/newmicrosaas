@@ -44,6 +44,9 @@ class ExtractionPipeline
         $this->stage($job, 'validating');
         // Defense in depth: the submit form already normalized this, but the pipeline never trusts stored input.
         $url = $this->normalizer->normalize($submission->submitted_url)->canonical;
+        // Fail fast on a missing/invalid AI configuration: before any network fetch.
+        $client = app(AiClient::class);
+        $client->assertConfigured();
 
         $this->stage($job, 'fetching');
         $page = $this->fetcher->get($url);
@@ -63,7 +66,7 @@ class ExtractionPipeline
 
         $this->stage($job, 'generating');
         $this->assertBudget($submission);
-        $ai = app(AiClient::class)->generateListing($this->sanitizer->content($content), $this->sanitizer->metadata($meta));
+        $ai = $client->generateListing($this->sanitizer->content($content), $this->sanitizer->metadata($meta));
         $job->update([
             'ai_tokens_in' => $job->ai_tokens_in + $ai->tokensIn,
             'ai_tokens_out' => $job->ai_tokens_out + $ai->tokensOut,

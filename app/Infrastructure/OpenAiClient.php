@@ -34,12 +34,17 @@ class OpenAiClient implements AiClient
         private readonly ?Closure $clientFactory = null,
     ) {}
 
-    public function generateListing(ExtractedContent $content, ExtractedMetadata $meta): AiResult
+    public function assertConfigured(): void
     {
-        $key = (string) config('ai.openai.api_key');
-        if (trim($key) === '') {
+        if (trim((string) config('ai.openai.api_key')) === '') {
             throw new AiNotConfiguredException('OPENAI_API_KEY is not set.');
         }
+    }
+
+    public function generateListing(ExtractedContent $content, ExtractedMetadata $meta): AiResult
+    {
+        $this->assertConfigured();
+        $key = (string) config('ai.openai.api_key');
 
         $categories = Category::query()->orderBy('name')->pluck('name')->all();
         $maxOut = (int) config('ai.max_output_tokens');

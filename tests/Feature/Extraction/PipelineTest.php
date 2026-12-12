@@ -339,13 +339,24 @@ it('releases to the queue when the concurrency store is unavailable', function (
     expect($s->refresh()->status)->toBe(SubmissionStatus::Queued);
 });
 
-it('rethrows transient errors for the queue to retry, and fails terminal ones immediately', function () {
+it('releases transient errors with 30s then 120s, fails on the third real run, and fails terminal ones immediately', function () {
     useFetcher(pageFixture('full'));
     $s = newSubmission();
 
     useAi((new FakeAiClient)->failWith(new AiTransientException('429')));
-    expect(fn () => runJob($s))->toThrow(AiTransientException::class);
-    expect($s->refresh()->status)->toBe(SubmissionStatus::Processing)->and($s->failure_reason)->toBeNull();
+    foreach ([30, 120] as $delay) {
+        $q = Mockery::mock(QueueJob::class);
+        $q->shouldReceive('release')->once()->with($delay);
+        runJob($s, $q);
+        expect($s->refresh()->status)->toBe(SubmissionStatus::Processing)->and($s->failure_reason)->toBeNull();
+    }
+    $q = Mockery::mock(QueueJob::class);
+    $q->shouldReceive('fail')->once();
+    $q->shouldNotReceive('release');
+    runJob($s, $q);
+    expect($s->refresh()->status)->toBe(SubmissionStatus::Failed)->and($s->failure_reason)->toBe('ai_unavailable');
+
+    $s->forceFill(['status' => SubmissionStatus::Queued])->save();
 
     useAi((new FakeAiClient)->failWith(new AiNotConfiguredException));
     runJob($s);
@@ -366,7 +377,9 @@ it('treats fetch timeouts and 5xx as transient but 404 and DNS failures as termi
     });
 
     if ($transient) {
-        expect(fn () => runJob($s))->toThrow(FetchFailedException::class);
+        $q = Mockery::mock(QueueJob::class);
+        $q->shouldReceive('release')->once()->with(30);
+        runJob($s, $q);
         expect($s->refresh()->status)->toBe(SubmissionStatus::Processing);
     } else {
         runJob($s);
@@ -411,7 +424,7 @@ it('always releases the concurrency slot', function (string $scenario) {
             break;
         case 'transient':
             useAi((new FakeAiClient)->failWith(new AiTransientException('x')));
-            expect(fn () => runJob($s))->toThrow(AiTransientException::class);
+            runJob($s);
             break;
         case 'unexpected':
             useAi((new FakeAiClient)->failWith(new RuntimeException('bug')));
@@ -527,4 +540,37 @@ it('handles empty and non-HTML-ish bodies without crashing', function () {
     runJob($s);
 
     expect($s->refresh()->status)->toBe(SubmissionStatus::Ready);
+});
+
+it('fails fast on a missing AI key without fetching the page', function () {
+    config(['ai.driver' => 'openai', 'ai.openai.api_key' => '']);
+    $calls = 0;
+    app()->instance(SafeFetcher::class, new class($calls) extends SafeFetcher
+    {
+        public function __construct(private &$calls) {}
+
+        public function get(string $url): FetchedPage
+        {
+            $this->calls++;
+            throw new RuntimeException('must not be called');
+        }
+    });
+    $s = newSubmission();
+    runJob($s);
+
+    expect($s->refresh()->failure_reason)->toBe('ai_not_configured')->and($calls)->toBe(0);
+});
+
+it('does not unlock pricing_model from nav links or "Free shipping" copy', function () {
+    useFetcher('<html><head><title>Shop</title></head><body><nav><a href="/p">Pricing</a></nav><h1>Shop</h1><p>Free shipping on all gadgets we sell</p></body></html>');
+    useAi((new FakeAiClient)->respondWith(validData(['pricing_model' => 'paid'])));
+    $s = newSubmission();
+    runJob($s);
+
+    expect(ExtractionResult::where('submission_id', $s->id)->sole()->data['listing']['pricing_model'])->toBe('unknown');
+});
+
+it('uses a unique lock longer than the retry window', function () {
+    $j = new RunExtraction(1);
+    expect($j->uniqueFor)->toBeGreaterThan(7200)->and($j->retryUntil()->getTimestamp() - time())->toBeLessThan($j->uniqueFor);
 });
