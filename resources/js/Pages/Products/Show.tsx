@@ -1,11 +1,12 @@
 import { label } from '@/Components/domain/FilterSidebar';
 import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
+import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowBigUp, ExternalLink, Star } from 'lucide-react';
+import { ExternalLink, Star } from 'lucide-react';
 import { ReactNode } from 'react';
 
 interface ProductDetail extends ProductCardData {
@@ -90,13 +91,10 @@ export default function Show({ product, similar, seo }: { product: ProductDetail
                                 <Star className="h-4 w-4" aria-hidden="true" />
                                 {product.rating_avg !== null ? `${product.rating_avg.toFixed(1)} (${product.reviews_count} reviews)` : 'No ratings yet'}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                                <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
-                                {product.votes_count} upvotes
-                            </span>
                         </div>
                     </div>
-                    {/* Bookmark and Upvote controls arrive with the engagement task; nothing non-functional is rendered here. */}
+                    {/* Bookmark arrives with the engagement task; nothing non-functional is rendered here. */}
+                    <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} size="lg" />
                     {product.website_url && (
                         <Button asChild size="lg">
                             <a href={product.website_url} target="_blank" rel="noopener noreferrer nofollow">

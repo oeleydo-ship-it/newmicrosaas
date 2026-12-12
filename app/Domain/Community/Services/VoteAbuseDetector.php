@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Domain\Community\Actions;
+namespace App\Domain\Community\Services;
 
 use App\Domain\Community\Models\AbuseFlag;
 use App\Models\User;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Flags (never blocks) an account that adds more than community.vote_burst.threshold votes within the window.
  * Per account only; the IP is recorded as context but never counted, so a shared IP alone cannot flag anyone.
  */
-class DetectVoteAbuse
+class VoteAbuseDetector
 {
     public const KIND = 'vote_burst';
 

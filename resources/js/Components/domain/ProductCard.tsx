@@ -1,8 +1,9 @@
+import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Highlight, HighlightRange } from '@/Components/domain/Highlight';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import { Link } from '@inertiajs/react';
-import { ArrowBigUp, ExternalLink, Star } from 'lucide-react';
+import { ExternalLink, Star } from 'lucide-react';
 
 export interface ProductCardData {
     id: number;
@@ -12,6 +13,7 @@ export interface ProductCardData {
     logo_url: string | null;
     pricing_model: string | null;
     votes_count: number;
+    viewer_voted?: boolean;
     rating_avg: number | null;
     reviews_count: number;
     is_featured: boolean;
@@ -66,11 +68,7 @@ export function ProductCard({ product, highlight }: { product: ProductCardData; 
                         </span>
                     )}
                     {product.reviews_count > 0 && <span>({product.reviews_count})</span>}
-                    <span className="inline-flex items-center gap-0.5">
-                        <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
-                        <span aria-hidden="true">{product.votes_count}</span>
-                        <span className="sr-only">{product.votes_count} votes</span>
-                    </span>
+                    <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} />
                 </span>
             </div>
             {product.website_url && (
