@@ -42,22 +42,33 @@ it('validates email and topics', function () {
 it('confirms via the link and the token is single use', function () {
     $token = subscribeAndGetToken();
 
+    // GET alone (scanner/prefetch) must not change state.
     $this->get("/newsletter/confirm/{$token}")->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->component('Newsletter/Status')->where('state', 'confirm')->where('token', $token));
+    expect(NewsletterSubscriber::first()->status)->toBe('pending');
+
+    $this->post("/newsletter/confirm/{$token}")->assertOk()
         ->assertInertia(fn (Assert $p) => $p->component('Newsletter/Status')->where('state', 'confirmed'));
     expect(NewsletterSubscriber::first()->status)->toBe('confirmed');
 
-    $this->get("/newsletter/confirm/{$token}")->assertOk()
+    $this->post("/newsletter/confirm/{$token}")->assertOk()
         ->assertInertia(fn (Assert $p) => $p->component('Newsletter/Status')->where('state', 'invalid'));
-    $this->get('/newsletter/confirm/'.str_repeat('a', 64))->assertOk()
+    $this->get("/newsletter/confirm/{$token}")->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('state', 'invalid'));
+    $this->post('/newsletter/confirm/'.str_repeat('a', 64))->assertOk()
         ->assertInertia(fn (Assert $p) => $p->where('state', 'invalid'));
 });
 
 it('unsubscribes via the link', function () {
     $token = subscribeAndGetToken();
-    $this->get("/newsletter/confirm/{$token}");
+    $this->post("/newsletter/confirm/{$token}");
     $sub = NewsletterSubscriber::first();
 
     $this->get("/newsletter/unsubscribe/{$sub->unsubscribe_token}")->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('state', 'unsubscribe'));
+    expect($sub->fresh()->status)->toBe('confirmed');
+
+    $this->post("/newsletter/unsubscribe/{$sub->unsubscribe_token}")->assertOk()
         ->assertInertia(fn (Assert $p) => $p->where('state', 'unsubscribed'));
     expect($sub->fresh()->status)->toBe('unsubscribed');
 
@@ -70,7 +81,7 @@ it('does not reveal existing emails and avoids duplicate mails within an hour', 
     $first = $this->post('/newsletter', ['email' => 'jane@example.com']);
     Mail::assertQueued(ConfirmSubscription::class, 1); // no duplicate within the hour
 
-    $this->get("/newsletter/confirm/{$token}");
+    $this->post("/newsletter/confirm/{$token}");
     $again = $this->post('/newsletter', ['email' => 'JANE@example.com']);
 
     Mail::assertQueued(ConfirmSubscription::class, 1);
@@ -98,4 +109,9 @@ it('throttles subscriptions to 5 per minute per IP', function () {
         $this->post('/newsletter', ['email' => "u{$i}@example.com"])->assertRedirect();
     }
     $this->post('/newsletter', ['email' => 'u6@example.com'])->assertStatus(429);
+});
+
+it('returns JSON for fetch submissions and 422 with topic errors', function () {
+    $this->postJson('/newsletter', ['email' => 'j@example.com'])->assertOk()->assertJsonStructure(['message']);
+    $this->postJson('/newsletter', ['email' => 'k@example.com', 'topics' => ['x']])->assertStatus(422)->assertJsonValidationErrors('topics.0');
 });

@@ -9,8 +9,12 @@ use Inertia\Inertia;
 Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 
 Route::post('/newsletter', [NewsletterController::class, 'subscribe'])->middleware('throttle:5,1')->name('newsletter.subscribe');
-Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])->name('newsletter.confirm');
-Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
+// GET only shows a confirmation page (scanners/prefetchers must not change state); POST performs the change.
+Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'showConfirm'])->name('newsletter.confirm.show');
+Route::post('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])->middleware('throttle:20,1')->name('newsletter.confirm');
+Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'showUnsubscribe'])->name('newsletter.unsubscribe.show');
+// CSRF-exempt (bootstrap/app.php) for RFC 8058 List-Unsubscribe-Post; the 64-char token is the credential.
+Route::post('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->middleware('throttle:20,1')->name('newsletter.unsubscribe');
 
 Route::get('/dashboard', function () {
     return Inertia::render('Dashboard');

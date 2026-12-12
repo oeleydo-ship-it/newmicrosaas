@@ -82,13 +82,13 @@ export default function Home({ feed, popularSearches }: { feed: Feed; popularSea
                     <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
                         <span>Popular:</span>
                         {popularSearches.map((term) => (
-                            <a
+                            <Link
                                 key={term}
                                 href={`/search?q=${encodeURIComponent(term)}`}
                                 className="rounded-full border border-border bg-surface px-3 py-1 hover:text-foreground"
                             >
                                 {term}
-                            </a>
+                            </Link>
                         ))}
                     </p>
                     <div className="mt-8 flex flex-wrap justify-center gap-3">

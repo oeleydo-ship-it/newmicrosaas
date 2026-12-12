@@ -5,6 +5,7 @@ namespace App\Domain\Catalog\Models;
 use App\Domain\Catalog\Concerns\HasUniqueSlug;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Observers\FlushHomeFeed;
+use App\Domain\Catalog\Services\HomeFeed;
 use App\Models\User;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -52,6 +53,27 @@ class Product extends Model
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class, 'product_categories');
+    }
+
+    /** Use these (not categories()->sync) so the cached homepage feed is invalidated. */
+    public function syncCategories(array $ids): array
+    {
+        $r = $this->categories()->sync($ids);
+        HomeFeed::forget();
+
+        return $r;
+    }
+
+    public function attachCategory(int $id): void
+    {
+        $this->categories()->syncWithoutDetaching([$id]);
+        HomeFeed::forget();
+    }
+
+    public function detachCategory(int $id): void
+    {
+        $this->categories()->detach($id);
+        HomeFeed::forget();
     }
 
     public function tags(): BelongsToMany

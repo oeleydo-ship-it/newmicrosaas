@@ -16,6 +16,9 @@ class HomeFeed
 
     private const LIMIT = 8;
 
+    /** Products need at least this many reviews (and a computed weighted_rating) to be ranked in Top Rated. */
+    public const MIN_REVIEWS_TOP_RATED = 3;
+
     /**
      * @return array{featured: list<array>, trending: array<string, list<array>>, todayLaunches: list<array>, recent: list<array>, topRated: list<array>, categories: list<array>}
      */
@@ -38,19 +41,19 @@ class HomeFeed
             $trending[$key] = self::cards(
                 self::published()
                     ->when($since, fn (Builder $q) => $q->where('published_at', '>=', $since))
-                    ->orderByDesc('votes_count')->orderByDesc('published_at')->orderByDesc('id'),
+                    ->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
             );
         }
 
         return [
-            'featured' => self::cards(self::published()->where('is_featured', true)->orderByDesc('featured_at')->orderByDesc('published_at')->orderByDesc('id')),
+            'featured' => self::cards(self::published()->where('is_featured', true)->orderByRaw('featured_at desc nulls last')->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
             'trending' => $trending,
             // Launches table arrives with the launches task.
             'todayLaunches' => [],
-            'recent' => self::cards(self::published()->orderByDesc('published_at')->orderByDesc('id')),
+            'recent' => self::cards(self::published()->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
             'topRated' => self::cards(
-                self::published()->where('reviews_count', '>', 0)->whereNotNull('rating_avg')
-                    ->orderByRaw('weighted_rating desc nulls last')->orderByDesc('rating_avg')->orderByDesc('reviews_count')->orderByDesc('id'),
+                self::published()->where('reviews_count', '>=', self::MIN_REVIEWS_TOP_RATED)->whereNotNull('weighted_rating')
+                    ->orderByDesc('weighted_rating')->orderByDesc('rating_avg')->orderByDesc('reviews_count')->orderByDesc('id'),
             ),
             'categories' => self::categories(),
         ];
@@ -69,7 +72,7 @@ class HomeFeed
                 'name' => $p->name,
                 'slug' => $p->slug,
                 'tagline' => $p->tagline,
-                'logo_url' => $p->logo_path ? asset('storage/'.ltrim($p->logo_path, '/')) : null,
+                'logo_url' => $p->logo_path ? '/storage/'.ltrim($p->logo_path, '/') : null,
                 'pricing_model' => $p->pricing_model,
                 'votes_count' => $p->votes_count,
                 'rating_avg' => $p->rating_avg !== null ? (float) $p->rating_avg : null,

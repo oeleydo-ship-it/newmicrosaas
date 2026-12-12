@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Only the single-route POST for one-click unsubscribe (RFC 8058); everything else keeps CSRF.
+        $middleware->preventRequestForgery(except: ['newsletter/unsubscribe/*']);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
         ]);

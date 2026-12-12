@@ -45,12 +45,16 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                 {product.is_featured && <Badge variant="warning">Featured</Badge>}
                 <span className="ml-auto inline-flex items-center gap-3">
                     {product.rating_avg !== null && (
-                        <span className="inline-flex items-center gap-1" aria-label={`Rated ${product.rating_avg} out of 5`}>
-                            <Star className="h-3.5 w-3.5" aria-hidden="true" /> {product.rating_avg.toFixed(1)}
+                        <span className="inline-flex items-center gap-1">
+                            <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span aria-hidden="true">{product.rating_avg.toFixed(1)}</span>
+                            <span className="sr-only">Rated {product.rating_avg.toFixed(1)} out of 5</span>
                         </span>
                     )}
-                    <span className="inline-flex items-center gap-0.5" aria-label={`${product.votes_count} votes`}>
-                        <ArrowBigUp className="h-4 w-4" aria-hidden="true" /> {product.votes_count}
+                    <span className="inline-flex items-center gap-0.5">
+                        <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
+                        <span aria-hidden="true">{product.votes_count}</span>
+                        <span className="sr-only">{product.votes_count} votes</span>
                     </span>
                 </span>
             </div>

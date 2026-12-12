@@ -1,8 +1,6 @@
 import { Button } from '@/Components/ui/Button';
 import { Input, Label } from '@/Components/ui/Input';
-import { PageProps } from '@/types';
-import { useForm, usePage } from '@inertiajs/react';
-import { FormEvent } from 'react';
+import { FormEvent, useState } from 'react';
 
 const topics = [
     { value: 'weekly_trending', label: 'Weekly trending' },
@@ -11,19 +9,49 @@ const topics = [
     { value: 'category', label: 'Category updates' },
 ];
 
+function xsrfToken(): string {
+    const m = typeof document === 'undefined' ? null : document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+}
+
 export function NewsletterForm() {
-    const flash = usePage<PageProps>().props.flash;
-    const { data, setData, post, processing, errors, reset } = useForm<{ email: string; topics: string[] }>({
-        email: '',
-        topics: ['weekly_trending'],
-    });
+    const [email, setEmail] = useState('');
+    const [selected, setSelected] = useState<string[]>(['weekly_trending']);
+    const [processing, setProcessing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
 
-    const toggle = (value: string) =>
-        setData('topics', data.topics.includes(value) ? data.topics.filter((t) => t !== value) : [...data.topics, value]);
+    const toggle = (value: string) => setSelected((cur) => (cur.includes(value) ? cur.filter((t) => t !== value) : [...cur, value]));
 
-    const submit = (e: FormEvent) => {
+    // Plain fetch (JSON) so 422/429 become inline messages instead of Inertia's error modal.
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
-        post('/newsletter', { preserveScroll: true, onSuccess: () => reset('email') });
+        setProcessing(true);
+        setError(null);
+        setSuccess(null);
+        try {
+            const res = await fetch('/newsletter', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrfToken() },
+                credentials: 'same-origin',
+                body: JSON.stringify({ email, topics: selected }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok) {
+                setSuccess(body.message ?? 'Check your inbox to confirm your subscription.');
+                setEmail('');
+            } else if (res.status === 429) {
+                setError('Too many attempts. Please wait a minute and try again.');
+            } else if (res.status === 422 && body.errors) {
+                setError(Object.values<string[]>(body.errors)[0]?.[0] ?? 'Please check your details and try again.');
+            } else {
+                setError('Something went wrong. Please try again.');
+            }
+        } catch {
+            setError('Network error. Please try again.');
+        } finally {
+            setProcessing(false);
+        }
     };
 
     return (
@@ -38,10 +66,10 @@ export function NewsletterForm() {
                         type="email"
                         autoComplete="email"
                         placeholder="you@example.com"
-                        value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
-                        aria-invalid={errors.email ? true : undefined}
-                        aria-describedby={errors.email ? 'newsletter-error' : undefined}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        aria-invalid={error ? true : undefined}
+                        aria-describedby={error ? 'newsletter-error' : undefined}
                         required
                     />
                 </div>
@@ -53,18 +81,18 @@ export function NewsletterForm() {
                 <legend className="sr-only">Topics</legend>
                 {topics.map((t) => (
                     <label key={t.value} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <input type="checkbox" checked={data.topics.includes(t.value)} onChange={() => toggle(t.value)} />
+                        <input type="checkbox" checked={selected.includes(t.value)} onChange={() => toggle(t.value)} />
                         {t.label}
                     </label>
                 ))}
             </fieldset>
             <div aria-live="polite" className="mt-3 text-center text-sm">
-                {errors.email && (
+                {error && (
                     <p id="newsletter-error" className="text-destructive">
-                        {errors.email}
+                        {error}
                     </p>
                 )}
-                {flash?.newsletter && <p className="text-success">{flash.newsletter}</p>}
+                {success && <p className="text-success">{success}</p>}
             </div>
         </form>
     );

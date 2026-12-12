@@ -85,3 +85,31 @@ it('caches the feed and invalidates it when a product is published', function ()
     $p->restore();
     expect(HomeFeed::build()['recent'])->toHaveCount(1);
 });
+
+it('keeps products without a meaningful weighted rating out of Top Rated', function () {
+    Product::factory()->published()->create(['rating_avg' => 5.0, 'reviews_count' => 1, 'weighted_rating' => null]);
+    Product::factory()->published()->create(['rating_avg' => 5.0, 'reviews_count' => 2, 'weighted_rating' => 4.9]);
+    $ok = Product::factory()->published()->create(['rating_avg' => 4.7, 'reviews_count' => 200, 'weighted_rating' => 4.6]);
+
+    expect(collect(HomeFeed::build()['topRated'])->pluck('id')->all())->toBe([$ok->id]);
+});
+
+it('refreshes category counts when categories are attached or detached', function () {
+    $cat = Category::factory()->create();
+    $p = Product::factory()->published()->create();
+    expect(HomeFeed::build()['categories'][0]['products_count'])->toBe(0);
+
+    $p->syncCategories([$cat->id]);
+    $feed = HomeFeed::build();
+    expect($feed['categories'][0]['products_count'])->toBe(1)
+        ->and($feed['recent'][0]['category']['slug'])->toBe($cat->slug);
+
+    $p->syncCategories([]);
+    expect(HomeFeed::build()['categories'][0]['products_count'])->toBe(0);
+});
+
+it('stores a relative logo url in the cached payload', function () {
+    Product::factory()->published()->create(['logo_path' => 'logos/a.png']);
+
+    expect(HomeFeed::build()['recent'][0]['logo_url'])->toBe('/storage/logos/a.png');
+});

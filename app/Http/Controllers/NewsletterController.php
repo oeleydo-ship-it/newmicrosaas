@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Domain\Newsletter\Mail\ConfirmSubscription;
 use App\Domain\Newsletter\Models\NewsletterSubscriber;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ class NewsletterController extends Controller
 {
     private const GENERIC = 'Check your inbox to confirm your subscription.';
 
-    public function subscribe(Request $request): RedirectResponse
+    public function subscribe(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
@@ -28,7 +30,25 @@ class NewsletterController extends Controller
         $email = Str::lower(trim($data['email']));
         $topics = array_values(array_unique($data['topics'] ?? [])) ?: ['weekly_trending'];
 
-        $token = DB::transaction(function () use ($email, $topics) {
+        try {
+            $token = $this->store($email, $topics);
+        } catch (UniqueConstraintViolationException) {
+            // Concurrent first-time subscribe: the other request already created and mailed it.
+            $token = null;
+        }
+
+        if ($token !== null) {
+            Mail::to($email)->queue(new ConfirmSubscription($token));
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['message' => self::GENERIC])
+            : back()->with('newsletter', self::GENERIC);
+    }
+
+    private function store(string $email, array $topics): ?string
+    {
+        return DB::transaction(function () use ($email, $topics) {
             $sub = NewsletterSubscriber::query()->whereRaw('lower(email) = ?', [$email])->lockForUpdate()->first();
 
             // Confirmed addresses and recently mailed ones: do nothing, answer identically.
@@ -49,11 +69,21 @@ class NewsletterController extends Controller
             return $token;
         });
 
-        if ($token !== null) {
-            Mail::to($email)->queue(new ConfirmSubscription($token));
-        }
+    }
 
-        return back()->with('newsletter', self::GENERIC);
+    public function showConfirm(string $token): Response
+    {
+        $valid = NewsletterSubscriber::query()
+            ->where('confirm_token', NewsletterSubscriber::hashToken($token))->where('status', 'pending')->exists();
+
+        return $valid ? Inertia::render('Newsletter/Status', ['state' => 'confirm', 'token' => $token]) : $this->status('invalid');
+    }
+
+    public function showUnsubscribe(string $token): Response
+    {
+        $valid = NewsletterSubscriber::query()->where('unsubscribe_token', $token)->exists();
+
+        return $valid ? Inertia::render('Newsletter/Status', ['state' => 'unsubscribe', 'token' => $token]) : $this->status('invalid');
     }
 
     public function confirm(string $token): Response
