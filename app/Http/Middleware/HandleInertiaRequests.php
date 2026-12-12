@@ -36,6 +36,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'flash' => ['newsletter' => fn () => $request->session()->get('newsletter')],
             // Only keys explicitly flagged public; secrets can never reach here.
             'settings' => fn () => app(Settings::class)->allPublic(),
             'ziggy' => fn () => [

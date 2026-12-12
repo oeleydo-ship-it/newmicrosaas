@@ -4,9 +4,11 @@ namespace App\Domain\Catalog\Models;
 
 use App\Domain\Catalog\Concerns\HasUniqueSlug;
 use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Observers\FlushHomeFeed;
 use App\Models\User;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +21,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * unique index (not partial), so a slug is never recycled and old URLs can't
  * silently point at a different product.
  */
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'is_featured', 'published_at'])]
+#[ObservedBy(FlushHomeFeed::class)]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -35,6 +38,8 @@ class Product extends Model
         return [
             'status' => ProductStatus::class,
             'is_featured' => 'boolean',
+            'featured_at' => 'datetime',
+            'rating_avg' => 'decimal:2',
             'published_at' => 'datetime',
         ];
     }

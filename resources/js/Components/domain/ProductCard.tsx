@@ -1,0 +1,59 @@
+import { Badge } from '@/Components/ui/Badge';
+import { Card } from '@/Components/ui/Card';
+import { Link } from '@inertiajs/react';
+import { ArrowBigUp, Star } from 'lucide-react';
+
+export interface ProductCardData {
+    id: number;
+    name: string;
+    slug: string;
+    tagline: string | null;
+    logo_url: string | null;
+    pricing_model: string | null;
+    votes_count: number;
+    rating_avg: number | null;
+    reviews_count: number;
+    is_featured: boolean;
+    category: { name: string; slug: string } | null;
+}
+
+export function ProductCard({ product }: { product: ProductCardData }) {
+    return (
+        <Card className="relative flex h-full flex-col gap-3 p-4 transition-shadow hover:shadow-md">
+            <div className="flex items-start gap-3">
+                {product.logo_url ? (
+                    <img src={product.logo_url} alt="" className="h-12 w-12 shrink-0 rounded-md object-cover" loading="lazy" />
+                ) : (
+                    <div
+                        aria-hidden="true"
+                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-primary-soft text-lg font-semibold text-primary"
+                    >
+                        {product.name.charAt(0).toUpperCase()}
+                    </div>
+                )}
+                <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-base font-semibold leading-tight">
+                        <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 hover:underline">
+                            {product.name}
+                        </Link>
+                    </h3>
+                    {product.tagline && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.tagline}</p>}
+                </div>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {product.category && <Badge variant="primary">{product.category.name}</Badge>}
+                {product.is_featured && <Badge variant="warning">Featured</Badge>}
+                <span className="ml-auto inline-flex items-center gap-3">
+                    {product.rating_avg !== null && (
+                        <span className="inline-flex items-center gap-1" aria-label={`Rated ${product.rating_avg} out of 5`}>
+                            <Star className="h-3.5 w-3.5" aria-hidden="true" /> {product.rating_avg.toFixed(1)}
+                        </span>
+                    )}
+                    <span className="inline-flex items-center gap-0.5" aria-label={`${product.votes_count} votes`}>
+                        <ArrowBigUp className="h-4 w-4" aria-hidden="true" /> {product.votes_count}
+                    </span>
+                </span>
+            </div>
+        </Card>
+    );
+}

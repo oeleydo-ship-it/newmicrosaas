@@ -1,0 +1,87 @@
+<?php
+
+use App\Domain\Catalog\Enums\ProductStatus;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Services\HomeFeed;
+use Illuminate\Support\Facades\Cache;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(fn () => HomeFeed::forget());
+
+it('renders empty states with an empty database', function () {
+    $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Home')
+        ->where('feed.featured', [])
+        ->where('feed.recent', [])
+        ->where('feed.topRated', [])
+        ->where('feed.todayLaunches', [])
+        ->where('feed.categories', [])
+        ->where('feed.trending.all', [])
+        ->where('feed.trending.today', []));
+});
+
+it('only ever lists published products', function () {
+    $pub = Product::factory()->published()->create(['name' => 'Visible One', 'is_featured' => true]);
+    foreach ([ProductStatus::Draft, ProductStatus::Pending, ProductStatus::Rejected, ProductStatus::Suspended] as $s) {
+        Product::factory()->status($s)->create(['is_featured' => true, 'published_at' => now(), 'votes_count' => 99]);
+    }
+    Product::factory()->published()->create(['name' => 'Trashed'])->delete();
+
+    $feed = HomeFeed::build();
+
+    foreach (['featured', 'recent'] as $section) {
+        expect(collect($feed[$section])->pluck('id')->all())->toBe([$pub->id]);
+    }
+    expect(collect($feed['trending']['all'])->pluck('id')->all())->toBe([$pub->id]);
+    expect($feed['todayLaunches'])->toBe([]);
+});
+
+it('orders trending by votes then recency within the window', function () {
+    $old = Product::factory()->published()->create(['votes_count' => 50, 'published_at' => now()->subDays(40)]);
+    $a = Product::factory()->published()->create(['votes_count' => 5, 'published_at' => now()->subHour()]);
+    $b = Product::factory()->published()->create(['votes_count' => 9, 'published_at' => now()->subHours(2)]);
+
+    $feed = HomeFeed::build();
+
+    expect(collect($feed['trending']['week'])->pluck('id')->all())->toBe([$b->id, $a->id]);
+    expect(collect($feed['trending']['all'])->pluck('id')->all())->toBe([$old->id, $b->id, $a->id]);
+});
+
+it('lists top rated products only when they have reviews', function () {
+    $good = Product::factory()->published()->create(['rating_avg' => 4.8, 'reviews_count' => 10, 'weighted_rating' => 4.5]);
+    Product::factory()->published()->create(['rating_avg' => null, 'reviews_count' => 0]);
+
+    expect(collect(HomeFeed::build()['topRated'])->pluck('id')->all())->toBe([$good->id]);
+});
+
+it('counts only published products in popular categories', function () {
+    $cat = Category::factory()->create(['name' => 'Writing']);
+    Category::factory()->create(['name' => 'Empty']);
+    $cat->products()->attach([
+        Product::factory()->published()->create()->id,
+        Product::factory()->create()->id,
+    ]);
+
+    $cats = collect(HomeFeed::build()['categories']);
+
+    expect($cats->firstWhere('name', 'Writing')['products_count'])->toBe(1);
+});
+
+it('caches the feed and invalidates it when a product is published', function () {
+    expect(HomeFeed::build()['recent'])->toBe([]);
+    expect(Cache::has(HomeFeed::KEY))->toBeTrue();
+
+    $p = Product::factory()->create(['name' => 'Soon']);
+    expect(HomeFeed::build()['recent'])->toBe([]);
+
+    $p->update(['status' => ProductStatus::Published, 'published_at' => now()]);
+
+    expect(Cache::has(HomeFeed::KEY))->toBeFalse();
+    expect(collect(HomeFeed::build()['recent'])->pluck('id')->all())->toBe([$p->id]);
+
+    $p->delete();
+    expect(HomeFeed::build()['recent'])->toBe([]);
+    $p->restore();
+    expect(HomeFeed::build()['recent'])->toHaveCount(1);
+});

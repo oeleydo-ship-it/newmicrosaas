@@ -3,14 +3,17 @@
 namespace App\Domain\Catalog\Models;
 
 use App\Domain\Catalog\Concerns\HasUniqueSlug;
+use App\Domain\Catalog\Observers\FlushHomeFeed;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+#[ObservedBy(FlushHomeFeed::class)]
 #[Fillable(['parent_id', 'name', 'slug', 'description', 'icon', 'sort_order'])]
 class Category extends Model
 {

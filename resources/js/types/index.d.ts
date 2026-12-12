@@ -13,5 +13,6 @@ export type PageProps<
     auth: {
         user: User;
     };
+    flash?: { newsletter?: string | null };
     ziggy: Config & { location: string };
 };
