@@ -16,6 +16,8 @@
         "laravel/socialite": "^5.0",
         "laravel/tinker": "^3.0",
         "meilisearch/meilisearch-php": "^1.17",
+        "openai-php/client": "^0.22.0",
+        "symfony/dom-crawler": "^7.4",
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {

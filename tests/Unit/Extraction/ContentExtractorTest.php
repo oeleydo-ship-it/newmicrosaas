@@ -1,0 +1,47 @@
+<?php
+
+use App\Domain\Extraction\Services\ContentExtractor;
+
+function contentOf(string $html): \App\Domain\Extraction\Data\ExtractedContent
+{
+    return app(ContentExtractor::class)->extract($html);
+}
+
+it('extracts headings, visible text, pricing mentions and feature-like items', function () {
+    $c = contentOf(file_get_contents(base_path('tests/fixtures/sites/full.html')));
+
+    expect($c->mainHeading)->toBe('Take notes faster')
+        ->and($c->headings)->toContain('Why Acme', 'Sync everywhere', 'Pricing')
+        ->and($c->text)->toContain('Acme Notes helps teams capture ideas.')
+        ->and($c->text)->not->toContain('HIDDEN SECRET')
+        ->and($c->text)->not->toContain('ALSO HIDDEN')
+        ->and($c->text)->not->toContain('SCRIPTTEXT')
+        ->and($c->text)->not->toContain('COMMENTTEXT')
+        ->and($c->pricingSnippets)->toContain('Starts at $9 per month per user.')
+        ->and($c->features)->toContain('Real-time collaboration across devices', 'Markdown support with live preview')
+        ->and($c->features)->not->toContain('Home page navigation item')
+        ->and($c->hasPricingEvidence())->toBeTrue();
+});
+
+it('reports no pricing evidence when nothing explicit is on the page', function () {
+    $c = contentOf('<html><body><h1>Tool</h1><p>We build things.</p></body></html>');
+    expect($c->pricingSnippets)->toBe([])->and($c->hasPricingEvidence())->toBeFalse();
+});
+
+it('caps text, headings, snippets and features', function () {
+    $html = '<html><body>'.str_repeat('<h2>Heading</h2>', 5).implode('', array_map(fn ($i) => "<h3>H $i</h3>", range(1, 40)))
+        .str_repeat('<p>'.str_repeat('word ', 200).'</p>', 100)
+        .implode('', array_map(fn ($i) => "<p>Plan $i costs \${$i} per month</p>", range(1, 30)))
+        .'<ul>'.implode('', array_map(fn ($i) => "<li>Feature number $i is quite capable</li>", range(1, 40))).'</ul></body></html>';
+    $c = contentOf($html);
+
+    expect(mb_strlen($c->text))->toBeLessThanOrEqual(8000)
+        ->and(count($c->headings))->toBeLessThanOrEqual(20)
+        ->and(count($c->pricingSnippets))->toBeLessThanOrEqual(10)
+        ->and(count($c->features))->toBeLessThanOrEqual(15);
+});
+
+it('handles empty and garbage bodies', function () {
+    expect(contentOf('')->text)->toBe('')
+        ->and(contentOf("\x00\xff garbage")->mainHeading)->toBeNull();
+});

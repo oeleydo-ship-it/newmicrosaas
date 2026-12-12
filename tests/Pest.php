@@ -22,6 +22,7 @@ pest()->extend(TestCase::class)
 
 // Security unit tests need the container (config(), logging) but no database.
 pest()->extend(TestCase::class)->in('Unit/Security');
+pest()->extend(TestCase::class)->in('Unit/Extraction');
 
 /*
 |--------------------------------------------------------------------------
