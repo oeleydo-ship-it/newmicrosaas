@@ -107,6 +107,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(10)->by('submit:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),
             Limit::perHour(30)->by('submit:ip:'.$r->ip()),
         ]);
+        // Progress polling is every 2s (30/min); 60/min leaves room for two tabs and backoff retries.
+        RateLimiter::for('submission-status', fn (Request $r) => Limit::perMinute(60)->by('submission-status:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('submission-retry', fn (Request $r) => Limit::perHour(10)->by('submission-retry:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('submission-write', fn (Request $r) => Limit::perMinute(30)->by('submission-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('submission-upload', fn (Request $r) => Limit::perHour(30)->by('submission-upload:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('submission-review', fn (Request $r) => Limit::perMinute(30)->by('submission-review:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('analyze-guest', fn (Request $r) => Limit::perHour(3)->by('analyze:'.$r->ip()));
 
         // Super Admin passes every gate; other users are authorised by the

@@ -17,6 +17,9 @@ use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
+use App\Domain\Submission\Actions\ApproveSubmission;
+use App\Domain\Submission\Actions\RejectSubmission;
+use App\Domain\Submission\Models\Submission;
 use App\Http\Requests\Admin\ProductRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -124,6 +127,13 @@ class ProductController extends AdminController
     public function approve(Request $request, Product $product, ApproveProduct $action): RedirectResponse
     {
         $this->authorize('approve', $product);
+        // A product that came from a submission is approved through ApproveSubmission: ONE path, ONE notification.
+        $submission = Submission::query()->where('product_id', $product->id)->first();
+        if ($submission !== null) {
+            $outcome = app(ApproveSubmission::class)->handle($request->user(), $submission);
+
+            return $outcome->applied ? $this->toast(back(), "Approved \"{$product->name}\".") : $this->toast(back(), 'Already approved. Nothing changed.', 'default');
+        }
         $action->handle($request->user(), $product);
 
         return $this->toast(back(), "Approved \"{$product->name}\".");
@@ -133,6 +143,12 @@ class ProductController extends AdminController
     {
         $this->authorize('reject', $product);
         $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $submission = Submission::query()->where('product_id', $product->id)->first();
+        if ($submission !== null) {
+            $outcome = app(RejectSubmission::class)->handle($request->user(), $submission, $data['reason']);
+
+            return $outcome->applied ? $this->toast(back(), "Rejected \"{$product->name}\".") : $this->toast(back(), 'Already rejected. Nothing changed.', 'default');
+        }
         $action->handle($request->user(), $product, $data['reason']);
 
         return $this->toast(back(), "Rejected \"{$product->name}\".");

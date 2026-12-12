@@ -21,13 +21,44 @@ class ListingSchema
 
     public const PRICING_MODELS = ['free', 'freemium', 'paid', 'contact', 'unknown'];
 
-    private const TEXT = [
+    /** A product gets one primary and up to three secondary categories. */
+    public const MAX_CATEGORIES = 4;
+
+    /** Extra links on a listing (social profiles etc.). */
+    public const MAX_LINKS = 10;
+
+    public const LINK_LABEL_MAX = 60;
+
+    public const LINK_URL_MAX = 2048;
+
+    /**
+     * The limits the editable preview enforces, in one structure: the FormRequest builds its rules from it and
+     * `php artisan listing:export-limits` writes the very same numbers to resources/js/lib/listingLimits.ts for the
+     * client-side Zod schema (a test fails when that file is stale). The server stays authoritative.
+     *
+     * @return array<string, mixed>
+     */
+    public static function limits(): array
+    {
+        return [
+            'name' => self::TEXT['name'][0],
+            'tagline' => self::TEXT['tagline'][0],
+            'description' => self::TEXT['long_description'][0],
+            'tags' => ['maxItems' => self::LISTS['tags'][0], 'maxLength' => self::LISTS['tags'][1]],
+            'features' => ['maxItems' => self::LISTS['features'][0], 'maxLength' => self::LISTS['features'][1]],
+            'categories' => ['maxItems' => self::MAX_CATEGORIES],
+            'links' => ['maxItems' => self::MAX_LINKS, 'labelMax' => self::LINK_LABEL_MAX, 'urlMax' => self::LINK_URL_MAX],
+            'pricingModels' => self::PRICING_MODELS,
+        ];
+    }
+
+    public const TEXT = [
         // key => [max length, multiline]
         'name' => [120, false], 'tagline' => [160, false], 'short_description' => [300, false], 'long_description' => [3000, true],
         'seo_title' => [70, false], 'seo_description' => [170, false],
     ];
 
-    private const LISTS = [
+    public const LISTS = [
         // key => [max items, max item length, lowercase]
         'secondary_categories' => [3, 60, false], 'tags' => [10, 30, true], 'features' => [15, 140, false],
         'target_audience' => [6, 100, false], 'use_cases' => [8, 140, false], 'alternatives_search_terms' => [5, 100, false],

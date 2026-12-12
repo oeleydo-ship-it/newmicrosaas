@@ -41,8 +41,8 @@ test('a user submits a url and lands on the submission page', function () {
     expect($s->normalized_url)->toBe('https://example.com/')->and($s->user_id)->toBe($user->id);
     Queue::assertPushed(RunExtraction::class, 1);
 
-    $this->get("/submissions/{$s->id}")->assertOk()->assertInertia(fn (Assert $p) => $p
-        ->component('Submissions/Show')->where('submission.id', $s->id)->where('submission.status', 'queued'));
+    $this->get("/submissions/{$s->id}/progress")->assertOk()->assertInertia(fn (Assert $p) => $p
+        ->component('Submit/Progress')->where('submission.id', $s->id)->where('initial.status', 'queued'));
 });
 
 test('invalid urls return 422 with a generic message, no row and no job', function (string $url) {
@@ -159,10 +159,10 @@ test('only the owner and admins can view a submission', function () {
     $s = Submission::factory()->create(['user_id' => $owner->id]);
 
     $this->get("/submissions/{$s->id}")->assertRedirect('/login');
-    $this->actingAs($owner)->get("/submissions/{$s->id}")->assertOk();
-    $this->actingAs(submitter())->get("/submissions/{$s->id}")->assertNotFound();
-    $this->actingAs(roleUser('admin'))->get("/submissions/{$s->id}")->assertOk();
-    $this->actingAs(roleUser('moderator'))->get("/submissions/{$s->id}")->assertNotFound();
+    $this->actingAs($owner)->get("/submissions/{$s->id}/progress")->assertOk();
+    $this->actingAs(submitter())->get("/submissions/{$s->id}/progress")->assertNotFound();
+    $this->actingAs(roleUser('admin'))->get("/submissions/{$s->id}/progress")->assertOk();
+    $this->actingAs(roleUser('moderator'))->get("/submissions/{$s->id}/progress")->assertNotFound();
 });
 
 test('the submission page does not leak internals', function () {
@@ -170,8 +170,9 @@ test('the submission page does not leak internals', function () {
     $s = Submission::factory()->create(['user_id' => $owner->id, 'status' => 'failed', 'failure_reason' => 'private_ip']);
     $s->extractionJobs()->create(['stage' => 'fetching', 'status' => 'failed', 'error_code' => 'private_ip', 'attempts' => 1]);
 
-    $res = $this->actingAs($owner)->get("/submissions/{$s->id}")->assertOk();
-    expect($res->getContent())->not->toContain('private_ip');
+    // The failure code is part of the documented status payload; internals (job rows, tokens, other ids) are not.
+    $res = $this->actingAs($owner)->get("/submissions/{$s->id}/progress")->assertOk();
+    expect($res->getContent())->not->toContain('ai_tokens')->and($res->getContent())->not->toContain('error_code');
 });
 
 test('the submitted url is stored raw and only ever rendered escaped by the page', function () {
@@ -179,6 +180,6 @@ test('the submitted url is stored raw and only ever rendered escaped by the page
     $this->actingAs($owner)->post('/submit', ['url' => 'https://example.com/<script>alert(1)</script>']);
     $s = Submission::firstOrFail();
     // Inertia JSON-encodes props (escaped in the data-page attribute); React escapes on render.
-    $res = $this->get("/submissions/{$s->id}");
+    $res = $this->get("/submissions/{$s->id}/progress");
     expect($res->getContent())->not->toContain('<script>alert(1)</script>');
 });

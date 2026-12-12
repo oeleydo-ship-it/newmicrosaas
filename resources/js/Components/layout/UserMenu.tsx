@@ -29,6 +29,9 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href={route('dashboard')}>Dashboard</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                    <Link href="/dashboard/submissions">My submissions</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                     <Link href={route('profile.edit')}>Profile</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

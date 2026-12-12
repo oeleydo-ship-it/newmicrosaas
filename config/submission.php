@@ -56,4 +56,31 @@ return [
         'request_ownership' => 'products.ownership.create',
         'suggest_edit' => 'products.suggestions.create',
     ],
+
+    /*
+     * User uploads on the preview page (logo / screenshot). Checked three times: Laravel file size + finfo MIME, then
+     * ImageOptimizer (magic bytes, SVG refusal, header-only dimension check, decode, re-encode to WebP).
+     */
+    'uploads' => [
+        'logo_max_kb' => (int) env('SUBMISSION_UPLOAD_LOGO_MAX_KB', 2048),
+        'screenshot_max_kb' => (int) env('SUBMISSION_UPLOAD_SCREENSHOT_MAX_KB', 5120),
+        'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+    ],
+
+    /*
+     * Approved products serve their logo and screenshot from /media/products/{id}/{file} (docs/EXTRACTION.md): the
+     * objects live under this prefix of the private screenshots disk and are streamed only while the product is
+     * published. Submission assets of unapproved products are never reachable without authorization.
+     */
+    'public_media_prefix' => 'products',
+
+    // Rejection reasons a moderator can pick; free text (max 500) can be added to any of them.
+    'rejection_presets' => [
+        'duplicate' => 'This product is already listed or is a duplicate.',
+        'low_quality' => 'The listing is too low quality or incomplete.',
+        'not_a_product' => 'This is not a product or service we list.',
+        'spam' => 'This looks like spam or promotional abuse.',
+        'unsafe' => 'The website appears unsafe or misleading.',
+        'other' => 'Other (see the note).',
+    ],
 ];

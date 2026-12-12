@@ -1,7 +1,7 @@
 import { AdminFlash } from '@/Components/admin/AdminFlash';
 import { SidebarShell } from '@/Components/layout/SidebarShell';
 import { usePage } from '@inertiajs/react';
-import { FolderTree, LayoutDashboard, Package, Settings, ShieldCheck, Tags } from 'lucide-react';
+import { FolderTree, Inbox, LayoutDashboard, Package, Settings, ShieldCheck, Tags } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
@@ -15,6 +15,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
     const items = [
         ...(isAdmin ? [{ label: 'Overview', href: '/admin', icon: <LayoutDashboard className={icon} aria-hidden="true" /> }] : []),
         { label: 'Products', href: '/admin/products', icon: <Package className={icon} aria-hidden="true" /> },
+        { label: 'Submissions', href: '/admin/submissions', icon: <Inbox className={icon} aria-hidden="true" /> },
         ...(isAdmin
             ? [
                   { label: 'Categories', href: '/admin/categories', icon: <FolderTree className={icon} aria-hidden="true" /> },

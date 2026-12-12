@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Submission\Actions\CancelSubmission;
 use App\Domain\Submission\Actions\CreateSubmission;
+use App\Domain\Submission\Actions\RetrySubmission;
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Submission\DuplicateDetector;
 use App\Domain\Submission\DuplicateListing;
 use App\Domain\Submission\Enums\SubmissionStatus;
 use App\Domain\Submission\Models\Submission;
+use App\Domain\Submission\Services\SubmissionStatusPresenter;
 use App\Http\Requests\Submission\SubmitUrlRequest;
+use App\Policies\SubmissionPolicy;
 use App\Support\Security\UnsafeUrlException;
 use App\Support\Security\UrlNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,7 +55,7 @@ class SubmissionController extends Controller
             return redirect()->route('submit.create')->with('duplicate', $dup->payload());
         }
 
-        return redirect()->route('submissions.show', $submission);
+        return redirect()->route('submissions.progress', $submission);
     }
 
     /**
@@ -82,41 +88,125 @@ class SubmissionController extends Controller
         ]);
     }
 
-    public function show(Submission $submission): Response
+    /** The signed-in user's own submissions (dashboard). */
+    public function mine(Request $request): Response
+    {
+        $page = Submission::query()->with('product:id,name,slug,status')
+            ->where('user_id', $request->user()->id)
+            ->latest('id')->paginate(15)->withQueryString();
+
+        $page->through(function (Submission $s) {
+            $state = SubmissionStatusPresenter::present($s);
+
+            return [
+                'id' => $s->id,
+                'domain' => $s->domain,
+                'status' => $s->status->value,
+                'stage_label' => $state['stage_label'],
+                'created_at' => $s->created_at?->toIso8601String(),
+                'can_retry' => $state['can_retry'],
+                'can_cancel' => $state['can_cancel'],
+                'preview_url' => $state['preview_url'],
+                'progress_url' => route('submissions.progress', $s, false),
+                'failure' => $state['failure']['message'] ?? null,
+                'rejection_reason' => $s->status === SubmissionStatus::Rejected ? $s->rejection_reason : null,
+                'product' => $this->publicProduct($s),
+            ];
+        });
+
+        return Inertia::render('Dashboard/Submissions', ['submissions' => $page]);
+    }
+
+    /** The old placeholder page: everything lives on the progress page now. */
+    public function show(Submission $submission): RedirectResponse
     {
         Gate::authorize('view', $submission);
 
-        $job = $submission->extractionJobs()->latest('id')->first();
+        return redirect()->route('submissions.progress', $submission);
+    }
 
-        return Inertia::render('Submissions/Show', [
+    public function progress(Submission $submission): Response
+    {
+        Gate::authorize('view', $submission);
+
+        return Inertia::render('Submit/Progress', [
             'submission' => [
                 'id' => $submission->id,
                 'submitted_url' => $submission->submitted_url, // rendered escaped by React only
                 'domain' => $submission->domain,
-                'status' => $submission->status->value,
                 'created_at' => $submission->created_at?->toIso8601String(),
             ],
-            'job' => $job ? [
-                'stage' => $job->stage,
-                'status' => $job->status,
-                'attempts' => $job->attempts,
-            ] : null,
-            'statusText' => self::statusText($submission->status),
+            'initial' => SubmissionStatusPresenter::present($submission),
+            'statusUrl' => route('submissions.status', $submission, false),
+            'product' => $this->publicProduct($submission),
+            'rejection_reason' => $submission->status === SubmissionStatus::Rejected ? $submission->rejection_reason : null,
         ]);
     }
 
-    /** Honest, user-safe status copy. Machine failure codes are never shown. */
-    private static function statusText(SubmissionStatus $status): string
+    /** Polled every 2s by the progress page. Tiny, uncached, and the only thing the submitter can learn about the job. */
+    public function status(Submission $submission): JsonResponse
     {
-        return match ($status) {
-            SubmissionStatus::Queued => 'Your website is queued. Automatic analysis has not started yet.',
-            SubmissionStatus::Processing => 'We are analyzing your website.',
-            SubmissionStatus::Ready => 'Analysis is finished and your listing draft is ready to review.',
-            SubmissionStatus::Failed => "We couldn't analyze this website automatically.",
-            SubmissionStatus::Submitted => 'Submitted and waiting for review.',
-            SubmissionStatus::Approved => 'Approved and listed.',
-            SubmissionStatus::Rejected => 'This submission was not accepted.',
-            SubmissionStatus::Cancelled => 'This submission was cancelled.',
-        };
+        Gate::authorize('view', $submission);
+
+        return response()->json(SubmissionStatusPresenter::present($submission))
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function retry(Request $request, Submission $submission, RetrySubmission $retry): RedirectResponse|JsonResponse
+    {
+        $this->owned($request, $submission);
+
+        try {
+            $fresh = $retry->handle($request->user(), $submission);
+        } catch (DuplicateListing $dup) {
+            return $this->failed($request, $submission, $dup->publicMessage());
+        }
+
+        return $this->done($request, $fresh, 'Trying again. We will keep this page up to date.');
+    }
+
+    public function cancel(Request $request, Submission $submission, CancelSubmission $cancel): RedirectResponse|JsonResponse
+    {
+        $this->owned($request, $submission);
+        $fresh = $cancel->handle($submission);
+
+        return $this->done($request, $fresh, 'Submission cancelled.');
+    }
+
+    /** Owner-only (super admins included: Gate::before would let them through every ability). */
+    private function owned(Request $request, Submission $submission): void
+    {
+        abort_unless(SubmissionPolicy::ownedBy($request->user(), $submission), 404);
+    }
+
+    private function done(Request $request, Submission $submission, string $message): RedirectResponse|JsonResponse
+    {
+        if ($request->wantsJson()) {
+            return response()->json(SubmissionStatusPresenter::present($submission));
+        }
+
+        return redirect()->route('submissions.progress', $submission)
+            ->with('toast', ['id' => Str::random(8), 'message' => $message, 'variant' => 'success']);
+    }
+
+    private function failed(Request $request, Submission $submission, string $message): RedirectResponse|JsonResponse
+    {
+        if ($request->wantsJson()) {
+            return response()->json(['message' => $message], 409);
+        }
+
+        return redirect()->route('submissions.progress', $submission)
+            ->with('toast', ['id' => Str::random(8), 'message' => $message, 'variant' => 'destructive']);
+    }
+
+    /** @return array{name: string, url: string}|null Only a published product is public; nothing else is linked. */
+    private function publicProduct(Submission $submission): ?array
+    {
+        $product = $submission->product;
+        if ($product === null || $product->status !== ProductStatus::Published || $product->trashed()) {
+            return null;
+        }
+
+        return ['name' => $product->name, 'url' => '/products/'.$product->slug];
     }
 }

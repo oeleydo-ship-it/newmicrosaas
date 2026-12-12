@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Extraction\Models\ExtractionResult;
+use App\Domain\Extraction\Schema\ListingSchema;
+use App\Domain\Submission\Actions\SubmitForReview;
+use App\Domain\Submission\Actions\UploadSubmissionAsset;
+use App\Domain\Submission\DuplicateListing;
+use App\Domain\Submission\Enums\SubmissionStatus;
+use App\Domain\Submission\Models\Submission;
+use App\Domain\Submission\Services\SubmissionAssets;
+use App\Domain\Submission\Services\SubmissionPreview;
+use App\Http\Requests\Submission\ListingEditRequest;
+use App\Http\Requests\Submission\UploadAssetRequest;
+use App\Policies\SubmissionPolicy;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/** The editable preview of a READY submission, its image uploads, the submit-for-review action, and private asset streaming. */
+class SubmissionPreviewController extends Controller
+{
+    public function show(Request $request, Submission $submission): Response|RedirectResponse
+    {
+        $this->owned($request, $submission);
+        if ($submission->status !== SubmissionStatus::Ready) {
+            return redirect()->route('submissions.progress', $submission);
+        }
+
+        $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+
+        return Inertia::render('Submit/Preview', [
+            'submission' => [
+                'id' => $submission->id,
+                'domain' => $submission->domain,
+                'website_url' => $submission->normalized_url, // read-only on the page: the submission's URL, never an edit
+            ],
+            'draft' => SubmissionPreview::draft($result),
+            'provenance' => SubmissionPreview::provenance($result),
+            'unmatched_categories' => SubmissionPreview::unmatchedCategories($result),
+            'assets' => [
+                'logo_url' => SubmissionAssets::url($submission, $result, 'logo'),
+                'screenshot_url' => SubmissionAssets::url($submission, $result, 'screenshot'),
+            ],
+            'options' => [
+                'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
+                'pricing' => ListingSchema::PRICING_MODELS,
+            ],
+            'urls' => [
+                'submit' => route('submissions.submit', $submission, false),
+                'logo' => route('submissions.assets.upload', [$submission, 'logo'], false),
+                'screenshot' => route('submissions.assets.upload', [$submission, 'screenshot'], false),
+                'progress' => route('submissions.progress', $submission, false),
+            ],
+            'duplicate' => $request->session()->get('duplicate'),
+        ]);
+    }
+
+    public function upload(UploadAssetRequest $request, Submission $submission, string $slot, UploadSubmissionAsset $upload): RedirectResponse
+    {
+        $this->owned($request, $submission);
+        $upload->handle($submission, $slot, $request->file('file'));
+
+        return redirect()->route('submissions.preview', $submission)
+            ->with('toast', ['id' => Str::random(8), 'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.', 'variant' => 'success']);
+    }
+
+    public function submit(ListingEditRequest $request, Submission $submission, SubmitForReview $action): RedirectResponse|JsonResponse
+    {
+        $this->owned($request, $submission);
+
+        try {
+            $action->handle($submission, $request->validated());
+        } catch (DuplicateListing $dup) {
+            if ($request->wantsJson()) {
+                return response()->json(['duplicate' => $dup->payload()], 409);
+            }
+
+            return redirect()->route('submissions.preview', $submission)->with('duplicate', $dup->payload());
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['status' => 'submitted']);
+        }
+
+        return redirect()->route('submissions.progress', $submission)
+            ->with('toast', ['id' => Str::random(8), 'message' => 'Submitted for review. We will email you when a moderator decides.', 'variant' => 'success']);
+    }
+
+    /**
+     * Streams a PRIVATE image of a submission. The submitter always (their own draft); moderators/admins only once it
+     * has been submitted. Nobody else: 404. Never public, never cached by shared caches.
+     */
+    public function asset(Request $request, Submission $submission, string $slot): StreamedResponse|HttpResponse
+    {
+        $user = $request->user();
+        $isOwner = SubmissionPolicy::ownedBy($user, $submission);
+        $isReviewer = ! $isOwner
+            && in_array($submission->status, [SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected], true)
+            && Gate::forUser($user)->allows('review', $submission);
+        abort_unless($isOwner || $isReviewer, 404);
+
+        $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+        $entry = SubmissionAssets::slot($result, $slot);
+        abort_if($entry === null, 404);
+
+        $disk = Storage::disk((string) config('screenshots.disk'));
+        abort_unless($disk->exists($entry['path']), 404);
+
+        return $disk->response($entry['path'], null, [
+            'Content-Type' => 'image/webp',
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+        ]);
+    }
+
+    /** Owner-only (super admins included). */
+    private function owned(Request $request, Submission $submission): void
+    {
+        abort_unless(SubmissionPolicy::ownedBy($request->user(), $submission), 404);
+    }
+}

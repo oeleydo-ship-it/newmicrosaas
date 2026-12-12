@@ -4,6 +4,7 @@ namespace App\Domain\Extraction\Jobs;
 
 use App\Domain\Extraction\Exceptions\AiTransientException;
 use App\Domain\Extraction\Exceptions\ExtractionException;
+use App\Domain\Extraction\Exceptions\SubmissionCancelledException;
 use App\Domain\Extraction\Models\ExtractionJob;
 use App\Domain\Extraction\Services\ConcurrencyUnavailable;
 use App\Domain\Extraction\Services\ExtractionConcurrency;
@@ -16,6 +17,7 @@ use App\Support\Security\UnsafeUrlException;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -104,15 +106,27 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
 
     private function process(Submission $submission, ExtractionPipeline $pipeline): void
     {
+        // Atomic start: a submission cancelled between the check in handle() and here must stay cancelled.
+        $started = Submission::query()->whereKey($submission->id)
+            ->whereIn('status', [SubmissionStatus::Queued->value, SubmissionStatus::Processing->value])
+            ->update(['status' => SubmissionStatus::Processing->value, 'failure_reason' => null, 'attempts' => DB::raw('attempts + 1'), 'updated_at' => now()]);
+        if ($started === 0) {
+            return;
+        }
+        $submission->refresh();
+
         $job = $this->currentJob($submission);
         $job->forceFill([
-            'status' => 'processing', 'stage' => 'validating', 'attempts' => $job->attempts + 1,
+            'status' => 'processing', 'stage' => 'validating', 'failed_stage' => null, 'attempts' => $job->attempts + 1,
             'started_at' => now(), 'finished_at' => null, 'error_code' => null, 'error_message' => null, 'screenshot_error' => null,
         ])->save();
-        $submission->forceFill(['status' => SubmissionStatus::Processing, 'failure_reason' => null, 'attempts' => $submission->attempts + 1])->save();
 
         try {
             $pipeline->run($submission, $job);
+        } catch (SubmissionCancelledException) {
+            Log::info('Extraction stopped: the submission was cancelled.', ['submission_id' => $submission->id]);
+
+            return;
         } catch (Throwable $e) {
             if ($this->isTransient($e)) {
                 $this->handleTransient($submission, $job, $e);
@@ -163,9 +177,15 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
     private function markFailed(Submission $submission, ExtractionJob $job, Throwable $e): void
     {
         [$code, $message] = FailureMessages::for($e);
-        $submission->forceFill(['status' => SubmissionStatus::Failed, 'failure_reason' => $code])->save();
+        // Never overwrite a cancellation the user made while the job was running.
+        $updated = Submission::query()->whereKey($submission->id)->where('status', '!=', SubmissionStatus::Cancelled->value)
+            ->update(['status' => SubmissionStatus::Failed->value, 'failure_reason' => $code, 'updated_at' => now()]);
+        if ($updated === 0) {
+            return;
+        }
+        $submission->refresh();
         $job->forceFill([
-            'status' => 'failed', 'stage' => 'failed', 'error_code' => $code, 'error_message' => $message,
+            'status' => 'failed', 'failed_stage' => in_array($job->stage, ['queued', 'done', 'failed'], true) ? $job->failed_stage : $job->stage, 'stage' => 'failed', 'error_code' => $code, 'error_message' => $message,
             'finished_at' => now(), 'duration_ms' => $job->started_at === null ? null : (int) max(0, $job->started_at->diffInMilliseconds(now(), true)),
         ])->save();
         Log::info('Extraction failed.', ['submission_id' => $submission->id, 'reason' => $code]);

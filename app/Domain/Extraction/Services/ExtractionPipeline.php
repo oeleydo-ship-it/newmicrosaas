@@ -4,6 +4,7 @@ namespace App\Domain\Extraction\Services;
 
 use App\Contracts\AiClient;
 use App\Domain\Extraction\Exceptions\AiBudgetExceededException;
+use App\Domain\Extraction\Exceptions\SubmissionCancelledException;
 use App\Domain\Extraction\Data\AssetsResult;
 use App\Domain\Extraction\Models\ExtractionJob;
 use App\Domain\Extraction\Models\ExtractionResult;
@@ -111,6 +112,13 @@ class ExtractionPipeline
         ];
 
         DB::transaction(function () use ($submission, $job, $data, $confidence, $sources, $page, $assets) {
+            // Last checkpoint, under a row lock so a concurrent cancel either lands before (nothing is written: the
+            // exception rolls this transaction back) or after (the cancel then wins on a fresh status).
+            $locked = Submission::query()->whereKey($submission->id)->lockForUpdate()->first();
+            if ($locked === null || $locked->status === SubmissionStatus::Cancelled) {
+                throw new SubmissionCancelledException;
+            }
+
             // Unique per submission: a retry after partial progress replaces the row and its sources.
             $result = ExtractionResult::query()->where('submission_id', $submission->id)->lockForUpdate()->first()
                 ?? new ExtractionResult(['submission_id' => $submission->id]);
@@ -127,9 +135,25 @@ class ExtractionPipeline
         });
     }
 
+    /**
+     * Records the stage that is ABOUT to run. Doubles as the cancellation checkpoint: every stage boundary re-reads the
+     * submission status, so a cancel is noticed within one stage and the job stops before doing (or writing) more.
+     *
+     * @throws SubmissionCancelledException
+     */
     public function stage(ExtractionJob $job, string $stage): void
     {
+        $this->assertNotCancelled($job->submission_id);
         $job->update(['stage' => $stage]);
+    }
+
+    /** @throws SubmissionCancelledException */
+    private function assertNotCancelled(int $submissionId): void
+    {
+        $status = Submission::query()->whereKey($submissionId)->value('status');
+        if ($status === null || $status === SubmissionStatus::Cancelled->value) {
+            throw new SubmissionCancelledException;
+        }
     }
 
     private function assertBudget(Submission $submission): void

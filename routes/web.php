@@ -7,6 +7,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\SubmissionPreviewController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +15,7 @@ Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
 
@@ -48,9 +50,18 @@ Route::post('/submit/analyze', [SubmissionController::class, 'analyze'])->middle
 Route::post('/submit', [SubmissionController::class, 'store'])
     ->middleware(['auth', 'verified', 'can:products.submit', 'throttle:submit'])
     ->name('submit');
-Route::get('/submissions/{submission}', [SubmissionController::class, 'show'])
-    ->middleware('auth')
-    ->name('submissions.show');
+Route::middleware('auth')->prefix('submissions/{submission}')->name('submissions.')->group(function () {
+    Route::get('/', [SubmissionController::class, 'show'])->name('show');
+    Route::get('/progress', [SubmissionController::class, 'progress'])->name('progress');
+    Route::get('/status', [SubmissionController::class, 'status'])->middleware('throttle:submission-status')->name('status');
+    Route::post('/retry', [SubmissionController::class, 'retry'])->middleware(['verified', 'throttle:submission-retry'])->name('retry');
+    Route::post('/cancel', [SubmissionController::class, 'cancel'])->middleware('throttle:submission-write')->name('cancel');
+
+    Route::get('/preview', [SubmissionPreviewController::class, 'show'])->name('preview');
+    Route::post('/submit', [SubmissionPreviewController::class, 'submit'])->middleware(['verified', 'throttle:submission-write'])->name('submit');
+    Route::get('/assets/{slot}', [SubmissionPreviewController::class, 'asset'])->whereIn('slot', ['logo', 'screenshot', 'thumb'])->name('assets.show');
+    Route::post('/assets/{slot}', [SubmissionPreviewController::class, 'upload'])->whereIn('slot', ['logo', 'screenshot'])->middleware(['verified', 'throttle:submission-upload'])->name('assets.upload');
+});
 
 Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
@@ -85,6 +96,15 @@ Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->pre
     Route::post('/products/{product}/reject', [Admin\ProductController::class, 'reject'])->name('products.reject');
     Route::post('/products/{product}/suspend', [Admin\ProductController::class, 'suspend'])->name('products.suspend');
     Route::post('/products/{product}/unsuspend', [Admin\ProductController::class, 'unsuspend'])->name('products.unsuspend');
+
+    Route::get('/submissions', [Admin\SubmissionController::class, 'index'])->name('submissions.index');
+    Route::get('/submissions/{submission}', [Admin\SubmissionController::class, 'show'])->name('submissions.show');
+    Route::post('/submissions/{submission}/approve', [Admin\SubmissionController::class, 'approve'])->middleware('throttle:submission-review')->name('submissions.approve');
+    Route::post('/submissions/{submission}/reject', [Admin\SubmissionController::class, 'reject'])->middleware('throttle:submission-review')->name('submissions.reject');
+});
+
+Route::middleware(['auth', 'verified'])->prefix('dashboard')->group(function () {
+    Route::get('/submissions', [SubmissionController::class, 'mine'])->name('dashboard.submissions');
 });
 
 Route::get('/moderation', Admin\ModerationController::class)

@@ -18,7 +18,13 @@ class ProductCardPresenter
 
     public static function logoUrl(?string $path): ?string
     {
-        return $path ? '/storage/'.ltrim($path, '/') : null;
+        if (! $path) {
+            return null;
+        }
+        // Approved submissions publish their images under products/{id}/ (private disk, streamed by MediaController).
+        $prefix = trim((string) config('submission.public_media_prefix', 'products'), '/').'/';
+
+        return str_starts_with($path, $prefix) ? '/media/'.$path : '/storage/'.ltrim($path, '/');
     }
 
     /** Relations `categories` (and optionally `tags`) should be eager-loaded by the caller. */

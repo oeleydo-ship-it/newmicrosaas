@@ -1,0 +1,59 @@
+import { LISTING_LIMITS as L } from '@/lib/listingLimits';
+import { z } from 'zod';
+
+/**
+ * Client mirror of App\Http\Requests\Submission\ListingEditRequest. Every number comes from the generated
+ * lib/listingLimits.ts (php artisan listing:export-limits, kept in step with ListingSchema by a test). This is UX only:
+ * the server validates again and is authoritative.
+ */
+const httpUrl = (v: string) => {
+    try {
+        const u = new URL(v);
+        return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '' && u.username === '' && u.password === '';
+    } catch {
+        return false;
+    }
+};
+
+/** Comma-separated tags -> trimmed, lowercased, de-duplicated, empty ones dropped (what the server also does). */
+export const parseTags = (raw: string): string[] => Array.from(new Set(raw.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean)));
+
+export const previewSchema = z.object({
+    name: z.string().trim().min(1, 'Give the product a name.').max(L.name, `Max ${L.name} characters.`),
+    tagline: z.string().max(L.tagline, `Max ${L.tagline} characters.`),
+    description: z.string().max(L.description, `Max ${L.description} characters.`),
+    categories: z.array(z.number()).max(L.categories.maxItems, `Pick at most ${L.categories.maxItems} categories.`),
+    tags: z.string().superRefine((raw, ctx) => {
+        const tags = parseTags(raw);
+        if (tags.length > L.tags.maxItems) ctx.addIssue({ code: 'custom', message: `Use at most ${L.tags.maxItems} tags.` });
+        if (tags.some((t) => t.length > L.tags.maxLength)) ctx.addIssue({ code: 'custom', message: `Each tag can be at most ${L.tags.maxLength} characters.` });
+    }),
+    features: z
+        .array(z.object({ value: z.string().max(L.features.maxLength, `Max ${L.features.maxLength} characters.`) }))
+        .max(L.features.maxItems, `Max ${L.features.maxItems} features.`),
+    pricing_model: z.enum(L.pricingModels),
+    links: z
+        .array(
+            z.object({
+                label: z.string().trim().min(1, 'Give the link a label.').max(L.links.labelMax, `Max ${L.links.labelMax} characters.`),
+                url: z.string().trim().max(L.links.urlMax).refine(httpUrl, 'Use a full http:// or https:// address.'),
+            }),
+        )
+        .max(L.links.maxItems, `Max ${L.links.maxItems} links.`),
+});
+
+export type PreviewFormValues = z.infer<typeof previewSchema>;
+
+/** The wire format the server expects. */
+export function toPayload(v: PreviewFormValues) {
+    return {
+        name: v.name.trim(),
+        tagline: v.tagline,
+        description: v.description,
+        categories: v.categories,
+        tags: parseTags(v.tags),
+        features: v.features.map((f) => f.value.trim()).filter(Boolean),
+        pricing_model: v.pricing_model,
+        links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
+    };
+}

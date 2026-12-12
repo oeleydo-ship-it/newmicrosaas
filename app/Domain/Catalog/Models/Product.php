@@ -27,7 +27,7 @@ use Laravel\Scout\Searchable;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -62,6 +62,12 @@ class Product extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    /** The user who submitted this listing (not a verified owner). */
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by');
     }
 
     public function categories(): BelongsToMany

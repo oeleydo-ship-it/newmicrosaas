@@ -1,0 +1,361 @@
+import { AdminFlash } from '@/Components/admin/AdminFlash';
+import { Provenance, SourceBadge } from '@/Components/domain/SourceBadge';
+import { Button } from '@/Components/ui/Button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/Card';
+import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
+import PublicLayout from '@/Layouts/PublicLayout';
+import { LISTING_LIMITS as L } from '@/lib/listingLimits';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Controller, FieldPath, useFieldArray, useForm } from 'react-hook-form';
+import { PreviewFormValues, previewSchema, toPayload } from './previewSchema';
+
+interface Draft {
+    name: string;
+    tagline: string;
+    description: string;
+    categories: number[];
+    tags: string[];
+    features: string[];
+    pricing_model: string;
+    links: { label: string; url: string }[];
+}
+
+interface Props {
+    submission: { id: number; domain: string; website_url: string };
+    draft: Draft;
+    provenance: Record<string, Provenance>;
+    unmatched_categories: string[];
+    assets: { logo_url: string | null; screenshot_url: string | null };
+    options: { categories: { id: number; name: string }[]; pricing: string[] };
+    urls: { submit: string; logo: string; screenshot: string; progress: string };
+    duplicate?: { message: string } | null;
+}
+
+const UPLOAD_LIMITS = { logo: 2 * 1024 * 1024, screenshot: 5 * 1024 * 1024 };
+const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+/** "Replace" control for the logo / screenshot: client checks are UX only, the server re-validates and re-encodes. */
+function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt }: {
+    kind: 'logo' | 'screenshot';
+    label: string;
+    url: string;
+    src: string | null;
+    alt: string;
+    source?: Provenance;
+    errors?: string;
+    onAttempt: () => void;
+}) {
+    const id = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const [busy, setBusy] = useState(false);
+    const [local, setLocal] = useState<string | undefined>();
+
+    const pick = (file: File | undefined) => {
+        setLocal(undefined);
+        onAttempt();
+        if (!file) return;
+        if (!UPLOAD_TYPES.includes(file.type)) return setLocal('Upload a PNG, JPEG, WebP or GIF image.');
+        if (file.size > UPLOAD_LIMITS[kind]) return setLocal(`That image is too large (max ${UPLOAD_LIMITS[kind] / 1024 / 1024} MB).`);
+        router.post(url, { file }, {
+            forceFormData: true,
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setBusy(true),
+            onFinish: () => {
+                setBusy(false);
+                if (input.current) input.current.value = '';
+            },
+        });
+    };
+
+    return (
+        <div>
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{label}</span>
+                <SourceBadge info={source} />
+            </div>
+            <div className={kind === 'logo' ? 'flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted' : 'overflow-hidden rounded-lg border border-border bg-muted'}>
+                {src ? (
+                    <img src={src} alt={alt} className={kind === 'logo' ? 'h-full w-full object-contain' : 'w-full object-cover'} />
+                ) : (
+                    <p className="p-3 text-sm text-muted-foreground">{kind === 'logo' ? 'No logo found.' : 'No screenshot captured.'}</p>
+                )}
+            </div>
+            <div className="mt-2">
+                <input id={id} ref={input} type="file" accept={UPLOAD_TYPES.join(',')} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
+                <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+                    <ImagePlus className="h-4 w-4" aria-hidden="true" /> {busy ? 'Uploading...' : src ? `Replace ${kind}` : `Upload ${kind}`}
+                </Button>
+                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, up to {UPLOAD_LIMITS[kind] / 1024 / 1024} MB. SVG is not supported.</p>
+                <FieldError id={`${id}-err`} message={local ?? errors} />
+            </div>
+        </div>
+    );
+}
+
+export default function Preview({ submission, draft, provenance, unmatched_categories, assets, options, urls, duplicate }: Props) {
+    const [processing, setProcessing] = useState(false);
+    const serverErrors = usePage().props.errors as Record<string, string>;
+    const [lastUpload, setLastUpload] = useState<'logo' | 'screenshot' | null>(null);
+
+    const defaults: PreviewFormValues = {
+        name: draft.name,
+        tagline: draft.tagline,
+        description: draft.description,
+        categories: draft.categories,
+        tags: draft.tags.join(', '),
+        features: draft.features.map((value) => ({ value })),
+        pricing_model: (L.pricingModels as readonly string[]).includes(draft.pricing_model) ? (draft.pricing_model as PreviewFormValues['pricing_model']) : 'unknown',
+        links: draft.links,
+    };
+
+    const form = useForm<PreviewFormValues>({ resolver: zodResolver(previewSchema), defaultValues: defaults });
+    const { register, control, handleSubmit, setError, watch, formState } = form;
+    const { errors, dirtyFields } = formState;
+    const features = useFieldArray({ control, name: 'features' });
+    const links = useFieldArray({ control, name: 'links' });
+    const values = watch();
+
+    const submit = handleSubmit((v) => {
+        router.post(urls.submit, toPayload(v), {
+            preserveScroll: true,
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+            onError: (errs: Record<string, string>) => {
+                Object.entries(errs).forEach(([k, message]) => {
+                    const field = k.replace(/^tags\.\d+$/, 'tags') as FieldPath<PreviewFormValues>;
+                    setError(field, { type: 'server', message });
+                });
+            },
+        });
+    });
+
+    const invalid = (n: keyof PreviewFormValues) => (errors[n] ? true : undefined);
+    const badge = (n: keyof PreviewFormValues, prov: string) => <SourceBadge info={provenance[prov]} edited={!!dirtyFields[n]} />;
+    const catLimit = L.categories.maxItems;
+
+    return (
+        <PublicLayout>
+            <Head title="Review your listing" />
+            <AdminFlash />
+            <div className="mx-auto max-w-5xl px-4 py-10">
+                <h1 className="text-2xl font-semibold tracking-tight">Review your listing</h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                    We drafted this from <span className="font-medium text-foreground">{submission.domain}</span>. Check it, fix anything that is wrong, then send it for review. Nothing is public until a moderator approves it.
+                </p>
+
+                {duplicate && (
+                    <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+                        {duplicate.message} You can&apos;t submit this website right now.
+                    </p>
+                )}
+
+                <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
+                    <form onSubmit={submit} noValidate className="space-y-6" aria-label="Listing details">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Basics</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div>
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                        <Label htmlFor="name" className="mb-0">Name</Label>
+                                        {badge('name', 'name')}
+                                    </div>
+                                    <Input id="name" maxLength={L.name + 50} {...register('name')} aria-invalid={invalid('name')} aria-describedby="name-error" />
+                                    <FieldError id="name-error" message={errors.name?.message} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="website" className="mb-1.5">Website</Label>
+                                    <Input id="website" value={submission.website_url} readOnly aria-describedby="website-help" />
+                                    <p id="website-help" className="mt-1 text-xs text-muted-foreground">This is the address you submitted. It can&apos;t be changed here.</p>
+                                </div>
+                                <div>
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                        <Label htmlFor="tagline" className="mb-0">Tagline</Label>
+                                        {badge('tagline', 'tagline')}
+                                        <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">{values.tagline.length}/{L.tagline}</span>
+                                    </div>
+                                    <Input id="tagline" {...register('tagline')} aria-invalid={invalid('tagline')} aria-describedby="tagline-error" />
+                                    <FieldError id="tagline-error" message={errors.tagline?.message} />
+                                </div>
+                                <div>
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                        <Label htmlFor="description" className="mb-0">Description</Label>
+                                        {badge('description', 'description')}
+                                        <span className="ml-auto text-xs text-muted-foreground" aria-hidden="true">{values.description.length}/{L.description}</span>
+                                    </div>
+                                    <Textarea id="description" rows={8} {...register('description')} aria-invalid={invalid('description')} aria-describedby="description-error description-help" />
+                                    <p id="description-help" className="mt-1 text-xs text-muted-foreground">Plain text. Line breaks are kept; HTML is not supported.</p>
+                                    <FieldError id="description-error" message={errors.description?.message} />
+                                </div>
+                                <div className="sm:w-1/2">
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                        <Label htmlFor="pricing_model" className="mb-0">Pricing</Label>
+                                        {badge('pricing_model', 'pricing_model')}
+                                    </div>
+                                    <NativeSelect id="pricing_model" {...register('pricing_model')} aria-invalid={invalid('pricing_model')}>
+                                        {options.pricing.map((p) => (
+                                            <option key={p} value={p}>{p === 'unknown' ? 'Not sure / not stated' : p.charAt(0).toUpperCase() + p.slice(1)}</option>
+                                        ))}
+                                    </NativeSelect>
+                                    <FieldError message={errors.pricing_model?.message} />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Categories and tags</CardTitle>
+                                <CardDescription>Pick up to {catLimit} categories from our list.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <Controller
+                                    control={control}
+                                    name="categories"
+                                    render={({ field }) => (
+                                        <fieldset aria-describedby="categories-error">
+                                            <legend className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-medium">
+                                                Categories <span className="font-normal text-muted-foreground">({field.value.length} of {catLimit})</span>
+                                                {badge('categories', 'categories')}
+                                            </legend>
+                                            <div className="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-border p-2 sm:grid-cols-2">
+                                                {options.categories.map((c) => {
+                                                    const checked = field.value.includes(c.id);
+                                                    return (
+                                                        <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                disabled={!checked && field.value.length >= catLimit}
+                                                                onChange={(e) => field.onChange(e.target.checked ? [...field.value, c.id] : field.value.filter((v) => v !== c.id))}
+                                                            />
+                                                            {c.name}
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                            {unmatched_categories.length > 0 && (
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    The analysis also suggested {unmatched_categories.map((c) => `"${c}"`).join(', ')}, which {unmatched_categories.length === 1 ? "isn't" : "aren't"} one of our categories. Pick the closest match above.
+                                                </p>
+                                            )}
+                                            <FieldError id="categories-error" message={errors.categories?.message} />
+                                        </fieldset>
+                                    )}
+                                />
+                                <div>
+                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                        <Label htmlFor="tags" className="mb-0">Tags</Label>
+                                        {badge('tags', 'tags')}
+                                    </div>
+                                    <Input id="tags" {...register('tags')} placeholder="notes, teams, markdown" aria-invalid={invalid('tags')} aria-describedby="tags-help tags-error" />
+                                    <p id="tags-help" className="mt-1 text-xs text-muted-foreground">Separate with commas. Up to {L.tags.maxItems} tags, {L.tags.maxLength} characters each.</p>
+                                    <FieldError id="tags-error" message={errors.tags?.message} />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <CardTitle>Features</CardTitle>
+                                    {badge('features', 'features')}
+                                </div>
+                            </CardHeader>
+                            <CardContent>
+                                <ul className="space-y-2">
+                                    {features.fields.map((f, i) => (
+                                        <li key={f.id} className="flex items-start gap-2">
+                                            <div className="flex-1">
+                                                <Label htmlFor={`feature-${i}`} className="sr-only">Feature {i + 1}</Label>
+                                                <Input id={`feature-${i}`} {...register(`features.${i}.value` as const)} aria-invalid={errors.features?.[i]?.value ? true : undefined} />
+                                                <FieldError message={errors.features?.[i]?.value?.message} />
+                                            </div>
+                                            <Button type="button" variant="ghost" size="icon" aria-label={`Remove feature ${i + 1}`} onClick={() => features.remove(i)}>
+                                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <FieldError message={errors.features?.message ?? errors.features?.root?.message} />
+                                <Button type="button" variant="secondary" size="sm" className="mt-3" disabled={features.fields.length >= L.features.maxItems} onClick={() => features.append({ value: '' })}>
+                                    <Plus className="h-4 w-4" aria-hidden="true" /> Add feature
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <CardTitle>Links</CardTitle>
+                                    {badge('links', 'links')}
+                                </div>
+                                <CardDescription>Social profiles and other pages we found on your site.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <ul className="space-y-3">
+                                    {links.fields.map((f, i) => (
+                                        <li key={f.id} className="flex items-start gap-2">
+                                            <div className="grid flex-1 gap-2 sm:grid-cols-[10rem_1fr]">
+                                                <div>
+                                                    <Label htmlFor={`link-label-${i}`} className="sr-only">Link {i + 1} label</Label>
+                                                    <Input id={`link-label-${i}`} placeholder="Label" {...register(`links.${i}.label` as const)} aria-invalid={errors.links?.[i]?.label ? true : undefined} />
+                                                    <FieldError message={errors.links?.[i]?.label?.message} />
+                                                </div>
+                                                <div>
+                                                    <Label htmlFor={`link-url-${i}`} className="sr-only">Link {i + 1} address</Label>
+                                                    <Input id={`link-url-${i}`} type="url" inputMode="url" placeholder="https://" {...register(`links.${i}.url` as const)} aria-invalid={errors.links?.[i]?.url ? true : undefined} />
+                                                    <FieldError message={errors.links?.[i]?.url?.message} />
+                                                </div>
+                                            </div>
+                                            <Button type="button" variant="ghost" size="icon" aria-label={`Remove link ${i + 1}`} onClick={() => links.remove(i)}>
+                                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <FieldError message={errors.links?.message ?? errors.links?.root?.message} />
+                                <Button type="button" variant="secondary" size="sm" className="mt-3" disabled={links.fields.length >= L.links.maxItems} onClick={() => links.append({ label: '', url: '' })}>
+                                    <Plus className="h-4 w-4" aria-hidden="true" /> Add link
+                                </Button>
+                            </CardContent>
+                        </Card>
+
+                        <div className="flex flex-wrap gap-2">
+                            <Button type="submit" disabled={processing || !!duplicate}>
+                                {processing ? 'Submitting...' : 'Submit for review'}
+                            </Button>
+                            <Button asChild variant="ghost">
+                                <Link href={urls.progress}>Back</Link>
+                            </Button>
+                        </div>
+                    </form>
+
+                    <aside className="space-y-6" aria-label="Images and preview">
+                        <Card>
+                            <CardContent className="space-y-5 pt-5">
+                                <ImageUpload kind="logo" label="Logo" url={urls.logo} src={assets.logo_url} alt={`Logo for ${values.name || submission.domain}`} source={provenance.logo} errors={lastUpload === 'logo' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('logo')} />
+                                <ImageUpload kind="screenshot" label="Screenshot" url={urls.screenshot} src={assets.screenshot_url} alt={`Screenshot of ${submission.domain}`} source={provenance.screenshot} errors={lastUpload === 'screenshot' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('screenshot')} />
+                            </CardContent>
+                        </Card>
+                        <Card aria-label="How your listing will look">
+                            <CardHeader>
+                                <CardTitle>How it will look</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p className="font-semibold">{values.name || 'Untitled product'}</p>
+                                {values.tagline && <p className="text-sm text-muted-foreground">{values.tagline}</p>}
+                                {/* Plain text with line breaks, never HTML. */}
+                                {values.description && <p className="mt-3 whitespace-pre-line text-sm">{values.description}</p>}
+                            </CardContent>
+                        </Card>
+                    </aside>
+                </div>
+            </div>
+        </PublicLayout>
+    );
+}

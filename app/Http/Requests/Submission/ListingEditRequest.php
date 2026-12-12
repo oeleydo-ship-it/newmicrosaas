@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Requests\Submission;
+
+use App\Domain\Extraction\Schema\ListingSchema;
+use Closure;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * The editable listing as submitted from the preview page. Rules come from ListingSchema::limits() (the same numbers
+ * the React form gets from the generated listingLimits.ts). Ownership/status are enforced by the controller/action;
+ * SubmitForReview additionally pushes the text through ListingSchema (tag stripping, control characters) again.
+ */
+class ListingEditRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        $l = ListingSchema::limits();
+
+        return [
+            'name' => ['required', 'string', 'max:'.$l['name']],
+            'tagline' => ['nullable', 'string', 'max:'.$l['tagline']],
+            'description' => ['nullable', 'string', 'max:'.$l['description']],
+            'categories' => ['present', 'array', 'max:'.$l['categories']['maxItems']],
+            'categories.*' => ['integer', 'distinct', 'exists:categories,id'],
+            'tags' => ['present', 'array', 'max:'.$l['tags']['maxItems']],
+            'tags.*' => ['string', 'max:'.$l['tags']['maxLength']],
+            'features' => ['present', 'array', 'max:'.$l['features']['maxItems']],
+            'features.*' => ['string', 'max:'.$l['features']['maxLength']],
+            'pricing_model' => ['required', 'string', 'in:'.implode(',', $l['pricingModels'])],
+            'links' => ['present', 'array', 'max:'.$l['links']['maxItems']],
+            'links.*.label' => ['required', 'string', 'max:'.$l['links']['labelMax']],
+            'links.*.url' => ['required', 'string', 'max:'.$l['links']['urlMax'], $this->httpUrl()],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'name.required' => 'Give the product a name.',
+            'categories.*.exists' => 'Pick categories from the list.',
+            'links.*.url' => 'Links must be full http:// or https:// addresses.',
+        ];
+    }
+
+    private function httpUrl(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $parts = is_string($value) ? parse_url($value) : false;
+            $ok = $parts !== false
+                && in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+                && ($parts['host'] ?? '') !== ''
+                && ! isset($parts['user']) && ! isset($parts['pass'])
+                && ! preg_match('/[\s\x00-\x1F\x7F]/', (string) $value);
+            if (! $ok) {
+                $fail('Links must be full http:// or https:// addresses.');
+            }
+        };
+    }
+}
