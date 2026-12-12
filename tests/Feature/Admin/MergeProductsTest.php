@@ -2,15 +2,16 @@
 
 use App\Domain\Admin\Models\AuditLog;
 use App\Domain\Catalog\Actions\MergeProducts;
+use App\Domain\Catalog\Actions\UpdateProduct;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductFeature;
 use App\Domain\Catalog\Models\ProductImage;
 use App\Domain\Catalog\Models\ProductLink;
+use App\Domain\Catalog\Models\Redirect;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Services\HomeFeed;
-use App\Domain\Catalog\Models\Redirect;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Laravel\Scout\EngineManager;
@@ -201,12 +202,12 @@ it('flattens redirects on a slug rename', function () {
     $admin = roleUser('admin');
     $payload = fn (string $slug) => ['name' => 'N', 'slug' => $slug, 'pricing_model' => 'free', 'product_type' => 'saas'];
 
-    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v2'));
-    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v3'));
+    app(UpdateProduct::class)->handle($admin, $p, $payload('v2'));
+    app(UpdateProduct::class)->handle($admin, $p, $payload('v3'));
     expect(Redirect::where('from_path', '/products/v1')->value('to_path'))->toBe('/products/v3')
         ->and(Redirect::where('from_path', '/products/v2')->value('to_path'))->toBe('/products/v3');
 
-    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v1')); // back to the original slug
+    app(UpdateProduct::class)->handle($admin, $p, $payload('v1')); // back to the original slug
     expect(Redirect::where('from_path', '/products/v1')->exists())->toBeFalse()
         ->and(Redirect::where('from_path', '/products/v3')->value('to_path'))->toBe('/products/v1')
         ->and(Redirect::where('from_path', '/products/v2')->value('to_path'))->toBe('/products/v1');

@@ -1,10 +1,10 @@
 <?php
 
 use App\Support\DestructiveDbGuard;
-use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Database\Console\Migrations\FreshCommand;
 use Illuminate\Database\Console\Migrations\RefreshCommand;
 use Illuminate\Database\Console\Migrations\ResetCommand;
+use Illuminate\Database\Console\WipeCommand;
 use Illuminate\Support\Facades\DB;
 
 function prohibited(string $cmd): bool

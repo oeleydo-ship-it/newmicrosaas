@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Extraction\Data\ExtractedMetadata;
 use App\Domain\Extraction\Services\MetadataExtractor;
 
 function siteFixture(string $name): string
@@ -7,7 +8,7 @@ function siteFixture(string $name): string
     return file_get_contents(base_path("tests/fixtures/sites/{$name}.html"));
 }
 
-function metaOf(string $html, string $url = 'https://acme.test/start/page'): \App\Domain\Extraction\Data\ExtractedMetadata
+function metaOf(string $html, string $url = 'https://acme.test/start/page'): ExtractedMetadata
 {
     return app(MetadataExtractor::class)->extract($html, $url);
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Catalog\Actions\MergeProducts;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAlias;
@@ -131,7 +132,7 @@ test('website_host follows website_url on update and on merge', function () {
 
     $keep = Product::factory()->published()->create(['website_url' => null]);
     $drop = Product::factory()->published()->create(['website_url' => 'https://merged-away.com']);
-    app(App\Domain\Catalog\Actions\MergeProducts::class)->handle(roleUser('admin'), $keep, $drop);
+    app(MergeProducts::class)->handle(roleUser('admin'), $keep, $drop);
 
     expect($keep->fresh()->website_host)->toBe('merged-away.com')->and(dupFind('https://merged-away.com')?->id)->toBe($keep->id);
 });

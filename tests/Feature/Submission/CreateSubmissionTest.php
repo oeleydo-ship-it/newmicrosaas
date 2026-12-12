@@ -3,10 +3,12 @@
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Extraction\Jobs\RunExtraction;
 use App\Domain\Submission\Actions\CreateSubmission;
+use App\Domain\Submission\DuplicateDetector;
 use App\Domain\Submission\DuplicateListing;
 use App\Domain\Submission\Enums\SubmissionStatus;
 use App\Domain\Submission\Models\Submission;
 use App\Models\User;
+use App\Support\Security\UrlNormalizer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -105,7 +107,8 @@ test('a lost race returns the winning submission instead of failing', function (
     $winner = Submission::factory()->create(['user_id' => $user->id, 'normalized_url' => 'https://race.com/', 'domain' => 'race.com']);
 
     // Simulate the check-then-insert gap: the pre-check sees nothing, the insert collides.
-    $action = new class(app(App\Domain\Submission\DuplicateDetector::class), new App\Support\Security\UrlNormalizer) extends CreateSubmission {
+    $action = new class(app(DuplicateDetector::class), new UrlNormalizer) extends CreateSubmission
+    {
         protected function findActive(User $user, string $normalized): ?Submission
         {
             static $calls = 0;

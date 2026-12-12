@@ -31,6 +31,7 @@ final class NetworkHarness
             if ($c) {
                 fclose($c);
                 file_put_contents(self::$log, ''); // forget the readiness probe
+
                 return;
             }
             usleep(100_000);

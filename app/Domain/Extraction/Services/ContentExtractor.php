@@ -30,7 +30,7 @@ class ContentExtractor
 
     private const BLOCKS = '//p|//div|//li|//ul|//ol|//h1|//h2|//h3|//h4|//h5|//h6|//br|//tr|//section|//article|//header|//footer|//nav|//main|//aside|//dd|//dt|//blockquote|//pre|//table|//form|//figure|//figcaption';
 
-    private const PRICING_PATTERN = '/[$€£¥₹]\s?\d|\d\s?(?:usd|eur|gbp)\b|\bfree\b|\bfreemium\b|\bper\s+(?:month|year|user|seat|mo)\b|\/\s?(?:mo|month|yr|year|user|seat)\b|\bfree\s+trial\b|\bpricing\b/iu';
+    private const PRICING_PATTERN = '/[$€£¥₹]\s?\d|\d\s?(?:usd|eur|gbp)\b|^free\b|\bfree\s+(?:plan|plans|tier|trial|forever|version|forever|to\s+use|for\s+(?:individuals|personal|teams|startups))\b|\b(?:is|100%|always)\s+free\b|\bfreemium\b|\bper\s+(?:month|year|user|seat|mo)\b|\/\s?(?:mo|month|yr|year|user|seat)\b|\bfree\s+trial\b|\bpricing\b/iu';
 
     public function extract(string $html): ExtractedContent
     {

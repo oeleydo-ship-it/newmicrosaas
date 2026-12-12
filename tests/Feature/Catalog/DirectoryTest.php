@@ -9,6 +9,8 @@ use App\Domain\Catalog\Models\ProductLink;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
 use App\Domain\Catalog\Services\HomeFeed;
+use Database\Seeders\CategorySeeder;
+use Database\Seeders\DevCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -222,17 +224,17 @@ it('404s the detail page for every non-published status and unknown slugs', func
 });
 
 it('seeds the 14 reference categories idempotently and never sample products outside local', function () {
-    $this->seed(Database\Seeders\CategorySeeder::class);
-    $this->seed(Database\Seeders\CategorySeeder::class);
-    $this->seed(Database\Seeders\DevCatalogSeeder::class); // environment is "testing": must be a no-op
+    $this->seed(CategorySeeder::class);
+    $this->seed(CategorySeeder::class);
+    $this->seed(DevCatalogSeeder::class); // environment is "testing": must be a no-op
 
     expect(Category::count())->toBe(14)->and(Product::count())->toBe(0);
 });
 
 it('seeds ~50 sample products in the local environment with mixed statuses', function () {
     app()->detectEnvironment(fn () => 'local');
-    $this->seed(Database\Seeders\DevCatalogSeeder::class);
-    $this->seed(Database\Seeders\DevCatalogSeeder::class);
+    $this->seed(DevCatalogSeeder::class);
+    $this->seed(DevCatalogSeeder::class);
 
     expect(Product::count())->toBe(50)
         ->and(Product::where('status', 'published')->count())->toBe(38)

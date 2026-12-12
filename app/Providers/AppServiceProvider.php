@@ -2,20 +2,28 @@
 
 namespace App\Providers;
 
-use App\Domain\Identity\Models\Role;
-use App\Models\User;
+use App\Contracts\AiClient;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
+use App\Domain\Extraction\Exceptions\AiNotConfiguredException;
+use App\Domain\Extraction\Screenshot\NullScreenshotCapturer;
+use App\Domain\Extraction\Screenshot\ScreenshotCapturer;
+use App\Domain\Extraction\Services\ExtractionConcurrency;
+use App\Domain\Identity\Models\Role;
+use App\Domain\Submission\Models\Submission;
+use App\Infrastructure\FakeAiClient;
+use App\Infrastructure\OpenAiClient;
+use App\Models\User;
 use App\Policies\CategoryPolicy;
+use App\Policies\ProductPolicy;
+use App\Policies\SubmissionPolicy;
+use App\Policies\TagPolicy;
+use App\Support\DestructiveDbGuard;
 use App\Support\Security\CurlTransport;
 use App\Support\Security\DnsResolver;
 use App\Support\Security\HttpTransport;
 use App\Support\Security\SystemDnsResolver;
-use App\Policies\ProductPolicy;
-use App\Policies\SubmissionPolicy;
-use App\Policies\TagPolicy;
-use App\Domain\Submission\Models\Submission;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -30,11 +38,23 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(\App\Domain\Extraction\Services\ExtractionConcurrency::class);
+        $this->app->singleton(ExtractionConcurrency::class);
 
         // SSRF guard (docs/SECURITY-SSRF.md): SafeFetcher is auto-resolved with these production collaborators.
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
         $this->app->bind(HttpTransport::class, CurlTransport::class);
+
+        // Extraction (docs/EXTRACTION.md). The AI driver is resolved lazily by the pipeline, inside its error handling,
+        // so a misconfiguration becomes a clean `ai_not_configured` failure instead of a crash.
+        $this->app->bind(AiClient::class, function ($app) {
+            return match (config('ai.driver')) {
+                'openai' => $app->make(OpenAiClient::class),
+                'fake' => $app->make(FakeAiClient::class),
+                default => throw new AiNotConfiguredException('Unknown or missing ai.driver (set AI_DRIVER to openai).'),
+            };
+        });
+        // Part A ships only the null capturer; the Playwright-backed one replaces this binding.
+        $this->app->bind(ScreenshotCapturer::class, NullScreenshotCapturer::class);
     }
 
     /**
@@ -44,7 +64,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
-        \App\Support\DestructiveDbGuard::apply();
+        DestructiveDbGuard::apply();
 
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);

@@ -6,6 +6,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductFeature;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Search\Services\ProductSearch;
 use App\Domain\Search\Services\SearchLogger;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -13,8 +14,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Scout\Builder;
 use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\CollectionEngine;
+use Tests\Support\RecordingEngine;
 use Tests\Support\SpyEngine;
+use Tests\Support\StaleEngine;
 
 beforeEach(function () {
     HomeFeed::forget();
@@ -250,7 +255,7 @@ it('does not let hostile input alter filters or crash', function () {
 });
 
 it('builds engine filter strings only from whitelisted values', function () {
-    $svc = app(\App\Domain\Search\Services\ProductSearch::class);
+    $svc = app(ProductSearch::class);
     $c = Category::factory()->create();
 
     $resolved = $svc->resolveFilters(['q' => 'x', 'category' => $c->slug.'" OR a = "b', 'pricing' => 'free', 'min_rating' => 4]);
@@ -404,7 +409,7 @@ it('never returns stale index hits for suspended or soft-deleted products', func
     $trashed = sp(['name' => 'Stale trashed']);
     $suspended->update(['status' => ProductStatus::Suspended]);
     $trashed->delete();
-    app(EngineManager::class)->extend('stale', fn () => new \Tests\Support\StaleEngine);
+    app(EngineManager::class)->extend('stale', fn () => new StaleEngine);
     config(['scout.driver' => 'stale']);
 
     $r = $this->get('/search?q=stale')->assertOk();
@@ -435,35 +440,35 @@ it('re-indexes affected published products when a category or tag is deleted', f
 
 it('does not swallow programming errors as an engine outage', function () {
     sp(['name' => 'Boom']);
-    app(EngineManager::class)->extend('boom', fn () => new class extends \Laravel\Scout\Engines\CollectionEngine
+    app(EngineManager::class)->extend('boom', fn () => new class extends CollectionEngine
     {
-        public function paginate(\Laravel\Scout\Builder $builder, $perPage, $page)
+        public function paginate(Builder $builder, $perPage, $page)
         {
-            throw new \LogicException('bug');
+            throw new LogicException('bug');
         }
 
-        public function search(\Laravel\Scout\Builder $builder)
+        public function search(Builder $builder)
         {
-            throw new \TypeError('bug');
+            throw new TypeError('bug');
         }
     });
     config(['scout.driver' => 'boom']);
 
     $this->withoutExceptionHandling();
-    expect(fn () => $this->get('/search?q=boom'))->toThrow(\LogicException::class);
-    expect(fn () => $this->getJson('/search/suggest?q=boom'))->toThrow(\TypeError::class);
+    expect(fn () => $this->get('/search?q=boom'))->toThrow(LogicException::class);
+    expect(fn () => $this->getJson('/search/suggest?q=boom'))->toThrow(TypeError::class);
 });
 
 it('sends status = published to the engine for both search and suggest', function () {
-    \Tests\Support\RecordingEngine::$wheres = [];
-    app(EngineManager::class)->extend('recording', fn () => new \Tests\Support\RecordingEngine);
+    RecordingEngine::$wheres = [];
+    app(EngineManager::class)->extend('recording', fn () => new RecordingEngine);
     config(['scout.driver' => 'recording']);
 
     $this->get('/search?q=anything&pricing=free')->assertOk();
     $this->getJson('/search/suggest?q=anything')->assertOk();
 
-    expect(\Tests\Support\RecordingEngine::$wheres)->toHaveCount(2);
-    foreach (\Tests\Support\RecordingEngine::$wheres as $wheres) {
+    expect(RecordingEngine::$wheres)->toHaveCount(2);
+    foreach (RecordingEngine::$wheres as $wheres) {
         expect(collect($wheres)->contains(fn ($w) => $w['field'] === 'status' && $w['operator'] === '=' && $w['value'] === 'published'))->toBeTrue();
     }
 });

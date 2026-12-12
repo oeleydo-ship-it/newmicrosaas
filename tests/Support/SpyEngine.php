@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 use Laravel\Scout\Builder;
 use Laravel\Scout\Engines\Engine;
 
@@ -59,7 +60,7 @@ class SpyEngine extends Engine
 
     public function lazyMap(Builder $builder, $results, $model)
     {
-        return \Illuminate\Support\LazyCollection::empty();
+        return LazyCollection::empty();
     }
 
     public function getTotalCount($results)

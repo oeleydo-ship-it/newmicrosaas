@@ -22,8 +22,7 @@ class UnsafeUrlException extends \RuntimeException
     public function publicMessage(): string
     {
         return match ($this->reason) {
-            'bad_scheme', 'userinfo', 'ip_literal', 'blocked_host', 'invalid_host', 'bad_port', 'bad_characters', 'url_too_long'
-                => "That doesn't look like a valid public website address.",
+            'bad_scheme', 'userinfo', 'ip_literal', 'blocked_host', 'invalid_host', 'bad_port', 'bad_characters', 'url_too_long' => "That doesn't look like a valid public website address.",
             'body_too_large', 'bad_content_type' => "That address doesn't point to a normal web page.",
             default => FetchFailedException::PUBLIC_MESSAGE, // private_ip, redirect_to_private, pin_mismatch, redirects, ...
         };

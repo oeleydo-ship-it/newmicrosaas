@@ -2,6 +2,7 @@
 
 namespace App\Domain\Extraction\Models;
 
+use App\Domain\Submission\HostKey;
 use App\Domain\Submission\Models\Submission;
 use Database\Factories\ExtractionResultFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ class ExtractionResult extends Model
     {
         static::saving(function (ExtractionResult $r) {
             if (! $r->exists || $r->isDirty('fetched_final_url')) {
-                $r->final_host = \App\Domain\Submission\HostKey::make()->fromUrl($r->fetched_final_url);
+                $r->final_host = HostKey::make()->fromUrl($r->fetched_final_url);
             }
         });
     }

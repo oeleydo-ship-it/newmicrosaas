@@ -104,3 +104,17 @@ Real-Redis tests (the extraction concurrency semaphore) are excluded from the de
 | `SUBMISSION_REDIS_CONNECTION` / `SUBMISSION_REDIS_PREFIX` | `default` / `extraction` | Redis connection and key prefix of the lease set. |
 | `SUBMISSION_SLOT_TTL` | `300` | Seconds before an unreleased lease expires. |
 | `SUBMISSION_MAX_ACTIVE_PER_USER` / `SUBMISSION_MAX_PER_DAY` | `3` / `25` | Per-user caps. |
+
+## AI enrichment (config/ai.php)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `AI_DRIVER` | `fake` in local/testing, unset otherwise | `openai` or `fake`. Outside local/testing a missing or unknown driver makes extraction fail with `ai_not_configured`. |
+| `OPENAI_API_KEY` | empty | Secret. Server-side only; never logged, never sent to the frontend. Missing key = `ai_not_configured`. |
+| `AI_MODEL` | `gpt-4o-mini` | Model name; must have a price entry in `config/ai.php` for cost accounting. |
+| `AI_TEMPERATURE` | `0.2` | Sampling temperature. |
+| `AI_MAX_OUTPUT_TOKENS` | `1200` | Output cap per call. |
+| `AI_TIMEOUT` | `30` | HTTP timeout (seconds) for the OpenAI call. |
+| `AI_MAX_TOKENS_PER_SUBMISSION` | `20000` | Ceiling of tokens (in+out) per submission across attempts; also bounds prompt size. |
+
+See `docs/EXTRACTION.md`.

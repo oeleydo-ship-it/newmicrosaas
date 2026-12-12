@@ -19,8 +19,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Order: normalize -> duplicate listing -> the user's own active submission (idempotent) -> per-user caps -> create.
  *
- * @throws ValidationException   unsafe URL (generic public message only) or a per-user cap
- * @throws DuplicateListing      a product already owns this website; nothing is created
+ * @throws ValidationException unsafe URL (generic public message only) or a per-user cap
+ * @throws DuplicateListing a product already owns this website; nothing is created
  */
 class CreateSubmission
 {

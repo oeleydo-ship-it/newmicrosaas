@@ -1,9 +1,11 @@
 <?php
 
+use App\Support\Security\CurlTransport;
 use App\Support\Security\FetchFailedException;
 use App\Support\Security\SafeFetcher;
 use App\Support\Security\SystemDnsResolver;
 use App\Support\Security\UnsafeUrlException;
+use App\Support\Security\UrlNormalizer;
 use Tests\Unit\Security\NetworkHarness;
 
 /*
@@ -24,8 +26,8 @@ it('REFUSES the local loopback server over the real curl path and never connects
 })->with(['127.0.0.1', 'localhost', '2130706433', '0x7f.0.0.1', '[::1]', '127.1']);
 
 it('refuses loopback even when the port allow-list admits the test server port', function () {
-    $normalizer = new App\Support\Security\UrlNormalizer(allowedPorts: [80, 443, NetworkHarness::$port]);
-    $fetcher = new SafeFetcher(new SystemDnsResolver, new App\Support\Security\CurlTransport, $normalizer);
+    $normalizer = new UrlNormalizer(allowedPorts: [80, 443, NetworkHarness::$port]);
+    $fetcher = new SafeFetcher(new SystemDnsResolver, new CurlTransport, $normalizer);
 
     foreach (['127.0.0.1', 'localhost'] as $host) {
         expect(fn () => $fetcher->get("http://{$host}:".NetworkHarness::$port.'/echo'))->toThrow(UnsafeUrlException::class);
@@ -38,8 +40,8 @@ it('refuses a real public hostname that resolves to loopback (skips if offline)'
     if ($ips === []) {
         $this->markTestSkipped('No DNS available.');
     }
-    $normalizer = new App\Support\Security\UrlNormalizer(allowedPorts: [80, 443, NetworkHarness::$port]);
-    $fetcher = new SafeFetcher(new SystemDnsResolver, new App\Support\Security\CurlTransport, $normalizer);
+    $normalizer = new UrlNormalizer(allowedPorts: [80, 443, NetworkHarness::$port]);
+    $fetcher = new SafeFetcher(new SystemDnsResolver, new CurlTransport, $normalizer);
 
     expect(fn () => $fetcher->get('http://localtest.me:'.NetworkHarness::$port.'/echo'))->toThrow(UnsafeUrlException::class);
     expect(NetworkHarness::hits())->toBe([]);

@@ -6,10 +6,12 @@ use App\Domain\Catalog\Concerns\HasUniqueSlug;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Observers\FlushHomeFeed;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Submission\HostKey;
 use App\Models\User;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,7 +38,7 @@ class Product extends Model
         // Keep the indexed duplicate-detection host in step with website_url (unparseable URLs store null).
         static::saving(function (Product $p) {
             if (! $p->exists || $p->isDirty('website_url')) {
-                $p->website_host = \App\Domain\Submission\HostKey::make()->fromUrl($p->website_url);
+                $p->website_host = HostKey::make()->fromUrl($p->website_url);
             }
         });
     }
@@ -147,7 +149,7 @@ class Product extends Model
     }
 
     /** Eager-load what toSearchableArray needs for a whole batch (also used by queued index jobs). */
-    public function makeSearchableUsing(\Illuminate\Database\Eloquent\Collection $models): \Illuminate\Database\Eloquent\Collection
+    public function makeSearchableUsing(Collection $models): Collection
     {
         return $models->load(['categories:id,name,slug', 'tags:id,name,slug', 'features:id,product_id,title']);
     }

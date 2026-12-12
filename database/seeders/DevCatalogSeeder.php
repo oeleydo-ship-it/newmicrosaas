@@ -11,6 +11,8 @@ use App\Domain\Catalog\Models\ProductFeature;
 use App\Domain\Catalog\Models\Tag;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use Random\Engine\Mt19937;
+use Random\Randomizer;
 
 /**
  * Local development sample catalog: clearly fictional products on .example domains.
@@ -40,7 +42,7 @@ class DevCatalogSeeder extends Seeder
         $statuses = [...array_fill(0, 38, ProductStatus::Published), ...array_fill(0, 4, ProductStatus::Draft), ...array_fill(0, 4, ProductStatus::Pending), ...array_fill(0, 2, ProductStatus::Rejected), ...array_fill(0, 2, ProductStatus::Suspended)];
 
         // Seed a local generator, not the global RNG.
-        $rng = new \Random\Randomizer(new \Random\Engine\Mt19937(1234));
+        $rng = new Randomizer(new Mt19937(1234));
         for ($i = 0; $i < 50; $i++) {
             $name = self::PREFIXES[$i % 10].self::SUFFIXES[intdiv($i, 10) + ($i % 2)];
             $slug = Str::slug($name);

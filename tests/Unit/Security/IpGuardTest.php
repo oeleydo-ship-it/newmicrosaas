@@ -124,4 +124,3 @@ it('refuses every non-public address', function (string $ip) {
 it('allows ordinary global unicast addresses', function (string $ip) {
     expect((new IpGuard)->isPublic($ip))->toBeTrue();
 })->with('public ips');
-

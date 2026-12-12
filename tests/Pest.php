@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -56,9 +57,9 @@ function something()
 }
 
 /** A verified user holding the given role slug. */
-function roleUser(string $role): App\Models\User
+function roleUser(string $role): User
 {
-    $user = App\Models\User::factory()->create();
+    $user = User::factory()->create();
     $user->assignRole($role);
 
     return $user;

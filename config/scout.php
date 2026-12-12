@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Catalog\Models\Product;
+
 return [
 
     /*
@@ -141,7 +143,7 @@ return [
         'key' => env('MEILISEARCH_KEY'),
         // Applied with `php artisan scout:sync-index-settings` (see docs/SEARCH.md).
         'index-settings' => [
-            \App\Domain\Catalog\Models\Product::class => [
+            Product::class => [
                 'searchableAttributes' => ['name', 'tagline', 'categories', 'tags', 'features', 'description'],
                 'filterableAttributes' => ['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
                 'sortableAttributes' => ['votes_count', 'rating_avg', 'published_at'],

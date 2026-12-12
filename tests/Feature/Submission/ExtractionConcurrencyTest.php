@@ -1,7 +1,10 @@
 <?php
 
+use App\Domain\Extraction\Services\ConcurrencyUnavailable;
 use App\Domain\Extraction\Services\ExtractionConcurrency;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 
 beforeEach(function () {
     config([
@@ -72,12 +75,12 @@ test('a late release of a replaced lease cannot free the new holder (cache store
 
 test('a redis outage surfaces as ConcurrencyUnavailable with a logged reason', function () {
     config(['submission.concurrency_store' => 'redis']);
-    Illuminate\Support\Facades\Log::spy();
-    Illuminate\Support\Facades\Redis::shouldReceive('connection')->andThrow(new RuntimeException('connection refused'));
+    Log::spy();
+    Redis::shouldReceive('connection')->andThrow(new RuntimeException('connection refused'));
 
     expect(fn () => (new ExtractionConcurrency)->acquire(1))
-        ->toThrow(App\Domain\Extraction\Services\ConcurrencyUnavailable::class);
+        ->toThrow(ConcurrencyUnavailable::class);
 
-    Illuminate\Support\Facades\Log::shouldHaveReceived('warning')
+    Log::shouldHaveReceived('warning')
         ->withArgs(fn ($msg, $ctx) => ($ctx['reason'] ?? null) === 'concurrency_store_unavailable')->once();
 });

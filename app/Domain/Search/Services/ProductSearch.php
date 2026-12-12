@@ -7,11 +7,12 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
+use GuzzleHttp\Exception\TransferException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as PaginatorContract;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
-use GuzzleHttp\Exception\TransferException;
+use Laravel\Scout\Builder;
 use Meilisearch\Exceptions\ExceptionInterface as MeilisearchException;
 use Psr\Http\Client\ClientExceptionInterface;
 
@@ -146,7 +147,7 @@ class ProductSearch
     }
 
     /** Every engine-side query is restricted to published documents (single place for the literal). */
-    private function engineSearch(string $q): \Laravel\Scout\Builder
+    private function engineSearch(string $q): Builder
     {
         return Product::search($q)->where('status', ProductStatus::Published->value);
     }
@@ -163,7 +164,7 @@ class ProductSearch
     }
 
     /** Meilisearch & co: simple scalar filters + sort go through Scout where/orderBy (values quoted/escaped by the engine). */
-    private function engineBuilder(string $q, array $f, string $sort): \Laravel\Scout\Builder
+    private function engineBuilder(string $q, array $f, string $sort): Builder
     {
         $b = $this->engineSearch($q);
         foreach (['pricing' => 'pricing_model', 'type' => 'product_type'] as $key => $field) {
@@ -196,7 +197,7 @@ class ProductSearch
     }
 
     /** Test/local "collection" driver: the engine runs in the database, so filters and sort go in its callback. */
-    private function collectionBuilder(string $q, array $f, string $sort): \Laravel\Scout\Builder
+    private function collectionBuilder(string $q, array $f, string $sort): Builder
     {
         return Product::search($q, function (EloquentBuilder $e) use ($f, $sort) {
             $e->when($f['pricing'] ?? null, fn ($e, $v) => $e->where('pricing_model', $v))

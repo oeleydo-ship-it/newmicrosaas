@@ -4,7 +4,6 @@ namespace App\Domain\Catalog\Queries;
 
 use App\Domain\Catalog\Enums\PricingModel;
 use App\Domain\Catalog\Enums\ProductType;
-use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\HomeFeed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;

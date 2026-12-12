@@ -13,6 +13,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductFeature;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Services\HomeFeed;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -196,7 +197,7 @@ it('writes the audit row in the same transaction as the status change', function
     // Make the audit insert fail: the status change must roll back with it.
     DB::statement("ALTER TABLE audit_logs ADD CONSTRAINT audit_fail CHECK (action <> 'product.approved') NOT VALID");
     try {
-        expect(fn () => app(ApproveProduct::class)->handle($actor, $p))->toThrow(Illuminate\Database\QueryException::class);
+        expect(fn () => app(ApproveProduct::class)->handle($actor, $p))->toThrow(QueryException::class);
     } finally {
         DB::statement('ALTER TABLE audit_logs DROP CONSTRAINT audit_fail');
     }

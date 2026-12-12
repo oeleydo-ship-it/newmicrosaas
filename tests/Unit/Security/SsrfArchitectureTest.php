@@ -20,6 +20,7 @@
  */
 const SSRF_ALLOWLIST = [
     'app/Support/Security/CurlTransport.php' => 'the one place that opens sockets for user URLs, after SafeFetcher validation and with a pinned IP',
+    'app/Infrastructure/OpenAiHttpClientFactory.php' => 'PSR-18 client with timeouts for the OpenAI SDK; destination is fixed by the SDK (api.openai.com), never user-supplied, and no user URL is ever passed to it',
 ];
 
 const SSRF_SCAN_DIRS = ['app', 'routes', 'database', 'bootstrap', 'config', 'resources/views'];

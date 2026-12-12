@@ -1,8 +1,9 @@
 <?php
 
+use App\Domain\Extraction\Data\ExtractedContent;
 use App\Domain\Extraction\Services\ContentExtractor;
 
-function contentOf(string $html): \App\Domain\Extraction\Data\ExtractedContent
+function contentOf(string $html): ExtractedContent
 {
     return app(ContentExtractor::class)->extract($html);
 }

@@ -3,7 +3,6 @@
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
-use Database\Seeders\RoleSeeder;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User as SocialUser;

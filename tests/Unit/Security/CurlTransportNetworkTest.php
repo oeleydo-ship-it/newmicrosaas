@@ -3,6 +3,7 @@
 use App\Support\Security\CurlTransport;
 use App\Support\Security\FetchFailedException;
 use App\Support\Security\TransportRequest;
+use Tests\Support\Ssrf\ArrayLogger;
 use Tests\Unit\Security\NetworkHarness;
 
 /*
@@ -116,7 +117,7 @@ it('reports connection failures without leaking the URL', function () {
 });
 
 it('keeps the raw curl_error() out of the exception message but logs it', function () {
-    $logger = new Tests\Support\Ssrf\ArrayLogger;
+    $logger = new ArrayLogger;
     $port = NetworkHarness::$port;
     // TLS handshake against a plain-HTTP server -> an SSL error, which maps to the generic transport_error.
     $r = new TransportRequest("https://pinned.invalid-host.example:{$port}/", 'https', 'pinned.invalid-host.example', $port, '127.0.0.1', [], 3000, 2000);

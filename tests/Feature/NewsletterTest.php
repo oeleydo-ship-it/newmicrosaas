@@ -2,6 +2,7 @@
 
 use App\Domain\Newsletter\Mail\ConfirmSubscription;
 use App\Domain\Newsletter\Models\NewsletterSubscriber;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -102,7 +103,7 @@ it('resends a confirmation after an hour for pending subscribers', function () {
 it('enforces case-insensitive email uniqueness in the database', function () {
     NewsletterSubscriber::create(['email' => 'x@y.co', 'confirm_token' => 'a', 'unsubscribe_token' => 'u1']);
     NewsletterSubscriber::create(['email' => 'X@Y.co', 'confirm_token' => 'b', 'unsubscribe_token' => 'u2']);
-})->throws(\Illuminate\Database\UniqueConstraintViolationException::class);
+})->throws(UniqueConstraintViolationException::class);
 
 it('throttles subscriptions to 5 per minute per IP', function () {
     foreach (range(1, 5) as $i) {

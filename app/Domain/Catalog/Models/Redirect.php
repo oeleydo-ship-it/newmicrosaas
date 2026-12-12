@@ -4,6 +4,8 @@ namespace App\Domain\Catalog\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
@@ -85,7 +87,7 @@ class Redirect extends Model
     }
 
     /** Redirect response for a request that is about to 404, or null (non-GET, no match, loop, too many hops). */
-    public static function responseFor(\Illuminate\Http\Request $request): ?\Illuminate\Http\RedirectResponse
+    public static function responseFor(Request $request): ?RedirectResponse
     {
         if (! $request->isMethod('GET') || $request->expectsJson()) {
             return null;

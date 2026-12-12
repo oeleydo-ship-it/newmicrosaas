@@ -12,6 +12,7 @@ use App\Domain\Catalog\Models\Redirect;
 use App\Domain\Catalog\Services\HomeFeed;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -102,7 +103,7 @@ class MergeProducts
      * Move child rows of $drop to $keep unless $keep already has one with the same normalised $column value.
      * Duplicates stay on the (soft-deleted) drop product.
      *
-     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $model
+     * @param  class-string<Model>  $model
      */
     private static function moveUnique(Product $keep, Product $drop, string $model, string $column, Closure $normalise, bool $ordered): void
     {

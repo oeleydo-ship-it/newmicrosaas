@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
-use App\Domain\Catalog\Services\HomeFeed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;

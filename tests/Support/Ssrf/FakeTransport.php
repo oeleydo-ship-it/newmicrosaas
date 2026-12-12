@@ -19,9 +19,7 @@ class FakeTransport implements HttpTransport
     public array $delivered = [];
 
     /** @param list<array<string, mixed>> $script */
-    public function __construct(private array $script, private bool $repeatLast = false)
-    {
-    }
+    public function __construct(private array $script, private bool $repeatLast = false) {}
 
     public function send(TransportRequest $request, callable $onHeaders, callable $onChunk): TransportResult
     {

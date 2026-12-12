@@ -2,8 +2,8 @@
 
 namespace App\Domain\Catalog\Models;
 
-use Database\Factories\ProductFeatureFactory;
 use App\Domain\Search\Observers\ReindexProducts;
+use Database\Factories\ProductFeatureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

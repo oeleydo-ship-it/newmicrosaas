@@ -2,31 +2,52 @@
 
 namespace App\Domain\Extraction\Jobs;
 
+use App\Domain\Extraction\Exceptions\AiTransientException;
+use App\Domain\Extraction\Exceptions\ExtractionException;
+use App\Domain\Extraction\Models\ExtractionJob;
+use App\Domain\Extraction\Services\ConcurrencyUnavailable;
+use App\Domain\Extraction\Services\ExtractionConcurrency;
+use App\Domain\Extraction\Services\ExtractionPipeline;
+use App\Domain\Extraction\Services\FailureMessages;
+use App\Domain\Submission\Enums\SubmissionStatus;
+use App\Domain\Submission\Models\Submission;
+use App\Support\Security\FetchFailedException;
+use App\Support\Security\UnsafeUrlException;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
- * Dispatch target of CreateSubmission (dispatched afterCommit, one per submission).
+ * Runs the extraction pipeline for one submission (see docs/EXTRACTION.md).
  *
- * TASK 9 REPLACES THE BODY OF handle(). Until the extraction pipeline exists this job deliberately does nothing
- * except log: the submission stays `queued` (an honest state) instead of failing. Task 9 must, inside handle():
- * acquire ExtractionConcurrency (and `$this->release(30)` when the cap is hit), mark extraction_jobs processing,
- * run SafeFetcher + extraction, and move the submission to ready/failed.
- *
- * Unique per submission so a double dispatch cannot run the same extraction twice.
+ *  - Unique per submission id.
+ *  - Takes a global ExtractionConcurrency slot; when none is free (or Redis is down) the job is released back to the
+ *    queue for 30s WITHOUT touching the submission. Releases must not use up the real retries, so the queue limits
+ *    this job by `retryUntil()` + `$maxExceptions` (real failures) instead of `$tries`.
+ *  - Terminal failures (unsafe URL, non-retryable fetch errors, invalid AI output, AI not configured) mark the
+ *    submission failed and finish the job normally. Transient ones (timeouts, 5xx, AI 429/5xx, connection errors) are
+ *    rethrown so the queue retries with backoff; failed() marks the submission failed after the last try.
+ *  - Idempotent: a submission already ready/submitted/approved/rejected/cancelled is left alone.
  */
 class RunExtraction implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
+    /** Nominal number of real attempts (kept for documentation/tests; the enforced limits are $maxExceptions and retryUntil). */
     public int $tries = 3;
+
+    /** Real (non-release) failures allowed before the job fails. */
+    public int $maxExceptions = 3;
 
     /** @var list<int> */
     public array $backoff = [30, 120, 600];
 
     public int $timeout = 120;
+
+    /** Submissions in these states are never re-processed. */
+    private const SETTLED = ['ready', 'submitted', 'approved', 'rejected', 'cancelled'];
 
     public function __construct(public readonly int $submissionId) {}
 
@@ -35,8 +56,116 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
         return (string) $this->submissionId;
     }
 
-    public function handle(): void
+    /** Upper bound for waiting on concurrency slots; generous but finite. */
+    public function retryUntil(): \DateTimeInterface
     {
-        Log::info('Extraction pipeline is not installed yet; submission left queued.', ['submission_id' => $this->submissionId]);
+        return now()->addHours(2);
+    }
+
+    public function handle(ExtractionConcurrency $concurrency, ExtractionPipeline $pipeline): void
+    {
+        $submission = Submission::query()->find($this->submissionId);
+        if ($submission === null || in_array($submission->status->value, self::SETTLED, true)) {
+            return;
+        }
+
+        $held = false;
+        try {
+            try {
+                $held = $concurrency->acquire($this->submissionId);
+            } catch (ConcurrencyUnavailable) {
+                $held = false;
+            }
+            if (! $held) {
+                $this->release(30);
+
+                return;
+            }
+
+            $this->process($submission, $pipeline);
+        } finally {
+            if ($held) {
+                try {
+                    $concurrency->release($this->submissionId);
+                } catch (ConcurrencyUnavailable) {
+                    // The lease expires on its own (submission.slot_ttl).
+                }
+            }
+        }
+    }
+
+    private function process(Submission $submission, ExtractionPipeline $pipeline): void
+    {
+        $job = $this->currentJob($submission);
+        $job->forceFill([
+            'status' => 'processing', 'stage' => 'validating', 'attempts' => $job->attempts + 1,
+            'started_at' => now(), 'finished_at' => null, 'error_code' => null, 'error_message' => null,
+        ])->save();
+        $submission->forceFill(['status' => SubmissionStatus::Processing, 'failure_reason' => null, 'attempts' => $submission->attempts + 1])->save();
+
+        try {
+            $pipeline->run($submission, $job);
+        } catch (Throwable $e) {
+            if ($this->isTransient($e)) {
+                [$code] = FailureMessages::for($e);
+                $job->forceFill(['status' => 'queued', 'error_code' => $code])->save();
+                Log::warning('Extraction hit a transient error; will retry.', ['submission_id' => $submission->id, 'reason' => $code, 'error' => $e::class]);
+
+                throw $e;
+            }
+            if ($this->isTerminal($e)) {
+                $this->markFailed($submission, $job, $e);
+
+                return;
+            }
+
+            throw $e; // unexpected: let the queue retry; failed() records it if retries run out
+        }
+    }
+
+    /** Called by the queue after the last failure (retries or timeout exhausted). */
+    public function failed(?Throwable $e): void
+    {
+        $submission = Submission::query()->find($this->submissionId);
+        if ($submission === null || in_array($submission->status->value, self::SETTLED, true)) {
+            return;
+        }
+        $this->markFailed($submission, $this->currentJob($submission), $e ?? new \RuntimeException('Extraction job failed.'));
+    }
+
+    private function markFailed(Submission $submission, ExtractionJob $job, Throwable $e): void
+    {
+        [$code, $message] = FailureMessages::for($e);
+        $submission->forceFill(['status' => SubmissionStatus::Failed, 'failure_reason' => $code])->save();
+        $job->forceFill([
+            'status' => 'failed', 'stage' => 'failed', 'error_code' => $code, 'error_message' => $message,
+            'finished_at' => now(), 'duration_ms' => $job->started_at === null ? null : (int) max(0, $job->started_at->diffInMilliseconds(now(), true)),
+        ])->save();
+        Log::info('Extraction failed.', ['submission_id' => $submission->id, 'reason' => $code]);
+    }
+
+    private function currentJob(Submission $submission): ExtractionJob
+    {
+        $job = ExtractionJob::query()->where('submission_id', $submission->id)->latest('id')->first();
+        if ($job === null || in_array($job->status, ['completed', 'failed'], true)) {
+            $job = ExtractionJob::query()->create(['submission_id' => $submission->id, 'stage' => 'queued', 'status' => 'queued']);
+        }
+
+        return $job;
+    }
+
+    private function isTransient(Throwable $e): bool
+    {
+        if ($e instanceof AiTransientException) {
+            return true;
+        }
+
+        return $e instanceof FetchFailedException
+            && (in_array($e->reason, ['timeout', 'connect_failed', 'transport_error'], true) || ($e->reason === 'http_status' && ($e->status ?? 0) >= 500));
+    }
+
+    private function isTerminal(Throwable $e): bool
+    {
+        return $e instanceof UnsafeUrlException || $e instanceof FetchFailedException || $e instanceof ExtractionException;
     }
 }

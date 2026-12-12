@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Extraction\Jobs\RunExtraction;
 use App\Domain\Submission\Models\Submission;
@@ -75,7 +76,7 @@ test('submitting an existing published product returns the duplicate payload wit
 });
 
 test('an unpublished duplicate says awaiting review and exposes no product link', function () {
-    Product::factory()->status(App\Domain\Catalog\Enums\ProductStatus::Pending)->create(['slug' => 'secret-one', 'website_url' => 'https://acme.com']);
+    Product::factory()->status(ProductStatus::Pending)->create(['slug' => 'secret-one', 'website_url' => 'https://acme.com']);
 
     $res = $this->actingAs(submitter())->postJson('/submit', ['url' => 'https://acme.com'])->assertStatus(409);
     $res->assertJsonPath('duplicate.published', false)->assertJsonPath('duplicate.product', null);
@@ -136,7 +137,7 @@ test('guest analyze rejects unsafe urls generically', function () {
 
 test('guest analyze exposes published duplicates only', function () {
     Product::factory()->published()->create(['slug' => 'acme', 'website_url' => 'https://acme.com']);
-    Product::factory()->status(App\Domain\Catalog\Enums\ProductStatus::Pending)->create(['website_url' => 'https://hidden.com']);
+    Product::factory()->status(ProductStatus::Pending)->create(['website_url' => 'https://hidden.com']);
     Submission::factory()->create(['normalized_url' => 'https://someone-else.com/', 'domain' => 'someone-else.com']);
 
     $this->postJson('/submit/analyze', ['url' => 'https://acme.com'])->assertOk()->assertJsonPath('status', 'duplicate')->assertJsonPath('duplicate.product.slug', 'acme');
