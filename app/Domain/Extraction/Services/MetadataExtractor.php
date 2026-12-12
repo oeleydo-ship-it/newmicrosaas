@@ -57,7 +57,7 @@ class MetadataExtractor
 
     public function extract(string $html, string $finalUrl): ExtractedMetadata
     {
-        $crawler = HtmlLoader::load($html);
+        $crawler = HtmlLoader::parse($html);
         $node = $crawler?->getNode(0);
         if ($node === null || $node->ownerDocument === null) {
             return ExtractedMetadata::empty();

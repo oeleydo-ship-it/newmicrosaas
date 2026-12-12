@@ -13,7 +13,7 @@ final class HtmlLoader
     /** Bytes of markup we are willing to parse; anything beyond is ignored. */
     public const MAX_BYTES = 1_500_000;
 
-    public static function load(string $html): ?Crawler
+    public static function parse(string $html): ?Crawler
     {
         $html = self::toUtf8($html);
         if (trim($html) === '' || ! str_contains($html, '<')) {

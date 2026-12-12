@@ -34,7 +34,7 @@ class ContentExtractor
 
     public function extract(string $html): ExtractedContent
     {
-        $crawler = HtmlLoader::load($html);
+        $crawler = HtmlLoader::parse($html);
         $node = $crawler?->getNode(0);
         $doc = $node?->ownerDocument;
         if (! $doc instanceof DOMDocument) {
