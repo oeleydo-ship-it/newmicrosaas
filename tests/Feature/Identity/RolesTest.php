@@ -71,16 +71,32 @@ test('guests are redirected to login from admin', function () {
     $this->get('/admin')->assertRedirect('/login');
 });
 
-test('email unverified user cannot submit', function () {
+test('submit is gated: guests to login, unverified to verify-email, users without permission get 403', function () {
+    \Illuminate\Support\Facades\Queue::fake();
+
+    $this->post('/submit', ['url' => 'https://example.com'])->assertRedirect('/login');
+
     $this->actingAs(userWithRole('user', verified: false))
-        ->post('/submit')
+        ->post('/submit', ['url' => 'https://example.com'])
         ->assertRedirect('/verify-email');
+
+    // verified, but no role and therefore no products.submit permission
+    $this->actingAs(User::factory()->create())
+        ->post('/submit', ['url' => 'https://example.com'])
+        ->assertForbidden();
+
+    expect(\App\Domain\Submission\Models\Submission::count())->toBe(0);
+    \Illuminate\Support\Facades\Queue::assertNothingPushed();
 });
 
-test('verified user can submit', function () {
+test('verified user with the permission can submit through the real controller', function () {
+    \Illuminate\Support\Facades\Queue::fake();
+
     $this->actingAs(userWithRole('user'))
-        ->post('/submit')
-        ->assertNoContent();
+        ->post('/submit', ['url' => 'https://example.com'])
+        ->assertRedirect();
+
+    expect(\App\Domain\Submission\Models\Submission::count())->toBe(1);
 });
 
 test('registration assigns the user role and creates a profile', function () {

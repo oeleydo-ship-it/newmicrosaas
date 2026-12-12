@@ -6,6 +6,7 @@ use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SubmissionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -41,10 +42,15 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Placeholder until the submission flow (later task); proves verified-email gating.
-Route::post('/submit', fn () => response()->noContent())
-    ->middleware(['auth', 'verified', 'can:products.submit'])
+// Submission flow. The form is public (guests get a login prompt); saving requires a verified user with products.submit.
+Route::get('/submit', [SubmissionController::class, 'create'])->name('submit.create');
+Route::post('/submit/analyze', [SubmissionController::class, 'analyze'])->middleware('throttle:analyze-guest')->name('submit.analyze');
+Route::post('/submit', [SubmissionController::class, 'store'])
+    ->middleware(['auth', 'verified', 'can:products.submit', 'throttle:submit'])
     ->name('submit');
+Route::get('/submissions/{submission}', [SubmissionController::class, 'show'])
+    ->middleware('auth')
+    ->name('submissions.show');
 
 Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');

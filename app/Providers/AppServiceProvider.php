@@ -13,7 +13,9 @@ use App\Support\Security\DnsResolver;
 use App\Support\Security\HttpTransport;
 use App\Support\Security\SystemDnsResolver;
 use App\Policies\ProductPolicy;
+use App\Policies\SubmissionPolicy;
 use App\Policies\TagPolicy;
+use App\Domain\Submission\Models\Submission;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -43,12 +45,20 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Tag::class, TagPolicy::class);
+        Gate::policy(Submission::class, SubmissionPolicy::class);
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
+
+        // Submissions: 10/hour per user plus 30/hour per IP as a second layer; guest URL analysis: 3/hour per IP.
+        RateLimiter::for('submit', fn (Request $r) => [
+            Limit::perHour(10)->by('submit:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),
+            Limit::perHour(30)->by('submit:ip:'.$r->ip()),
+        ]);
+        RateLimiter::for('analyze-guest', fn (Request $r) => Limit::perHour(3)->by('analyze:'.$r->ip()));
 
         // Super Admin passes every gate; other users are authorised by the
         // permissions attached to their roles. Returning null defers to policies.
