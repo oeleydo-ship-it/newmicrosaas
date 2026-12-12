@@ -34,6 +34,8 @@ services:
   queue:
     <<: *php
     container_name: aidirectory-queue
+    # The only PHP container that talks to the screenshot service (extraction jobs run here), so it is the only one on screenshot_api.
+    networks: [default, screenshot_api]
     command: >
       sh -c "if [ -d vendor/laravel/horizon ]; then php artisan horizon; else sleep infinity; fi"
     healthcheck:
@@ -144,31 +146,79 @@ services:
       test: ["CMD-SHELL", "true"]
       interval: 30s
 
-  # Filtered egress proxy: the only route out of the internal network for the screenshot service.
-  # Placeholder squid proxy (default config); real allow/deny filtering is implemented in Task 9.
-  egress-proxy:
-    image: ubuntu/squid:6.13-25.04_beta
-    container_name: aidirectory-egress-proxy
-    networks: [default, screenshot_internal]
-
-  screenshot:
+  # ---- Screenshot service (docs/SCREENSHOTS.md) -------------------------------------------------------------------
+  # Playwright/Chromium renders untrusted pages, so it is isolated:
+  #   screenshot_api    queue <-> screenshot-service. `internal`: no route to the internet.
+  #   screenshot_egress screenshot-service <-> egress-proxy + DNS forwarder. `internal`: Chromium can only talk to those two.
+  #   egress            egress-proxy + DNS forwarder <-> internet. Nothing else is attached.
+  # The service is NOT on `default`, so it cannot reach postgres/redis/minio/meilisearch/app, and it has no published
+  # port: only the queue worker (where extraction jobs run) reaches it, with a shared-secret header.
+  screenshot-service:
     build:
-      context: ./docker/screenshot
-    container_name: aidirectory-screenshot
+      context: ./screenshot-service
+    image: aidirectory-screenshot-service
+    container_name: aidirectory-screenshot-service
+    init: true
+    user: pwuser
     environment:
-      HTTP_PROXY: http://egress-proxy:3128
-      HTTPS_PROXY: http://egress-proxy:3128
-    networks: [screenshot_internal]
+      # Must be 16+ characters and equal to SCREENSHOT_SERVICE_TOKEN in the app's .env; the service refuses to start without it.
+      SCREENSHOT_SERVICE_TOKEN: ${SCREENSHOT_SERVICE_TOKEN:-}
+      EGRESS_PROXY_URL: http://egress-proxy:3128
+      SCREENSHOT_MAX_CONCURRENCY: ${SCREENSHOT_MAX_CONCURRENCY:-2}
+    dns: [172.31.213.53]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Lets Chromium's own namespace sandbox work without CAP_SYS_ADMIN or --no-sandbox; see docs/SCREENSHOTS.md.
+      - seccomp=./screenshot-service/seccomp.json
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    depends_on:
+      - egress-proxy
+      - screenshot-dns
+    networks: [screenshot_api, screenshot_egress]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 3s
       retries: 5
+      start_period: 10s
+
+  # Filtered egress proxy: the only route out for the screenshot service. docker/egress-proxy/squid.conf denies private,
+  # loopback, link-local, CGNAT, multicast and reserved ranges (v4 + v6) on the address squid itself resolved.
+  egress-proxy:
+    image: ubuntu/squid:6.13-25.04_beta
+    container_name: aidirectory-egress-proxy
+    volumes:
+      - ./docker/egress-proxy/squid.conf:/etc/squid/squid.conf:ro
+    networks: [screenshot_egress, egress]
+
+  # DNS forwarder for the internal screenshot_egress network (see docker/screenshot-dns/Corefile).
+  screenshot-dns:
+    image: coredns/coredns:1.12.1
+    container_name: aidirectory-screenshot-dns
+    command: ["-conf", "/Corefile"]
+    volumes:
+      - ./docker/screenshot-dns/Corefile:/Corefile:ro
+    networks:
+      screenshot_egress:
+        ipv4_address: 172.31.213.53
+      egress:
 
 networks:
   default:
-  screenshot_internal:
+  screenshot_api:
     internal: true
+  screenshot_egress:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.213.0/24
+  egress:
 
 volumes:
   vendor:

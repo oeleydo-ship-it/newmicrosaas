@@ -1,0 +1,15 @@
+{
+  "name": "screenshot-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Internal Playwright screenshot service. Every browser request is SSRF-checked; see docs/SCREENSHOTS.md.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "playwright": "1.57.0"
+  }
+}

@@ -1,0 +1,8 @@
+# DNS forwarder for the screenshot service. Its network (screenshot_egress) is `internal`, and Docker's embedded
+# resolver cannot reach upstream resolvers from an internal network, so the service needs a resolver it CAN reach.
+# This container is on both screenshot_egress and `egress`. It only forwards name lookups; it carries no HTTP.
+. {
+    forward . 1.1.1.1 9.9.9.9
+    cache 60
+    errors
+}
