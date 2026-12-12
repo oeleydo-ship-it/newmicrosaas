@@ -49,7 +49,7 @@ Slug creation is check-then-insert, so create actions run inside `SlugRetry::run
 4. soft-deletes drop (its slug stays reserved by the plain unique index; Scout removes it from the index);
 5. writes `product.merged` (subject keep) and `product.merged_away` (subject drop) audit rows; flushes the HomeFeed.
 
-**Registry for later tasks.** Tables for votes, reviews, bookmarks etc. do not exist yet. When Tasks 11, 12, 13, 19 add product-owned data they must register a mover so merges move it too:
+**Registry for later tasks.** Votes are already registered (`MergeProductVotes`, Task 11). When Tasks 12, 13, 19 add product-owned data they must register a mover so merges move it too:
 
 ```php
 MergeProducts::register('votes', function (Product $keep, Product $drop): void {
