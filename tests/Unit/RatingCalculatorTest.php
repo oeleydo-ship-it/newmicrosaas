@@ -1,6 +1,9 @@
 <?php
 
 use App\Domain\Community\Services\RatingCalculator;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 it('returns the global mean with zero reviews (no division by zero)', function () {
     expect(RatingCalculator::bayesian(0.0, 0, 3.4))->toBe(3.4)
