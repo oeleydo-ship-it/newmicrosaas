@@ -49,6 +49,35 @@ Route::post('/submit', fn () => response()->noContent())
 Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::get('/settings', Admin\SettingsController::class)->name('settings');
+
+    // Admin-only product operations (Moderators get 403: see docs/ADMIN.md).
+    Route::get('/products/create', [Admin\ProductController::class, 'create'])->name('products.create');
+    Route::post('/products', [Admin\ProductController::class, 'store'])->name('products.store');
+    Route::get('/products/{product}/edit', [Admin\ProductController::class, 'edit'])->name('products.edit');
+    Route::put('/products/{product}', [Admin\ProductController::class, 'update'])->name('products.update');
+    Route::post('/products/{product}/feature', [Admin\ProductController::class, 'feature'])->name('products.feature');
+    Route::delete('/products/{product}/feature', [Admin\ProductController::class, 'unfeature'])->name('products.unfeature');
+    Route::post('/products/{product}/merge', [Admin\ProductController::class, 'merge'])->name('products.merge');
+
+    Route::get('/categories', [Admin\CategoryController::class, 'index'])->name('categories.index');
+    Route::post('/categories', [Admin\CategoryController::class, 'store'])->name('categories.store');
+    Route::put('/categories/{category}', [Admin\CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/categories/{category}', [Admin\CategoryController::class, 'destroy'])->name('categories.destroy');
+    Route::post('/categories/{category}/move', [Admin\CategoryController::class, 'move'])->name('categories.move');
+
+    Route::get('/tags', [Admin\TagController::class, 'index'])->name('tags.index');
+    Route::post('/tags', [Admin\TagController::class, 'store'])->name('tags.store');
+    Route::put('/tags/{tag}', [Admin\TagController::class, 'update'])->name('tags.update');
+    Route::delete('/tags/{tag}', [Admin\TagController::class, 'destroy'])->name('tags.destroy');
+});
+
+// Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).
+Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/products', [Admin\ProductController::class, 'index'])->name('products.index');
+    Route::post('/products/{product}/approve', [Admin\ProductController::class, 'approve'])->name('products.approve');
+    Route::post('/products/{product}/reject', [Admin\ProductController::class, 'reject'])->name('products.reject');
+    Route::post('/products/{product}/suspend', [Admin\ProductController::class, 'suspend'])->name('products.suspend');
+    Route::post('/products/{product}/unsuspend', [Admin\ProductController::class, 'unsuspend'])->name('products.unsuspend');
 });
 
 Route::get('/moderation', Admin\ModerationController::class)

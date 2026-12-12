@@ -1,19 +1,34 @@
+import { AdminFlash } from '@/Components/admin/AdminFlash';
 import { SidebarShell } from '@/Components/layout/SidebarShell';
-import { LayoutDashboard, Settings, ShieldCheck } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
+import { FolderTree, LayoutDashboard, Package, Settings, ShieldCheck, Tags } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
+const icon = 'h-4 w-4';
+
 export default function AdminLayout({ children }: PropsWithChildren) {
+    const { auth } = usePage().props as unknown as { auth: { is_admin?: boolean } };
+    const isAdmin = !!auth?.is_admin;
+
+    // Moderators only get the pages they can use; admin-only links are hidden (the server still enforces it).
+    const items = [
+        ...(isAdmin ? [{ label: 'Overview', href: '/admin', icon: <LayoutDashboard className={icon} aria-hidden="true" /> }] : []),
+        { label: 'Products', href: '/admin/products', icon: <Package className={icon} aria-hidden="true" /> },
+        ...(isAdmin
+            ? [
+                  { label: 'Categories', href: '/admin/categories', icon: <FolderTree className={icon} aria-hidden="true" /> },
+                  { label: 'Tags', href: '/admin/tags', icon: <Tags className={icon} aria-hidden="true" /> },
+              ]
+            : []),
+        { label: 'Moderation', href: '/moderation', icon: <ShieldCheck className={icon} aria-hidden="true" /> },
+        ...(isAdmin ? [{ label: 'Settings', href: '/admin/settings', icon: <Settings className={icon} aria-hidden="true" /> }] : []),
+    ];
+
     return (
         <PublicLayout>
-            <SidebarShell
-                title="Admin"
-                items={[
-                    { label: 'Overview', href: '/admin', icon: <LayoutDashboard className="h-4 w-4" aria-hidden="true" /> },
-                    { label: 'Moderation', href: '/moderation', icon: <ShieldCheck className="h-4 w-4" aria-hidden="true" /> },
-                    { label: 'Settings', href: '/admin/settings', icon: <Settings className="h-4 w-4" aria-hidden="true" /> },
-                ]}
-            >
+            <SidebarShell title="Admin" items={items}>
+                <AdminFlash />
                 {children}
             </SidebarShell>
         </PublicLayout>

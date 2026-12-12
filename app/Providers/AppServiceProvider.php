@@ -4,6 +4,12 @@ namespace App\Providers;
 
 use App\Domain\Identity\Models\Role;
 use App\Models\User;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\Tag;
+use App\Policies\CategoryPolicy;
+use App\Policies\ProductPolicy;
+use App\Policies\TagPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        Gate::policy(Product::class, ProductPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(Tag::class, TagPolicy::class);
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();

@@ -35,8 +35,12 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'auth' => [
                 'user' => $request->user(),
+                'is_admin' => fn () => (bool) $request->user()?->hasAnyRole(['admin', 'super_admin']),
             ],
-            'flash' => ['newsletter' => fn () => $request->session()->get('newsletter')],
+            'flash' => [
+                'newsletter' => fn () => $request->session()->get('newsletter'),
+                'toast' => fn () => $request->session()->get('toast'),
+            ],
             // Only keys explicitly flagged public; secrets can never reach here.
             'settings' => fn () => app(Settings::class)->allPublic(),
             'ziggy' => fn () => [

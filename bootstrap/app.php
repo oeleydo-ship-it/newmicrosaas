@@ -25,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Path redirects (merged/renamed products): consulted ONLY when a GET request is about to render a 404.
+        // Done here (not in a web middleware) because unmatched URLs never reach web middleware.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
+            return \App\Domain\Catalog\Models\Redirect::responseFor($request);
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

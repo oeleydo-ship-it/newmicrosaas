@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[ObservedBy([FlushHomeFeed::class, ReindexProducts::class])]
-#[Fillable(['parent_id', 'name', 'slug', 'description', 'icon', 'sort_order'])]
+#[Fillable(['parent_id', 'name', 'slug', 'description', 'icon', 'sort_order', 'seo_title', 'seo_description'])]
 class Category extends Model
 {
     /** @use HasFactory<CategoryFactory> */

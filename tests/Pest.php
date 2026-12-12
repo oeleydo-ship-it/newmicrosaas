@@ -50,3 +50,12 @@ function something()
 {
     // ..
 }
+
+/** A verified user holding the given role slug. */
+function roleUser(string $role): App\Models\User
+{
+    $user = App\Models\User::factory()->create();
+    $user->assignRole($role);
+
+    return $user;
+}
