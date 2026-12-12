@@ -147,11 +147,75 @@ it('keeps the drop slug reserved so it cannot be reused', function () {
     $this->actingAs(roleUser('admin'))->post('/admin/products', ['name' => 'Reuse', 'slug' => 'drop-me', 'pricing_model' => 'free', 'product_type' => 'saas', 'status' => 'draft'])->assertSessionHasErrors('slug');
 });
 
-it('ignores status when choosing what may be merged', function () {
-    $keep = Product::factory()->status(ProductStatus::Draft)->create();
-    $drop = Product::factory()->status(ProductStatus::Pending)->create();
+it('refuses merging a published duplicate into a non-published keep', function (ProductStatus $keepStatus) {
+    $keep = Product::factory()->status($keepStatus)->create();
+    $drop = Product::factory()->published()->create();
+
+    expect(fn () => app(MergeProducts::class)->handle(roleUser('admin'), $keep, $drop))->toThrow(ValidationException::class);
+
+    expect(Product::find($drop->id))->not->toBeNull()->and(Redirect::count())->toBe(0)->and(AuditLog::count())->toBe(0);
+})->with([ProductStatus::Draft, ProductStatus::Pending, ProductStatus::Rejected, ProductStatus::Suspended]);
+
+it('returns a 422-style validation error over HTTP for that case', function () {
+    $keep = Product::factory()->status(ProductStatus::Draft)->create(['slug' => 'k']);
+    $drop = Product::factory()->published()->create();
+    $this->actingAs(roleUser('admin'))->post("/admin/products/{$drop->id}/merge", ['keep_slug' => 'k'])->assertSessionHasErrors('keep_slug');
+});
+
+it('allows a non-published drop into any non-trashed keep, and published into published', function () {
+    $draftKeep = Product::factory()->status(ProductStatus::Draft)->create();
+    $pendingDrop = Product::factory()->status(ProductStatus::Pending)->create();
+    app(MergeProducts::class)->handle(roleUser('admin'), $draftKeep, $pendingDrop);
+
+    $pubKeep = Product::factory()->published()->create();
+    $pubDrop = Product::factory()->published()->create();
+    app(MergeProducts::class)->handle(roleUser('admin'), $pubKeep, $pubDrop);
+
+    expect(Product::find($pendingDrop->id))->toBeNull()->and(Product::find($pubDrop->id))->toBeNull();
+});
+
+it('flattens existing redirects when merging (A -> drop becomes A -> keep) and reuses an existing from row', function () {
+    [$keep, $drop] = mergePair();
+    Redirect::record('/products/a', '/products/drop-me');
+    Redirect::record('/products/drop-me', '/products/somewhere'); // pre-existing row for the drop path
 
     app(MergeProducts::class)->handle(roleUser('admin'), $keep, $drop);
 
-    expect(Product::find($drop->id))->toBeNull();
+    expect(Redirect::where('from_path', '/products/a')->value('to_path'))->toBe('/products/keep-me')
+        ->and(Redirect::where('from_path', '/products/drop-me')->value('to_path'))->toBe('/products/keep-me')
+        ->and(Redirect::resolve('/products/a')['to'])->toBe('/products/keep-me');
+});
+
+it('never creates a self-loop when the keep product previously redirected to the drop', function () {
+    [$keep, $drop] = mergePair();
+    Redirect::record('/products/keep-me', '/products/drop-me');
+
+    app(MergeProducts::class)->handle(roleUser('admin'), $keep, $drop);
+
+    expect(Redirect::where('from_path', '/products/keep-me')->exists())->toBeFalse()
+        ->and(Redirect::where('from_path', '/products/drop-me')->value('to_path'))->toBe('/products/keep-me');
+});
+
+it('flattens redirects on a slug rename', function () {
+    $p = Product::factory()->published()->create(['slug' => 'v1']);
+    $admin = roleUser('admin');
+    $payload = fn (string $slug) => ['name' => 'N', 'slug' => $slug, 'pricing_model' => 'free', 'product_type' => 'saas'];
+
+    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v2'));
+    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v3'));
+    expect(Redirect::where('from_path', '/products/v1')->value('to_path'))->toBe('/products/v3')
+        ->and(Redirect::where('from_path', '/products/v2')->value('to_path'))->toBe('/products/v3');
+
+    app(\App\Domain\Catalog\Actions\UpdateProduct::class)->handle($admin, $p, $payload('v1')); // back to the original slug
+    expect(Redirect::where('from_path', '/products/v1')->exists())->toBeFalse()
+        ->and(Redirect::where('from_path', '/products/v3')->value('to_path'))->toBe('/products/v1')
+        ->and(Redirect::where('from_path', '/products/v2')->value('to_path'))->toBe('/products/v1');
+});
+
+it('previews the keep product for the merge dialog (admin only)', function () {
+    Product::factory()->published()->create(['slug' => 'target', 'name' => 'Target']);
+    $this->actingAs(roleUser('moderator'))->getJson('/admin/products/lookup?slug=target')->assertForbidden();
+    $this->actingAs(roleUser('admin'))->getJson('/admin/products/lookup?slug=target')->assertOk()
+        ->assertJsonPath('product.name', 'Target')->assertJsonPath('product.status', 'published');
+    $this->getJson('/admin/products/lookup?slug=nope')->assertOk()->assertJsonPath('product', null);
 });

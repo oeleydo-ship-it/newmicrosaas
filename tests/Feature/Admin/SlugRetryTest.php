@@ -78,3 +78,9 @@ it('does not swallow unrelated unique violations', function () {
         throw new UniqueConstraintViolationException('pgsql', 'insert', [], new Exception('users_email_unique'));
     }))->toThrow(UniqueConstraintViolationException::class);
 });
+
+it('only treats slug unique constraints as slug collisions', function () {
+    expect(fn () => SlugRetry::run(function () {
+        throw new UniqueConstraintViolationException('pgsql', 'insert', [], new Exception('duplicate key value violates unique constraint "products_name_unique" DETAIL: slug'));
+    }))->toThrow(UniqueConstraintViolationException::class);
+});

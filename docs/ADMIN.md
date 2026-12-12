@@ -41,11 +41,11 @@ Slug creation is check-then-insert, so create actions run inside `SlugRetry::run
 
 ## Merging duplicates
 
-`MergeProducts::handle($actor, $keep, $drop)` runs in one transaction with both rows locked (`lockForUpdate`, ordered by id). It refuses `keep == drop` and soft-deleted products (validation error on `keep_slug`). It then:
+`MergeProducts::handle($actor, $keep, $drop)` runs in one transaction with both rows locked (`lockForUpdate`, ordered by id). It refuses `keep == drop`, soft-deleted products, and (rule) a **Published drop merged into a keep that is not Published** (validation error on `keep_slug`, since the old URL would 404 and the product would leave search). A non-published drop may go into any non-trashed keep. The merge dialog previews the resolved keep product (`GET /admin/products/lookup?slug=`, admin only) and disables Merge until it is valid. It then:
 
 1. runs every mover in `MergeProducts::relations()`; built in: tags and categories (union, via the reindexing wrappers), features (dedupe by title, case-insensitive), images (dedupe by path), links (dedupe by URL);
 2. fills keep's **empty** `tagline`/`description`/`website_url`/`logo_path` from drop (never overwrites);
-3. records `redirects`: `/products/{drop-slug}` -> `/products/{keep-slug}` (301);
+3. records `redirects`: `/products/{drop-slug}` -> `/products/{keep-slug}` (301) via `Redirect::point()`, which also repoints every existing redirect that targeted the drop path (so chains stay flat), reuses an existing row for the drop path, and removes would-be self-loops (the same flattening runs on a slug rename);
 4. soft-deletes drop (its slug stays reserved by the plain unique index; Scout removes it from the index);
 5. writes `product.merged` (subject keep) and `product.merged_away` (subject drop) audit rows; flushes the HomeFeed.
 
@@ -61,7 +61,7 @@ MergeProducts::register('votes', function (Product $keep, Product $drop): void {
 
 ## Redirects
 
-Table `redirects` (`from_path` unique, `to_path`, `status_code` default 301, `created_at`). The lookup runs from the `NotFoundHttpException` render callback in `bootstrap/app.php` (`Redirect::responseFor`), so it only fires for **GET requests that are about to 404** (including URLs no route matches) and normal requests never touch the table. Lookups are cached (300 s, positive and negative; `Redirect::record()` clears the key). Chains are followed for at most 3 hops; a loop or longer chain leaves the original 404. `to_path` must be a local path: starts with exactly one `/`, no backslash, no control characters (checked on write by `Redirect::record()` and again on read), so a redirect can never send users off-site. Only 301/302 are honoured. The query string is preserved. A redirect admin UI arrives in Task 22.
+Table `redirects` (`from_path` unique, `to_path`, `status_code` default 301, `created_at`). The lookup runs from the `NotFoundHttpException` render callback in `bootstrap/app.php` (`Redirect::responseFor`), so it only fires for **GET requests that are about to 404** (including URLs no route matches) and normal requests never touch the table. Only paths up to 255 characters starting with a prefix in `config/redirects.php` (default `/products/`, `/categories/`) are looked up at all (anything else costs zero cache/DB work). One cache key per path: hits 300 s, misses 60 s (`Redirect::record()`/`point()` clear keys). Chains are followed for at most 3 hops; a loop or longer chain leaves the original 404. `to_path` must be a local path: starts with exactly one `/`, no backslash, no control characters (checked on write by `Redirect::record()` and again on read), so a redirect can never send users off-site. Only 301/302 are honoured. The query string is preserved. A redirect admin UI arrives in Task 22.
 
 ## Categories and tags
 

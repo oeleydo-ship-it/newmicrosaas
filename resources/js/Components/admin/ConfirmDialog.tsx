@@ -16,6 +16,7 @@ export function ConfirmDialog({
     destructive,
     reasonLabel,
     processing,
+    confirmDisabled,
     error,
     onConfirm,
     children,
@@ -28,6 +29,7 @@ export function ConfirmDialog({
     destructive?: boolean;
     reasonLabel?: string;
     processing?: boolean;
+    confirmDisabled?: boolean;
     error?: string;
     onConfirm: (reason: string) => void;
     children?: ReactNode;
@@ -79,7 +81,7 @@ export function ConfirmDialog({
                         <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>
-                        <Button type="submit" variant={destructive ? 'destructive' : 'primary'} disabled={processing}>
+                        <Button type="submit" variant={destructive ? 'destructive' : 'primary'} disabled={processing || confirmDisabled}>
                             {processing ? 'Working...' : confirmLabel}
                         </Button>
                     </DialogFooter>

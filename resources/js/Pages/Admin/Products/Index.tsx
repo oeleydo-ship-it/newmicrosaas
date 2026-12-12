@@ -34,7 +34,7 @@ type Action = 'approve' | 'reject' | 'suspend' | 'unsuspend' | 'feature' | 'unfe
 
 const dialogs: Record<Action, { title: (n: string) => string; description?: string; confirm: string; destructive?: boolean; reason?: string }> = {
     approve: { title: (n) => `Approve "${n}"?`, description: 'It will be published and indexed for search.', confirm: 'Approve' },
-    reject: { title: (n) => `Reject "${n}"?`, description: 'The submitter will see the reason.', confirm: 'Reject', destructive: true, reason: 'Reason for rejection' },
+    reject: { title: (n) => `Reject "${n}"?`, description: 'The reason is recorded in the audit log.', confirm: 'Reject', destructive: true, reason: 'Reason for rejection' },
     suspend: { title: (n) => `Suspend "${n}"?`, description: 'It will be removed from the directory and search until unsuspended.', confirm: 'Suspend', destructive: true, reason: 'Reason for suspension' },
     unsuspend: { title: (n) => `Unsuspend "${n}"?`, description: 'It will be published again.', confirm: 'Unsuspend' },
     feature: { title: (n) => `Feature "${n}"?`, description: 'It will appear in the featured section of the home page.', confirm: 'Feature' },
@@ -51,6 +51,7 @@ export default function Index({ products, filters, statuses, can }: Props) {
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | undefined>();
     const [keepSlug, setKeepSlug] = useState('');
+    const [keep, setKeep] = useState<{ name: string; slug: string; status: string } | null | 'loading'>(null);
 
     useEffect(() => {
         const start = router.on('start', () => setLoading(true));
@@ -60,6 +61,39 @@ export default function Index({ products, filters, statuses, can }: Props) {
             finish();
         };
     }, []);
+
+    // Merge dialog: resolve the typed slug to the product that would be kept.
+    useEffect(() => {
+        const slug = keepSlug.trim();
+        if (pending?.action !== 'merge' || slug === '') {
+            setKeep(null);
+            return;
+        }
+        setKeep('loading');
+        const ctrl = new AbortController();
+        const t = setTimeout(() => {
+            fetch(`/admin/products/lookup?slug=${encodeURIComponent(slug)}`, { signal: ctrl.signal, headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                .then((r) => (r.ok ? r.json() : Promise.reject(new Error('lookup failed'))))
+                .then((d: { product: { name: string; slug: string; status: string } | null }) => setKeep(d.product))
+                .catch((e) => {
+                    if (e.name !== 'AbortError') setKeep(null);
+                });
+        }, 300);
+        return () => {
+            clearTimeout(t);
+            ctrl.abort();
+        };
+    }, [keepSlug, pending]);
+
+    const mergeBlock = (() => {
+        if (pending?.action !== 'merge') return undefined;
+        if (keepSlug.trim() === '') return 'Enter the slug of the product to keep.';
+        if (keep === 'loading') return 'Looking up product...';
+        if (keep === null) return 'No product with that slug.';
+        if (keep.slug === pending.row.slug) return 'A product cannot be merged into itself.';
+        if (pending.row.status === 'published' && keep.status !== 'published') return `"${keep.name}" is ${keep.status}; a published product can only be merged into a published one.`;
+        return undefined;
+    })();
 
     const search = (e?: FormEvent) => {
         e?.preventDefault();
@@ -217,6 +251,7 @@ export default function Index({ products, filters, statuses, can }: Props) {
                     destructive={cfg.destructive}
                     reasonLabel={cfg.reason}
                     processing={processing}
+                    confirmDisabled={pending.action === 'merge' && mergeBlock !== undefined}
                     error={error}
                     onConfirm={(reason) => {
                         if (pending.action === 'merge' && keepSlug.trim() === '') {
@@ -229,7 +264,10 @@ export default function Index({ products, filters, statuses, can }: Props) {
                     {pending.action === 'merge' && (
                         <div className="mb-2">
                             <Label htmlFor="keep_slug">Slug of the product to keep</Label>
-                            <Input id="keep_slug" value={keepSlug} onChange={(e) => setKeepSlug(e.target.value)} placeholder="e.g. the-original-product" aria-invalid={!!error} />
+                            <Input id="keep_slug" value={keepSlug} onChange={(e) => setKeepSlug(e.target.value)} placeholder="e.g. the-original-product" aria-invalid={!!error} aria-describedby="keep-preview" />
+                            <p id="keep-preview" aria-live="polite" className={`mt-1 text-sm ${mergeBlock && keep !== 'loading' && keepSlug.trim() ? 'text-destructive' : 'text-muted-foreground'}`}>
+                                {keep && keep !== 'loading' && !mergeBlock ? `Will keep: ${keep.name} (${keep.status})` : keepSlug.trim() ? mergeBlock : ''}
+                            </p>
                         </div>
                     )}
                 </ConfirmDialog>

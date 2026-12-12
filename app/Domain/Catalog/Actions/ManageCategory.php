@@ -20,7 +20,9 @@ class ManageCategory
         $explicit = filled($data['slug'] ?? null);
 
         return SlugRetry::run(fn () => DB::transaction(function () use ($actor, $data, $explicit) {
-            $category = Category::create(array_intersect_key($data, array_flip(self::FIELDS)) + ['slug' => $explicit ? $data['slug'] : null, 'sort_order' => 0]);
+            $attrs = array_intersect_key($data, array_flip(self::FIELDS));
+            $attrs['sort_order'] = (int) ($attrs['sort_order'] ?? 0); // column is NOT NULL
+            $category = Category::create($attrs + ['slug' => $explicit ? $data['slug'] : null]);
             AuditLog::record($actor, 'category.created', $category, ['name' => $category->name, 'slug' => $category->slug]);
 
             return $category;
@@ -33,7 +35,11 @@ class ManageCategory
         $this->assertNoCycle($category, isset($data['parent_id']) ? (int) $data['parent_id'] : null);
 
         return SlugRetry::run(fn () => DB::transaction(function () use ($actor, $category, $data) {
-            $category->fill(array_intersect_key($data, array_flip(self::FIELDS)));
+            $attrs = array_intersect_key($data, array_flip(self::FIELDS));
+            if (array_key_exists('sort_order', $attrs)) {
+                $attrs['sort_order'] = (int) ($attrs['sort_order'] ?? 0); // column is NOT NULL
+            }
+            $category->fill($attrs);
             if (filled($data['slug'] ?? null)) {
                 $category->slug = $data['slug'];
             }

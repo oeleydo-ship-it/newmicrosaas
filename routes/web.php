@@ -51,6 +51,7 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/settings', Admin\SettingsController::class)->name('settings');
 
     // Admin-only product operations (Moderators get 403: see docs/ADMIN.md).
+    Route::get('/products/lookup', [Admin\ProductController::class, 'lookup'])->name('products.lookup');
     Route::get('/products/create', [Admin\ProductController::class, 'create'])->name('products.create');
     Route::post('/products', [Admin\ProductController::class, 'store'])->name('products.store');
     Route::get('/products/{product}/edit', [Admin\ProductController::class, 'edit'])->name('products.edit');

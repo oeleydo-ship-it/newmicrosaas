@@ -18,6 +18,7 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
 use App\Http\Requests\Admin\ProductRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -182,6 +183,16 @@ class ProductController extends AdminController
         $action->handle($request->user(), $keep, $product);
 
         return $this->toast(redirect()->route('admin.products.index'), "Merged \"{$product->name}\" into \"{$keep->name}\".");
+    }
+
+    /** Merge dialog preview: resolves a slug to the product that would be kept. */
+    public function lookup(Request $request): JsonResponse
+    {
+        $this->authorize('merge', new Product);
+        $slug = mb_substr((string) $request->query('slug', ''), 0, 200);
+        $p = $slug === '' ? null : Product::query()->where('slug', $slug)->first(['id', 'name', 'slug', 'status']);
+
+        return response()->json(['product' => $p ? ['id' => $p->id, 'name' => $p->name, 'slug' => $p->slug, 'status' => $p->status->value] : null]);
     }
 
     /** @return array<string, mixed> */

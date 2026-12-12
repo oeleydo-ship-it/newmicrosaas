@@ -33,7 +33,7 @@ class SlugRetry
             try {
                 return $attempt();
             } catch (UniqueConstraintViolationException $e) {
-                if (! str_contains($e->getMessage(), 'slug')) {
+                if (! preg_match('/\b(products|categories|tags)_slug_unique\b/', $e->getMessage())) {
                     throw $e;
                 }
                 if ($i >= $max) {

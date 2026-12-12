@@ -18,8 +18,6 @@ class Redirect extends Model
 
     public const MAX_HOPS = 3;
 
-    private const TTL = 300;
-
     protected $table = 'redirects';
 
     public static function isLocalPath(string $path): bool
@@ -43,6 +41,47 @@ class Redirect extends Model
         Cache::forget(self::cacheKey($from));
 
         return $redirect;
+    }
+
+    /**
+     * Point $from at $to and flatten: existing redirects that targeted $from now target $to, so chains
+     * never grow (A -> old -> new becomes A -> new). Redirects that would become self-loops are removed,
+     * and no redirect is created when $from equals $to. Call inside the caller's transaction.
+     */
+    public static function point(string $from, string $to, int $status = 301): ?self
+    {
+        $incoming = static::query()->where('to_path', $from)->pluck('from_path');
+        if ($incoming->isNotEmpty()) {
+            static::query()->where('to_path', $from)->update(['to_path' => $to]);
+            static::query()->whereIn('from_path', $incoming)->whereColumn('from_path', 'to_path')->delete();
+            foreach ($incoming as $path) {
+                Cache::forget(self::cacheKey($path));
+            }
+        }
+
+        if ($from === $to) {
+            static::query()->where('from_path', $from)->delete();
+            Cache::forget(self::cacheKey($from));
+
+            return null;
+        }
+
+        return self::record($from, $to, $status);
+    }
+
+    /** Only short paths under a configured prefix are ever looked up. */
+    public static function eligible(string $path): bool
+    {
+        if (strlen($path) > (int) config('redirects.max_path_length', 255)) {
+            return false;
+        }
+        foreach ((array) config('redirects.prefixes', []) as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Redirect response for a request that is about to 404, or null (non-GET, no match, loop, too many hops). */
@@ -97,11 +136,17 @@ class Redirect extends Model
     /** @return array{to: string, status: int}|null */
     private static function lookup(string $from): ?array
     {
-        $cached = Cache::remember(self::cacheKey($from), self::TTL, function () use ($from) {
-            $row = static::query()->where('from_path', $from)->first(['to_path', 'status_code']);
+        if (! self::eligible($from)) {
+            return null;
+        }
 
-            return $row ? ['to' => $row->to_path, 'status' => (int) $row->status_code] : 'miss';
-        });
+        $key = self::cacheKey($from);
+        $cached = Cache::get($key);
+        if ($cached === null) {
+            $row = static::query()->where('from_path', $from)->first(['to_path', 'status_code']);
+            $cached = $row ? ['to' => $row->to_path, 'status' => (int) $row->status_code] : 'miss';
+            Cache::put($key, $cached, (int) config($row ? 'redirects.hit_ttl' : 'redirects.miss_ttl', $row ? 300 : 60));
+        }
 
         if ($cached === 'miss' || ! self::isLocalPath($cached['to'])) {
             return null;

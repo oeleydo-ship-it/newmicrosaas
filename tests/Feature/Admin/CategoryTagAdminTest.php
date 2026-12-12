@@ -179,3 +179,13 @@ it('reindexes products when a tag is renamed (observer) and filters tags by sear
     Tag::factory()->create(['name' => 'beta']);
     $this->actingAs(roleUser('admin'))->get('/admin/tags?q=alp')->assertInertia(fn (Assert $a) => $a->has('tags.data', 1)->where('tags.data.0.name', 'alpha')->etc());
 });
+
+it('treats a null sort_order as 0 on create and update (column is NOT NULL)', function () {
+    $this->actingAs(roleUser('admin'))->post('/admin/categories', ['name' => 'NullSort', 'sort_order' => null])->assertSessionHasNoErrors();
+    $c = Category::where('name', 'NullSort')->sole();
+    expect($c->sort_order)->toBe(0);
+
+    $c->update(['sort_order' => 5]);
+    $this->put("/admin/categories/{$c->id}", ['name' => 'NullSort', 'slug' => $c->slug, 'sort_order' => null])->assertSessionHasNoErrors();
+    expect($c->fresh()->sort_order)->toBe(0);
+});

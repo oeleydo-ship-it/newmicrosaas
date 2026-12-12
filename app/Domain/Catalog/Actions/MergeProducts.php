@@ -3,6 +3,7 @@
 namespace App\Domain\Catalog\Actions;
 
 use App\Domain\Admin\Models\AuditLog;
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductFeature;
 use App\Domain\Catalog\Models\ProductImage;
@@ -66,6 +67,11 @@ class MergeProducts
                 throw ValidationException::withMessages(['keep_slug' => 'Deleted products cannot be merged.']);
             }
 
+            // A live (published) product must not be redirected to something the public cannot see.
+            if ($d->status === ProductStatus::Published && $k->status !== ProductStatus::Published) {
+                throw ValidationException::withMessages(['keep_slug' => sprintf('"%s" is %s, so the published duplicate cannot be merged into it. Publish it first.', $k->name, $k->status->value)]);
+            }
+
             foreach (self::relations() as $mover) {
                 $mover($k, $d);
             }
@@ -78,7 +84,7 @@ class MergeProducts
             $k->save();
 
             $fromPath = '/products/'.$d->slug;
-            Redirect::record($fromPath, '/products/'.$k->slug);
+            Redirect::point($fromPath, '/products/'.$k->slug);
 
             $d->delete(); // soft delete: slug stays reserved; Scout drops it from the index
 
