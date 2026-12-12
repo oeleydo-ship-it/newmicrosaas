@@ -14,4 +14,19 @@ return [
         'window_seconds' => (int) env('COMMUNITY_VOTE_BURST_WINDOW', 60),
         'flag_cooldown_seconds' => (int) env('COMMUNITY_VOTE_BURST_COOLDOWN', 3600),
     ],
+
+    /*
+     * Reviews. Products are ranked by a Bayesian average: (prior_weight * C + n * avg) / (prior_weight + n), where C is
+     * the mean rating of all visible reviews of published products (default_mean while there are none).
+     */
+    'reviews' => [
+        'prior_weight' => (int) env('COMMUNITY_REVIEW_PRIOR_WEIGHT', 5),
+        'default_mean' => (float) env('COMMUNITY_REVIEW_DEFAULT_MEAN', 3.0),
+        'global_mean_ttl' => 300,
+        'title_max' => 120,
+        'body_min' => 20,
+        'body_max' => 5000,
+        'response_max' => 2000,
+        'per_page' => 10,
+    ],
 ];

@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Community\Services\ReviewListing;
 use App\Domain\Community\Services\ViewerVotes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -93,6 +94,7 @@ class ProductController extends Controller
             ],
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
             'seo' => ['canonical' => url('/products/'.$product->slug), 'noindex' => false],
-        ]);
+            'structured_data' => ReviewListing::structuredData($product, url('/products/'.$product->slug)),
+        ] + ReviewListing::props($product, $request->user()));
     }
 }

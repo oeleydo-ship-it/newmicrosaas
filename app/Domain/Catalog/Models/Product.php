@@ -179,6 +179,8 @@ class Product extends Model
             'pricing_model' => $this->pricing_model,
             'product_type' => $this->product_type,
             'rating_avg' => $this->rating_avg !== null ? (float) $this->rating_avg : null,
+            'weighted_rating' => $this->weighted_rating !== null ? (float) $this->weighted_rating : null,
+            'reviews_count' => (int) $this->reviews_count,
             'votes_count' => (int) $this->votes_count,
             'published_at' => $this->published_at?->getTimestamp(),
         ];

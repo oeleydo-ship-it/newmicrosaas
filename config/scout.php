@@ -146,7 +146,7 @@ return [
             Product::class => [
                 'searchableAttributes' => ['name', 'tagline', 'categories', 'tags', 'features', 'description'],
                 'filterableAttributes' => ['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
-                'sortableAttributes' => ['votes_count', 'rating_avg', 'published_at'],
+                'sortableAttributes' => ['votes_count', 'rating_avg', 'weighted_rating', 'published_at'],
                 'typoTolerance' => [
                     'enabled' => true,
                     'minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8],

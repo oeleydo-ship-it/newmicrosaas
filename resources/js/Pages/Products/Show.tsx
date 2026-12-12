@@ -4,6 +4,7 @@ import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
+import { Reviews, ReviewsProps } from './partials/Reviews';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
 import { ExternalLink, Star } from 'lucide-react';
@@ -58,7 +59,21 @@ function hostname(url: string): string {
 
 const socialTypes = ['twitter', 'x', 'linkedin', 'github', 'facebook', 'youtube', 'discord'];
 
-export default function Show({ product, similar, seo }: { product: ProductDetail; similar: ProductCardData[]; seo: { canonical: string } }) {
+interface ShowProps {
+    product: ProductDetail;
+    similar: ProductCardData[];
+    seo: { canonical: string };
+    structured_data: Record<string, unknown>;
+    reviews: ReviewsProps['reviews'];
+    my_review: ReviewsProps['myReview'];
+    review_summary: ReviewsProps['summary'];
+    review_viewer: ReviewsProps['viewer'];
+}
+
+/** JSON-LD must not be able to close its own <script> element. */
+const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+export default function Show({ product, similar, seo, structured_data, reviews, my_review, review_summary, review_viewer }: ShowProps) {
     const social = product.links.filter((l) => l.type && socialTypes.includes(l.type.toLowerCase()));
     const other = product.links.filter((l) => !social.includes(l));
     const pricing = product.pricing_model ? label(product.pricing_model) : 'Unknown';
@@ -68,6 +83,7 @@ export default function Show({ product, similar, seo }: { product: ProductDetail
             <Head title={product.name}>
                 <link rel="canonical" href={seo.canonical} />
                 {product.tagline && <meta name="description" content={product.tagline} />}
+                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured_data) }} />
             </Head>
             <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -168,7 +184,7 @@ export default function Show({ product, similar, seo }: { product: ProductDetail
                         </Section>
 
                         <Section id="reviews" title="Reviews">
-                            <Empty>Reviews are coming soon. Ratings will appear here once reviewing opens.</Empty>
+                            <Reviews slug={product.slug} reviews={reviews} myReview={my_review} summary={review_summary} viewer={review_viewer} />
                         </Section>
 
                         <Section id="discussions" title="Community discussions">

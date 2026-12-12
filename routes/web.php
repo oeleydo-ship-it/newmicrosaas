@@ -6,6 +6,7 @@ use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPreviewController;
@@ -19,6 +20,19 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::middleware(['auth', 'throttle:vote'])->group(function () {
     Route::post('/products/{slug}/vote', [VoteController::class, 'store'])->name('products.vote');
     Route::delete('/products/{slug}/vote', [VoteController::class, 'destroy'])->name('products.unvote');
+});
+// Reviews: reading is public (on the product page); every write needs a verified account.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::post('/products/{slug}/reviews', [ReviewController::class, 'store'])->middleware('throttle:review-create')->name('reviews.store');
+    Route::middleware('throttle:review')->group(function () {
+        Route::put('/reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
+        Route::delete('/reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
+        Route::post('/reviews/{review}/helpful', [ReviewController::class, 'helpful'])->name('reviews.helpful');
+        Route::delete('/reviews/{review}/helpful', [ReviewController::class, 'unhelpful'])->name('reviews.unhelpful');
+        Route::post('/reviews/{review}/report', [ReviewController::class, 'report'])->name('reviews.report');
+        Route::put('/reviews/{review}/response', [ReviewController::class, 'respond'])->name('reviews.respond');
+        Route::delete('/reviews/{review}/response', [ReviewController::class, 'removeResponse'])->name('reviews.response.destroy');
+    });
 });
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -101,6 +115,8 @@ Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->pre
     Route::post('/products/{product}/reject', [Admin\ProductController::class, 'reject'])->name('products.reject');
     Route::post('/products/{product}/suspend', [Admin\ProductController::class, 'suspend'])->name('products.suspend');
     Route::post('/products/{product}/unsuspend', [Admin\ProductController::class, 'unsuspend'])->name('products.unsuspend');
+    Route::post('/reviews/{review}/hide', [Admin\ReviewController::class, 'hide'])->name('reviews.hide');
+    Route::post('/reviews/{review}/unhide', [Admin\ReviewController::class, 'unhide'])->name('reviews.unhide');
 
     Route::get('/submissions', [Admin\SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('/submissions/{submission}', [Admin\SubmissionController::class, 'show'])->name('submissions.show');

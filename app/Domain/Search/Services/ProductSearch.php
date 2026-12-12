@@ -185,7 +185,7 @@ class ProductSearch
         $orders = match ($sort) {
             'popular' => [['votes_count', 'desc']],
             'trending' => [['votes_count', 'desc'], ['published_at', 'desc']],
-            'rated' => [['rating_avg', 'desc'], ['votes_count', 'desc']],
+            'rated' => [['weighted_rating', 'desc'], ['rating_avg', 'desc'], ['votes_count', 'desc']],
             'recent' => [['published_at', 'desc']],
             default => $q === '' ? [['published_at', 'desc']] : [],
         };
@@ -208,7 +208,7 @@ class ProductSearch
 
             match ($sort) {
                 'popular', 'trending' => $e->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last'),
-                'rated' => $e->orderByRaw('rating_avg desc nulls last')->orderByDesc('votes_count'),
+                'rated' => $e->orderByRaw('weighted_rating desc nulls last')->orderByRaw('rating_avg desc nulls last')->orderByDesc('votes_count'),
                 default => $e->orderByRaw('published_at desc nulls last'),
             };
 

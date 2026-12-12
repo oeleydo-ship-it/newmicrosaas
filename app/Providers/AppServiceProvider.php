@@ -100,11 +100,13 @@ class AppServiceProvider extends ServiceProvider
         DestructiveDbGuard::apply();
 
         \App\Domain\Community\Services\MergeProductVotes::register();
+        \App\Domain\Community\Services\MergeProductReviews::register();
 
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
         Gate::policy(Tag::class, TagPolicy::class);
         Gate::policy(Submission::class, SubmissionPolicy::class);
+        Gate::policy(\App\Domain\Community\Models\Review::class, \App\Domain\Community\Policies\ReviewPolicy::class);
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();
@@ -114,6 +116,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(60)->by('vote:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),
             Limit::perMinute(600)->by('vote:ip:'.$r->ip()),
         ]);
+        // Reviews: creating is rare (10/hour per user, 30/hour per IP); edits, helpful votes, reports and responses 60/min.
+        RateLimiter::for('review-create', fn (Request $r) => [
+            Limit::perHour(10)->by('review-create:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),
+            Limit::perHour(30)->by('review-create:ip:'.$r->ip()),
+        ]);
+        RateLimiter::for('review', fn (Request $r) => Limit::perMinute(60)->by('review:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
