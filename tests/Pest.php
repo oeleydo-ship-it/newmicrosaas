@@ -20,6 +20,9 @@ pest()->extend(TestCase::class)
     ->beforeEach(fn () => $this->seed(RoleSeeder::class))
     ->in('Feature');
 
+// Security unit tests need the container (config(), logging) but no database.
+pest()->extend(TestCase::class)->in('Unit/Security');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations

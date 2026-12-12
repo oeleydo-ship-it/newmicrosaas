@@ -8,6 +8,10 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
 use App\Policies\CategoryPolicy;
+use App\Support\Security\CurlTransport;
+use App\Support\Security\DnsResolver;
+use App\Support\Security\HttpTransport;
+use App\Support\Security\SystemDnsResolver;
 use App\Policies\ProductPolicy;
 use App\Policies\TagPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -24,7 +28,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // SSRF guard (docs/SECURITY-SSRF.md): SafeFetcher is auto-resolved with these production collaborators.
+        $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
+        $this->app->bind(HttpTransport::class, CurlTransport::class);
     }
 
     /**
