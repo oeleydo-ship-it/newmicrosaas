@@ -453,3 +453,17 @@ it('does not swallow programming errors as an engine outage', function () {
     expect(fn () => $this->get('/search?q=boom'))->toThrow(\LogicException::class);
     expect(fn () => $this->getJson('/search/suggest?q=boom'))->toThrow(\TypeError::class);
 });
+
+it('sends status = published to the engine for both search and suggest', function () {
+    \Tests\Support\RecordingEngine::$wheres = [];
+    app(EngineManager::class)->extend('recording', fn () => new \Tests\Support\RecordingEngine);
+    config(['scout.driver' => 'recording']);
+
+    $this->get('/search?q=anything&pricing=free')->assertOk();
+    $this->getJson('/search/suggest?q=anything')->assertOk();
+
+    expect(\Tests\Support\RecordingEngine::$wheres)->toHaveCount(2);
+    foreach (\Tests\Support\RecordingEngine::$wheres as $wheres) {
+        expect(collect($wheres)->contains(fn ($w) => $w['field'] === 'status' && $w['operator'] === '=' && $w['value'] === 'published'))->toBeTrue();
+    }
+});

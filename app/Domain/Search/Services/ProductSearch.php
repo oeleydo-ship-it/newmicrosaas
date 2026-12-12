@@ -104,7 +104,8 @@ class ProductSearch
             $result = $builder->query(fn (EloquentBuilder $e) => $this->publishedOnly($e)->with(['categories:id,name,slug', 'tags:id,name,slug']))
                 ->paginate(self::PER_PAGE, 'page', $page);
 
-            // Stale hits dropped by hydration must not inflate the total.
+            // Stale hits dropped by hydration must not inflate the total. Approximation: only stale hits on the
+            // current page are subtracted; stale hits on other pages stay counted until the index catches up.
             $expectedOnPage = max(0, min(self::PER_PAGE, $result->total() - ($page - 1) * self::PER_PAGE));
             $stale = max(0, $expectedOnPage - count($result->items()));
             $total = min(max(0, $result->total() - $stale), self::PER_PAGE * self::MAX_PAGE);
@@ -132,7 +133,7 @@ class ProductSearch
         }
 
         try {
-            $builder = $this->usesDatabaseEngine() ? $this->collectionBuilder($q, [], 'relevance') : Product::search($q);
+            $builder = $this->usesDatabaseEngine() ? $this->collectionBuilder($q, [], 'relevance') : $this->engineSearch($q);
 
             return $builder->take(self::SUGGEST_LIMIT)
                 ->query(fn (EloquentBuilder $e) => $this->publishedOnly($e)->with('categories:id,name,slug'))
@@ -142,6 +143,12 @@ class ProductSearch
 
             return [];
         }
+    }
+
+    /** Every engine-side query is restricted to published documents (single place for the literal). */
+    private function engineSearch(string $q): \Laravel\Scout\Builder
+    {
+        return Product::search($q)->where('status', ProductStatus::Published->value);
     }
 
     private function publishedOnly(EloquentBuilder $e): EloquentBuilder
@@ -158,7 +165,7 @@ class ProductSearch
     /** Meilisearch & co: simple scalar filters + sort go through Scout where/orderBy (values quoted/escaped by the engine). */
     private function engineBuilder(string $q, array $f, string $sort): \Laravel\Scout\Builder
     {
-        $b = Product::search($q)->where('status', ProductStatus::Published->value);
+        $b = $this->engineSearch($q);
         foreach (['pricing' => 'pricing_model', 'type' => 'product_type'] as $key => $field) {
             if (isset($f[$key])) {
                 $b->where($field, $f[$key]);

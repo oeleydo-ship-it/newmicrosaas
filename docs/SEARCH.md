@@ -10,6 +10,12 @@
 
 **Status changes:** never change `status` (or soft-delete) through mass query-builder updates (`Product::where(...)->update(...)`); they fire no model events and leave the index stale. Load the models, or call `reindex()`/`unsearchable()` explicitly. As a safety net, results are always re-checked against the database (Published, not trashed) and the engine filter includes `status = published`.
 
+**Totals:** stale hits on other pages are not subtracted, so totals can be slightly overstated until the index catches up.
+
+**Mass deletes:** mass Category/Tag deletes (`Category::where(...)->delete()`) skip observers and need an explicit reindex of the affected products.
+
+**Deploy ordering:** the engine filter includes `status = published`. After deploying this (or any change to filterable attributes) run `scout:sync-index-settings` and `scout:import` BEFORE sending traffic; otherwise documents lack `status` or the attribute is not filterable and /search returns zero results with no degraded flag.
+
 ## Operating it
 
 ```bash
