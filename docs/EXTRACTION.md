@@ -62,3 +62,34 @@ Implement `App\Contracts\AiClient` (return raw `AiResult`; throw `AiTransientExc
 ## Testing
 
 `FakeAiClient` (driver `fake`) derives a deterministic listing from the metadata, records the user messages it receives and can be scripted with `respondWith()` / `failWith()`. Fixtures: `tests/fixtures/sites/*.html`.
+
+## Submission review workflow (Task 10)
+
+Flow: `queued -> processing -> ready` (extraction) -> user edits the preview and submits -> `submitted` (a Pending
+product exists) -> a moderator approves (`approved`, product Published) or rejects (`rejected`, product Rejected).
+`failed` and `cancelled` are the other terminal states.
+
+Decisions:
+
+- **Who owns the product.** `products.owner_id` stays null (it means a verified owner). The submitter is recorded in
+  `products.submitted_by`. A submitter can never approve or reject their own listing, whatever their role (super
+  admins included); this is enforced in `ApproveSubmission`/`RejectSubmission` and in `ApproveProduct`/`RejectProduct`.
+- **Product description** is the long description when the user wrote one, otherwise the short description.
+- **Public media.** Extraction assets live on the private disk under `submissions/{id}/`. On approval a queued job
+  (`PublishSubmissionAssets`) copies the chosen logo and desktop screenshot to `products/{id}/logo-<hash>.webp` and
+  `products/{id}/screenshot-<hash>.webp`; `GET /media/products/{id}/{file}` streams them (immutable cache headers) only
+  while the product is Published. The private submission copies are never served publicly.
+- **Cancel.** The pipeline re-checks the submission status at every stage boundary and inside the final write
+  transaction, so nothing is written after a cancel.
+- **Retry** is limited to retryable failure codes, and capped by active submissions and extraction jobs per 24 hours.
+- Form limits come from `ListingSchema`; `php artisan listing:export-limits` regenerates
+  `resources/js/lib/listingLimits.ts` (a test fails when it is stale).
+
+### Manual smoke test with a real OpenAI key (not run in CI or by the implementer)
+
+1. Set `AI_DRIVER=openai`, `OPENAI_API_KEY=...` in `.env`; restart `queue`. Remove `E2E_ALLOW_HOSTS`.
+2. Submit a real public site at `/submit`; confirm progress moves through the stages and reaches ready.
+3. Check the preview is sensible, low-confidence fields are marked, upload a logo and screenshot, edit, submit.
+4. As a different moderator, open `/admin/submissions`, approve. Confirm the listing on `/` and `/products`, the logo
+   loads from `/media/products/...`, and the submitter got the email (Mailpit) and in-app notification.
+5. Check `extraction_jobs` for token counts/cost and that no key or raw model output appears in logs or responses.

@@ -74,3 +74,11 @@ All of these write audit rows (`category.created|updated|moved|deleted`, `tag.cr
 ## UI
 
 `Pages/Admin/Products/{Index,Create,Edit,Form}.tsx`, `Pages/Admin/Categories/Index.tsx`, `Pages/Admin/Tags/Index.tsx`. Forms use React Hook Form + Zod and surface server validation errors per field. Row actions use a confirmation dialog (with a required reason for reject/suspend), results arrive as toasts via the one-shot `flash.toast` prop.
+
+## Submission moderation
+
+`/admin/submissions` (moderators, admins, super admins) lists submitted listings oldest first with flags (low
+confidence fields, unmapped category, possible duplicate). The detail page shows the listing, sources, assets and
+history. Approve publishes the listing and notifies the submitter once; Reject needs a preset reason (duplicate,
+low quality, not a product, spam, unsafe, other; `other` needs a note) plus an optional note of up to 500 characters.
+Repeating a decision is a no-op. Nobody can approve or reject a listing they submitted themselves, super admins included.
