@@ -473,3 +473,119 @@ it('does not log successful fetches as blocked', function () {
     fxFetcher(fxDns(), new FakeTransport([fxHtml()]), ['logger' => $logger])->get('https://example.com/');
     expect($logger->records)->toBe([]);
 });
+
+// ---- DNS inside the time budget --------------------------------------------------------------------------------
+
+it('passes each DNS lookup a timeout of at most 2s and at most the remaining budget', function () {
+    $now = 1000.0;
+    $clock = function () use (&$now) {
+        return $now;
+    };
+    $dns = new FakeDnsResolver(['example.com' => ['93.184.216.34']], function () use (&$now) {
+        $now += 0.5;
+    });
+    $transport = new FakeTransport([fxRedirect('/a'), fxHtml()]);
+    fxFetcher($dns, $transport, ['clock' => $clock])->get('https://example.com/');
+
+    expect($dns->timeouts)->toHaveCount(2);
+    foreach ($dns->timeouts as $t) {
+        expect($t)->toBeLessThanOrEqual(2.0);
+    }
+});
+
+it('shrinks the DNS timeout to the remaining budget', function () {
+    $now = 1000.0;
+    $clock = function () use (&$now) {
+        return $now;
+    };
+    // Each lookup burns 8.5s of the 10s budget.
+    $dns = new FakeDnsResolver(['example.com' => ['93.184.216.34']], function () use (&$now) {
+        $now += 8.5;
+    });
+    $transport = new FakeTransport([fxRedirect('/a'), fxHtml()]);
+    try {
+        fxFetcher($dns, $transport, ['clock' => $clock])->get('https://example.com/');
+        $this->fail('expected exception');
+    } catch (FetchFailedException $e) {
+        expect($e->reason)->toBe('timeout');
+    }
+    expect($dns->timeouts)->toBe([2.0, 1.5]);
+});
+
+it('fails with timeout when a slow resolver overruns the total budget (no request is made)', function () {
+    $now = 1000.0;
+    $clock = function () use (&$now) {
+        return $now;
+    };
+    $dns = new FakeDnsResolver(['example.com' => ['93.184.216.34']], function () use (&$now) {
+        $now += 11.0; // a resolver that ignores its timeout and sleeps 11s
+    });
+    $transport = new FakeTransport([fxHtml()]);
+    try {
+        fxFetcher($dns, $transport, ['clock' => $clock])->get('https://example.com/');
+        $this->fail('expected exception');
+    } catch (FetchFailedException $e) {
+        expect($e->reason)->toBe('timeout');
+    }
+    expect($transport->requests)->toBeEmpty();
+});
+
+it('propagates a resolver timeout as FetchFailedException(timeout)', function () {
+    $dns = new FakeDnsResolver([], function () {
+        throw new FetchFailedException('DNS lookup timed out.', 'timeout');
+    });
+    try {
+        fxFetcher($dns, new FakeTransport([fxHtml()]))->get('https://example.com/');
+        $this->fail('expected exception');
+    } catch (FetchFailedException $e) {
+        expect($e->reason)->toBe('timeout');
+    }
+});
+
+it('bounds the whole get() by 10s regardless of hop count (DNS + transfer across 6 hops)', function () {
+    $now = 1000.0;
+    $clock = function () use (&$now) {
+        return $now;
+    };
+    // Each DNS lookup costs 1.9s: 6 hops would need 11.4s of DNS alone.
+    $dns = new FakeDnsResolver(['example.com' => ['93.184.216.34']], function () use (&$now) {
+        $now += 1.9;
+    });
+    $transport = new FakeTransport(array_fill(0, 8, fxRedirect('/next')));
+    try {
+        fxFetcher($dns, $transport, ['clock' => $clock])->get('https://example.com/');
+        $this->fail('expected exception');
+    } catch (FetchFailedException $e) {
+        expect($e->reason)->toBe('timeout');
+    }
+    expect(count($transport->requests))->toBeLessThan(6)->and($now - 1000.0)->toBeLessThanOrEqual(10.0 + 1.9);
+});
+
+it('leaves fast paths unchanged', function () {
+    $dns = fxDns();
+    $page = fxFetcher($dns, new FakeTransport([fxRedirect('/x'), fxHtml()]))->get('https://example.com/');
+    expect($page->finalUrl)->toBe('https://example.com/x')->and($dns->totalCalls())->toBe(2);
+});
+
+// ---- user-facing messages --------------------------------------------------------------------------------------
+
+it('shows one generic message for private_ip, redirect_to_private and dns_failed (no DNS-probe oracle)', function () {
+    $messages = [];
+    foreach (['http://internal-alias.example.com/', 'https://nxdomain.example.com/'] as $u) {
+        try {
+            fxFetcher(fxDns(), new FakeTransport([fxHtml()]))->get($u);
+        } catch (UnsafeUrlException|FetchFailedException $e) {
+            $messages[] = $e->publicMessage();
+            expect($e->getMessage())->not->toBe($e->publicMessage()); // internal message stays specific
+        }
+    }
+    expect($messages)->toBe(["We couldn't reach that website.", "We couldn't reach that website."]);
+
+    try {
+        fxFetcher(fxDns(), new FakeTransport([fxRedirect('http://127.0.0.1/')]))->get('https://example.com/');
+    } catch (UnsafeUrlException $e) {
+        expect($e->reason)->toBe('redirect_to_private')->and($e->publicMessage())->toBe("We couldn't reach that website.");
+    }
+    expect((new FetchFailedException('x', 'timeout'))->publicMessage())->toBe("We couldn't reach that website.");
+    expect((new UnsafeUrlException('x', 'bad_scheme'))->publicMessage())->not->toContain('x');
+});

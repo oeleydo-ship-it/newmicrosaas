@@ -114,3 +114,19 @@ it('reports connection failures without leaking the URL', function () {
         expect($e->reason)->toBe('connect_failed')->and($e->getMessage())->not->toContain('nothing.example');
     }
 });
+
+it('keeps the raw curl_error() out of the exception message but logs it', function () {
+    $logger = new Tests\Support\Ssrf\ArrayLogger;
+    $port = NetworkHarness::$port;
+    // TLS handshake against a plain-HTTP server -> an SSL error, which maps to the generic transport_error.
+    $r = new TransportRequest("https://pinned.invalid-host.example:{$port}/", 'https', 'pinned.invalid-host.example', $port, '127.0.0.1', [], 3000, 2000);
+    try {
+        (new CurlTransport($logger))->send($r, fn () => true, fn () => true);
+        $this->fail('expected failure');
+    } catch (FetchFailedException $e) {
+        expect($e->reason)->toBe('transport_error')
+            ->and($e->getMessage())->toMatch('/^Transport error \(curl \d+\)\.$/')
+            ->and($e->getMessage())->not->toContain('pinned.invalid-host.example');
+    }
+    expect($logger->records)->toHaveCount(1)->and($logger->records[0]['context'])->toHaveKeys(['curl_errno', 'curl_error', 'host']);
+});

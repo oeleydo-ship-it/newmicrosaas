@@ -23,6 +23,8 @@ class SafeFetcher
 
     public const CONNECT_TIMEOUT_SECONDS = 5;
 
+    public const DNS_TIMEOUT_SECONDS = 2.0;
+
     public const DEFAULT_CONTENT_TYPES = ['text/html', 'application/xhtml+xml'];
 
     private const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
@@ -86,7 +88,12 @@ class SafeFetcher
                 throw new UnsafeUrlException('Refusing https to http downgrade.', 'https_downgrade', $target->host);
             }
 
-            $pinnedIp = $this->resolveAndPin($target->host, $isRedirect);
+            // The deadline covers DNS too: each lookup is capped at min(2s, remaining budget).
+            $budget = $deadline - ($this->clock)();
+            if ($budget <= 0) {
+                throw new FetchFailedException('Total fetch time exceeded.', 'timeout');
+            }
+            $pinnedIp = $this->resolveAndPin($target->host, $isRedirect, min(self::DNS_TIMEOUT_SECONDS, $budget));
 
             $remaining = $deadline - ($this->clock)();
             if ($remaining <= 0) {
@@ -199,9 +206,9 @@ class SafeFetcher
     }
 
     /** Resolve once, require every address to be public, return the first one to pin to. */
-    private function resolveAndPin(string $host, bool $isRedirect): string
+    private function resolveAndPin(string $host, bool $isRedirect, float $timeout): string
     {
-        $ips = array_values(array_unique($this->dns->resolve($host)));
+        $ips = array_values(array_unique($this->dns->resolve($host, $timeout)));
         if ($ips === []) {
             throw new FetchFailedException('DNS resolution failed.', 'dns_failed');
         }

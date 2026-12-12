@@ -15,8 +15,14 @@ $page = app(SafeFetcher::class)->get($url);   // FetchedPage{finalUrl,status,con
 ## Pipeline (per hop, up to 6 requests = the first plus 5 redirects)
 
 1. `UrlNormalizer::normalize()` - strict grammar, own parser (no `parse_url` differential bugs).
-2. DNS: `DnsResolver` (production `SystemDnsResolver`: `dns_get_record` A+AAAA, fallback `gethostbynamel`) resolves **once**.
-   An empty answer is `FetchFailedException(dns_failed)`.
+2. DNS: `DnsResolver::resolve($host, $timeout)` resolves **once**, with a timeout of `min(2s, remaining budget)`. An empty
+   answer is `FetchFailedException(dns_failed)`; an overrun is `FetchFailedException(timeout)`.
+   `SystemDnsResolver` (A+AAAA via `dns_get_record`, fallback `gethostbynamel`) cannot be interrupted in-process (no timeout
+   parameter; `pcntl_alarm` is unavailable under FPM and unreliable against libc resolvers; `putenv('RES_OPTIONS')` is not
+   honoured after start), so each lookup runs in a short-lived `php -n` child (argv array, no shell, host validated against
+   `[A-Za-z0-9.-]`) and the parent kills it at the deadline. Parent wall time is therefore bounded by the timeout regardless
+   of nameserver behaviour or resolver retries. No PHP CLI binary (or the child cannot start) -> `dns_failed` (never an unbounded
+   in-process lookup).
 3. `IpGuard::isPublic()` must pass for **every** returned address; one private record (mixed A/AAAA, private first or last,
    AAAA-only) refuses the whole host (`private_ip`, `redirect_to_private` on hops after the first).
 4. `CurlTransport` connects to the **first validated IP only**.
@@ -47,7 +53,7 @@ then goes through the full pipeline: normalization, new DNS lookup, IP check, ne
 |---|---|
 | Schemes / ports | http, https / 80, 443 (configurable allow-list on `UrlNormalizer`) |
 | URL length | 2048 bytes |
-| Total time (all hops, incl. DNS) | 10 s (`CURLOPT_TIMEOUT_MS` is the remaining budget); connect 5 s |
+| Total time (all hops, incl. DNS) | 10 s monotonic budget for the whole `get()`: each DNS lookup gets `min(2s, remaining)`, each transfer gets the remaining budget as `CURLOPT_TIMEOUT_MS`; exhausted budget -> `timeout`. Connect 5 s |
 | Body | 2 MB of **decoded** bytes. Aborts mid-stream even if `Content-Length` is absent or lies; cURL decodes gzip/br/zstd so decompression bombs are bounded too. A declared `Content-Length` over the cap aborts before reading |
 | Content types | `text/html`, `application/xhtml+xml`; callers opt into others with the `allowedContentTypes` constructor argument (replaces the default) |
 | Request | `User-Agent: {app.name}Bot/1.0 (+{app.url})`; never Cookie/Authorization; no cookie engine; no `.netrc` |
@@ -58,6 +64,19 @@ then goes through the full pipeline: normalization, new DNS lookup, IP check, ne
 `url_too_long`, `private_ip`, `redirect_to_private`, `too_many_redirects`, `https_downgrade`, `bad_redirect`,
 `body_too_large`, `bad_content_type`, `pin_mismatch`. `FetchFailedException`: `timeout`, `connect_failed`, `dns_failed`,
 `http_status` (carries `->status`), `bad_redirect`, `transport_error`.
+
+### Showing errors to users
+
+`getMessage()` on both exceptions is for logs and developers and must NEVER be shown to end users. Use `publicMessage()`:
+`private_ip`, `redirect_to_private`, `pin_mismatch`, `dns_failed`, `timeout`, `connect_failed`, `transport_error` all yield the
+same "We couldn't reach that website.", so a submission form cannot be used to probe internal DNS or ports. Reason codes stay
+distinct in exceptions and logs. `CurlTransport` keeps the raw `curl_error()` text out of exception messages (it is logged).
+
+### Only SafeFetcher resolves `HttpTransport`
+
+No class under `app/` other than `SafeFetcher` (plus the interface, `CurlTransport` and the container binding in
+`AppServiceProvider`) may reference `HttpTransport`; the architecture test enforces it. Never call a transport directly:
+it performs no policy checks.
 
 Blocked attempts are logged at `warning` with `reason` and `host` only (no path, query or body).
 
@@ -105,7 +124,9 @@ addresses `169.254.169.254`, `fd00:ec2::254`, `100.100.100.200` are also listed 
 ## Tests
 
 `tests/Unit/Security`: `IpGuardTest` (100+ cases), `UrlNormalizerTest`, `SafeFetcherTest` (fake DNS + fake transport, no
-network), `SsrfArchitectureTest`. Group `network` (excluded by default; `php artisan test --group=network`):
+network), `SystemDnsResolverTest`, `SsrfArchitectureTest` (scans app, routes, database, bootstrap, config and resources/views for curl_*, `Http::`,
+Guzzle/Symfony clients, `stream_context_create`, raw sockets, `SoapClient`, and URL-capable functions - `file_get_contents`, `fopen`, `copy`,
+`get_headers`, `getimagesize`, `simplexml_load_file`, DOM/XMLReader loaders - with any non-literal or `scheme://` argument; vendor/ is not scanned). Group `network` (excluded by default; `php artisan test --group=network`):
 `CurlTransportNetworkTest` (real cURL against a local `php -S` server: pinning, Host header, abort, decoded cap, timeout)
 and `SafeFetcherNetworkTest` (real stack REFUSES `http://127.0.0.1:<port>` and the server logs zero hits; public fetch
 skipped when offline).

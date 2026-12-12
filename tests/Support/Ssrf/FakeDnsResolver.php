@@ -10,13 +10,21 @@ class FakeDnsResolver implements DnsResolver
     /** @var array<string, int> */
     public array $calls = [];
 
-    /** @param array<string, list<list<string>>|list<string>> $zones host => answer, or host => list of answers per lookup */
-    public function __construct(private array $zones = [])
-    {
-    }
+    /** @var list<float> timeout argument received on each lookup */
+    public array $timeouts = [];
 
-    public function resolve(string $host): array
+    /**
+     * @param  array<string, list<list<string>>|list<string>>  $zones  host => answer, or host => list of answers per lookup
+     * @param  (callable(string, float): void)|null  $onResolve  hook run on every lookup (tests burn fake-clock time here)
+     */
+    public function __construct(private array $zones = [], private $onResolve = null) {}
+
+    public function resolve(string $host, float $timeout = 2.0): array
     {
+        $this->timeouts[] = $timeout;
+        if ($this->onResolve !== null) {
+            ($this->onResolve)($host, $timeout);
+        }
         $n = $this->calls[$host] = ($this->calls[$host] ?? 0) + 1;
         $entry = $this->zones[$host] ?? [];
         if ($entry === [] || is_string($entry[0])) {

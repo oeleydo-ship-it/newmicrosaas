@@ -2,6 +2,8 @@
 
 namespace App\Support\Security;
 
+use Psr\Log\LoggerInterface;
+
 /**
  * Production HttpTransport: one cURL request, connection pinned to a pre-validated IP.
  *
@@ -18,6 +20,8 @@ namespace App\Support\Security;
  */
 class CurlTransport implements HttpTransport
 {
+    public function __construct(private readonly ?LoggerInterface $logger = null) {}
+
     public function send(TransportRequest $request, callable $onHeaders, callable $onChunk): TransportResult
     {
         $status = 0;
@@ -123,11 +127,11 @@ class CurlTransport implements HttpTransport
             throw $callbackError;
         }
         if ($errno !== 0 && ! ($aborted && $errno === CURLE_WRITE_ERROR)) {
-            // Messages deliberately omit the URL.
+            // Messages deliberately omit the URL and the raw curl_error().
             throw match ($errno) {
                 CURLE_OPERATION_TIMEOUTED => new FetchFailedException('Request timed out.', 'timeout'),
                 CURLE_COULDNT_CONNECT => new FetchFailedException('Connection failed.', 'connect_failed'),
-                default => new FetchFailedException("Transport error ({$errno}): {$error}", 'transport_error'),
+                default => $this->genericFailure($errno, $error, $request->host),
             };
         }
         if ($status < 200 && ! $aborted) {
@@ -135,5 +139,13 @@ class CurlTransport implements HttpTransport
         }
 
         return new TransportResult($status, $headers, $primaryIp);
+    }
+
+    private function genericFailure(int $errno, string $error, string $host): FetchFailedException
+    {
+        // The raw curl_error() text can echo URLs/hostnames; keep it in logs only.
+        $this->logger?->warning('Outbound transport error', ['curl_errno' => $errno, 'curl_error' => $error, 'host' => $host]);
+
+        return new FetchFailedException("Transport error (curl {$errno}).", 'transport_error');
     }
 }
