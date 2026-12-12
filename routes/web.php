@@ -5,6 +5,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +15,13 @@ Route::get('/products', [ProductController::class, 'index'])->name('products.ind
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
+
+Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search');
+Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:search-suggest')->name('search.suggest');
+Route::middleware(['auth', 'throttle:search-recent'])->group(function () {
+    Route::get('/search/recent', [SearchController::class, 'recent'])->name('search.recent');
+    Route::delete('/search/recent', [SearchController::class, 'clearRecent'])->name('search.recent.clear');
+});
 
 Route::post('/newsletter', [NewsletterController::class, 'subscribe'])->middleware('throttle:5,1')->name('newsletter.subscribe');
 // GET only shows a confirmation page (scanners/prefetchers must not change state); POST performs the change.

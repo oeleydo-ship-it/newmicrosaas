@@ -29,6 +29,7 @@ const labels: Record<string, string> = {
     ai_tool: 'AI tool',
     plugin: 'Plugin',
     other: 'Other',
+    relevance: 'Best match',
     recent: 'Recently added',
     popular: 'Most popular',
     rated: 'Highest rated',
@@ -45,12 +46,18 @@ export function FilterSidebar({
     sort,
     options,
     categories,
+    defaultSort = 'recent',
+    showSearch = true,
 }: {
     action: string;
     filters: DirectoryFilters;
     sort: string;
     options: DirectoryOptions;
     categories?: { name: string; slug: string }[];
+    /** Sort omitted from the URL when it equals this (search defaults to 'relevance'). */
+    defaultSort?: string;
+    /** Hide the text field when a dedicated search box already owns `q` (it is still submitted). */
+    showSearch?: boolean;
 }) {
     const [values, setValues] = useState({
         q: filters.q ?? '',
@@ -64,7 +71,7 @@ export function FilterSidebar({
     const submit = (next = values) => {
         const data: Record<string, string> = {};
         Object.entries(next).forEach(([k, v]) => {
-            if (v !== '' && !(k === 'sort' && v === 'recent')) data[k] = v;
+            if (v !== '' && !(k === 'sort' && v === defaultSort)) data[k] = v;
         });
         if (filters.tag) data.tag = filters.tag;
         router.get(action, data, {
@@ -81,12 +88,14 @@ export function FilterSidebar({
 
     return (
         <form onSubmit={onSubmit} role="search" aria-label="Filter products" className="space-y-4">
-            <div>
-                <label htmlFor="f-q" className="mb-1 block text-sm font-medium">
-                    Search
-                </label>
-                <input id="f-q" type="search" value={values.q} onChange={set('q')} placeholder="Name or tagline" className={field} maxLength={100} />
-            </div>
+            {showSearch && (
+                <div>
+                    <label htmlFor="f-q" className="mb-1 block text-sm font-medium">
+                        Search
+                    </label>
+                    <input id="f-q" type="search" value={values.q} onChange={set('q')} placeholder="Name or tagline" className={field} maxLength={100} />
+                </div>
+            )}
             <div>
                 <label htmlFor="f-sort" className="mb-1 block text-sm font-medium">
                     Sort by
@@ -161,7 +170,7 @@ export function FilterSidebar({
                 <Button type="submit" size="sm">
                     Apply
                 </Button>
-                <Button type="button" variant="secondary" size="sm" onClick={() => router.get(action)}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => router.get(action, values.q && !showSearch ? { q: values.q } : {})}>
                     Clear
                 </Button>
             </div>

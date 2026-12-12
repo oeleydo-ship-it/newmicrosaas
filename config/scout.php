@@ -139,16 +139,19 @@ return [
     'meilisearch' => [
         'host' => env('MEILISEARCH_HOST', 'http://localhost:7700'),
         'key' => env('MEILISEARCH_KEY'),
+        // Applied with `php artisan scout:sync-index-settings` (see docs/SEARCH.md).
         'index-settings' => [
-            // 'users' => [
-            //     'filterableAttributes' => ['id', 'name', 'email'],
-            //     'embedders' => [
-            //         'default' => [
-            //             'source' => 'userProvided',
-            //             'dimensions' => 1536,
-            //         ],
-            //     ],
-            // ],
+            \App\Domain\Catalog\Models\Product::class => [
+                'searchableAttributes' => ['name', 'tagline', 'categories', 'tags', 'features', 'description'],
+                'filterableAttributes' => ['category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
+                'sortableAttributes' => ['votes_count', 'rating_avg', 'published_at'],
+                'typoTolerance' => [
+                    'enabled' => true,
+                    'minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8],
+                ],
+                // 50 pages x 24 results (ProductSearch::MAX_PAGE * PER_PAGE); Meilisearch's default is 1000.
+                'pagination' => ['maxTotalHits' => 1200],
+            ],
         ],
         'model-settings' => [
             // User::class => [

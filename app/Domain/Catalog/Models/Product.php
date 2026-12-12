@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+use Laravel\Scout\Searchable;
 
 /**
  * Soft-deleted products KEEP their slug reserved: products.slug has a plain
@@ -27,7 +29,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use HasFactory, HasUniqueSlug, SoftDeletes;
+    use HasFactory, HasUniqueSlug, Searchable, SoftDeletes;
 
     protected static function newFactory(): ProductFactory
     {
@@ -60,6 +62,7 @@ class Product extends Model
     {
         $r = $this->categories()->sync($ids);
         HomeFeed::forget();
+        $this->reindex();
 
         return $r;
     }
@@ -68,17 +71,40 @@ class Product extends Model
     {
         $this->categories()->syncWithoutDetaching([$id]);
         HomeFeed::forget();
+        $this->reindex();
     }
 
     public function detachCategory(int $id): void
     {
         $this->categories()->detach($id);
         HomeFeed::forget();
+        $this->reindex();
     }
 
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'product_tags');
+    }
+
+    /** Use these (not tags()->sync) so the search index follows tag changes. */
+    public function syncTags(array $ids): array
+    {
+        $r = $this->tags()->sync($ids);
+        $this->reindex();
+
+        return $r;
+    }
+
+    public function attachTag(int $id): void
+    {
+        $this->tags()->syncWithoutDetaching([$id]);
+        $this->reindex();
+    }
+
+    public function detachTag(int $id): void
+    {
+        $this->tags()->detach($id);
+        $this->reindex();
     }
 
     public function features(): HasMany
@@ -94,5 +120,48 @@ class Product extends Model
     public function links(): HasMany
     {
         return $this->hasMany(ProductLink::class);
+    }
+
+    /** Push this product to the index if (and only if) it is publicly searchable. */
+    public function reindex(): void
+    {
+        if ($this->shouldBeSearchable()) {
+            $this->searchable();
+        }
+    }
+
+    /** Only published (and not soft-deleted: Scout removes those on delete) products live in the search index. */
+    public function shouldBeSearchable(): bool
+    {
+        return $this->status === ProductStatus::Published && ! $this->trashed();
+    }
+
+    /** Eager-load what toSearchableArray needs for a whole batch (also used by queued index jobs). */
+    public function makeSearchableUsing(\Illuminate\Database\Eloquent\Collection $models): \Illuminate\Database\Eloquent\Collection
+    {
+        return $models->load(['categories:id,name,slug', 'tags:id,name,slug', 'features:id,product_id,title']);
+    }
+
+    /** @return array<string, mixed> */
+    public function toSearchableArray(): array
+    {
+        $this->loadMissing(['categories:id,name,slug', 'tags:id,name,slug', 'features:id,product_id,title']);
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'tagline' => $this->tagline,
+            'description' => Str::limit(trim(strip_tags((string) $this->description)), 1000, ''),
+            'categories' => $this->categories->pluck('name')->values()->all(),
+            'category_slugs' => $this->categories->pluck('slug')->values()->all(),
+            'tags' => $this->tags->pluck('name')->values()->all(),
+            'tag_slugs' => $this->tags->pluck('slug')->values()->all(),
+            'features' => $this->features->pluck('title')->values()->all(),
+            'pricing_model' => $this->pricing_model,
+            'product_type' => $this->product_type,
+            'rating_avg' => $this->rating_avg !== null ? (float) $this->rating_avg : null,
+            'votes_count' => (int) $this->votes_count,
+            'published_at' => $this->published_at?->getTimestamp(),
+        ];
     }
 }

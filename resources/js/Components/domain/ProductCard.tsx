@@ -1,3 +1,4 @@
+import { Highlight, HighlightRange } from '@/Components/domain/Highlight';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import { Link } from '@inertiajs/react';
@@ -19,7 +20,7 @@ export interface ProductCardData {
     tags?: { name: string; slug: string }[];
 }
 
-export function ProductCard({ product }: { product: ProductCardData }) {
+export function ProductCard({ product, highlight }: { product: ProductCardData; highlight?: { name?: HighlightRange[]; tagline?: HighlightRange[] } }) {
     return (
         <Card className="relative flex h-full flex-col gap-3 p-4 transition-shadow hover:shadow-md">
             <div className="flex items-start gap-3">
@@ -36,10 +37,10 @@ export function ProductCard({ product }: { product: ProductCardData }) {
                 <div className="min-w-0 flex-1">
                     <h3 className="truncate text-base font-semibold leading-tight">
                         <Link href={`/products/${product.slug}`} className="after:absolute after:inset-0 hover:underline">
-                            {product.name}
+                            <Highlight text={product.name} ranges={highlight?.name} />
                         </Link>
                     </h3>
-                    {product.tagline && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{product.tagline}</p>}
+                    {product.tagline && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground"><Highlight text={product.tagline} ranges={highlight?.tagline} /></p>}
                 </div>
             </div>
             {product.tags && product.tags.length > 0 && (

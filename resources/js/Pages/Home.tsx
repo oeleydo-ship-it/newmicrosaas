@@ -3,11 +3,11 @@ import { NewsletterForm } from '@/Components/domain/NewsletterForm';
 import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
 import { Button } from '@/Components/ui/Button';
 import { EmptyState } from '@/Components/ui/EmptyState';
-import { Input } from '@/Components/ui/Input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/Components/ui/Tabs';
+import { SearchBox } from '@/Components/domain/SearchBox';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
-import { Rocket, Search } from 'lucide-react';
+import { Rocket } from 'lucide-react';
 import { ReactNode } from 'react';
 
 interface Feed {
@@ -67,18 +67,7 @@ export default function Home({ feed, popularSearches }: { feed: Feed; popularSea
                         Explore innovative SaaS products, AI tools, applications, and websites. Discover alternatives, share reviews, and support your
                         favorite launches.
                     </p>
-                    <form action="/search" method="get" role="search" className="mx-auto mt-8 flex max-w-2xl gap-2">
-                        <div className="relative flex-1">
-                            <label htmlFor="home-search" className="sr-only">
-                                Search products
-                            </label>
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                            <Input id="home-search" name="q" type="search" placeholder="Search SaaS, AI tools, apps..." className="h-12 pl-10 text-base" />
-                        </div>
-                        <Button type="submit" size="lg" className="h-12">
-                            Search
-                        </Button>
-                    </form>
+                    <SearchBox variant="hero" submitLabel="Search" label="Search products" placeholder="Search SaaS, AI tools, apps..." className="mx-auto mt-8 max-w-2xl" />
                     <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
                         <span>Popular:</span>
                         {popularSearches.map((term) => (

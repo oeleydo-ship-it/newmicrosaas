@@ -5,6 +5,7 @@ import { PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { Menu, Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { SearchBox } from '@/Components/domain/SearchBox';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
@@ -37,7 +38,8 @@ export function SiteNav() {
                 </nav>
 
                 <div className="ml-auto flex items-center gap-1 sm:gap-2">
-                    <Button asChild variant="ghost" size="icon">
+                    <SearchBox variant="nav" label="Search products" placeholder="Search..." className="hidden w-48 md:block lg:w-64" />
+                    <Button asChild variant="ghost" size="icon" className="md:hidden">
                         <Link href={searchHref} aria-label="Search">
                             <Search className="h-4 w-4" aria-hidden="true" />
                         </Link>

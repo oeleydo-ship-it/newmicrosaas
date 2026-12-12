@@ -58,6 +58,7 @@ Note: docker compose does not inject `.env` into the PHP containers; Laravel rea
 | `AWS_URL` | `http://localhost:9000/aidirectory` | Public URL prefix for stored objects. |
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `true` | Path-style addressing; required for MinIO. |
 | `SCOUT_DRIVER` | `meilisearch` | Laravel Scout search driver (`meilisearch`). |
+| `SCOUT_QUEUE` | `true` | Index updates run on the queue (Horizon). Tests force `false` and the `collection` driver. |
 | `MEILISEARCH_HOST` | `http://meilisearch:7700` | Meilisearch URL (docker service `meilisearch`). |
 | `MEILISEARCH_KEY` | `dev-master-key-change-me` | Meilisearch master key (also seeds the container). Change outside dev. |
 | `SCREENSHOT_SERVICE_URL` | `http://screenshot:3000` | Internal URL of the screenshot service (placeholder until Task 9). |
