@@ -55,7 +55,7 @@ return [
     |
     */
 
-    'after_commit' => false,
+    'after_commit' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -143,7 +143,7 @@ return [
         'index-settings' => [
             \App\Domain\Catalog\Models\Product::class => [
                 'searchableAttributes' => ['name', 'tagline', 'categories', 'tags', 'features', 'description'],
-                'filterableAttributes' => ['category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
+                'filterableAttributes' => ['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
                 'sortableAttributes' => ['votes_count', 'rating_avg', 'published_at'],
                 'typoTolerance' => [
                     'enabled' => true,

@@ -8,6 +8,8 @@
 - Re-indexing happens automatically on product save/delete/restore, on `Product::syncCategories/attachCategory/detachCategory/syncTags/attachTag/detachTag`, on feature create/update/delete and on category/tag rename. **Always use these wrappers** instead of `categories()->sync()` / `tags()->sync()`.
 - Indexing runs on the queue when `SCOUT_QUEUE=true` (default outside tests).
 
+**Status changes:** never change `status` (or soft-delete) through mass query-builder updates (`Product::where(...)->update(...)`); they fire no model events and leave the index stale. Load the models, or call `reindex()`/`unsearchable()` explicitly. As a safety net, results are always re-checked against the database (Published, not trashed) and the engine filter includes `status = published`.
+
 ## Operating it
 
 ```bash

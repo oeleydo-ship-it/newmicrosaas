@@ -126,7 +126,7 @@ it('declares meilisearch index settings in config', function () {
 
     expect($s)->toBeArray()
         ->and($s['searchableAttributes'][0])->toBe('name')
-        ->and($s['filterableAttributes'])->toEqualCanonicalizing(['category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'])
+        ->and($s['filterableAttributes'])->toEqualCanonicalizing(['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'])
         ->and($s['sortableAttributes'])->toEqualCanonicalizing(['votes_count', 'rating_avg', 'published_at'])
         ->and($s['typoTolerance']['enabled'])->toBeTrue();
 });
@@ -298,7 +298,7 @@ it('falls back to the database query when the engine is unreachable', function (
 
     expect(collect($r->viewData('page')['props']['products']['data'])->pluck('name')->all())->toBe(['Fallbackable tool'])
         ->and($r->viewData('page')['props']['degraded'])->toBeTrue();
-    Log::shouldHaveReceived('warning')->once();
+    Log::shouldHaveReceived('error')->atLeast()->once();
 
     $this->getJson('/search/suggest?q=fallbackable')->assertOk()->assertExactJson(['suggestions' => []]);
 });
@@ -394,4 +394,62 @@ it('throttles the search endpoints', function () {
         $this->getJson('/search/suggest?q=zz')->assertOk();
     }
     $this->getJson('/search/suggest?q=zz')->assertStatus(429);
+});
+
+// ---------------------------------------------------------------- defence in depth / failure handling
+
+it('never returns stale index hits for suspended or soft-deleted products', function () {
+    $live = sp(['name' => 'Stale live']);
+    $suspended = sp(['name' => 'Stale suspended']);
+    $trashed = sp(['name' => 'Stale trashed']);
+    $suspended->update(['status' => ProductStatus::Suspended]);
+    $trashed->delete();
+    app(EngineManager::class)->extend('stale', fn () => new \Tests\Support\StaleEngine);
+    config(['scout.driver' => 'stale']);
+
+    $r = $this->get('/search?q=stale')->assertOk();
+    expect(resultIds($r))->toBe([$live->id])
+        ->and($r->viewData('page')['props']['products']['total'])->toBe(1);
+
+    $names = collect($this->getJson('/search/suggest?q=stale')->json('suggestions'))->pluck('name')->all();
+    expect($names)->toBe(['Stale live']);
+});
+
+it('re-indexes affected published products when a category or tag is deleted', function () {
+    useSpyEngine();
+    $p = sp();
+    $cat = Category::factory()->create();
+    $tag = Tag::factory()->create();
+    $p->syncCategories([$cat->id]);
+    $p->syncTags([$tag->id]);
+
+    SpyEngine::$calls = [];
+    $cat->delete();
+    expect(SpyEngine::$calls)->toContain('update:'.$p->id);
+
+    SpyEngine::$calls = [];
+    $tag->delete();
+    expect(SpyEngine::$calls)->toContain('update:'.$p->id);
+    expect($p->fresh()->toSearchableArray()['category_slugs'])->toBe([]);
+});
+
+it('does not swallow programming errors as an engine outage', function () {
+    sp(['name' => 'Boom']);
+    app(EngineManager::class)->extend('boom', fn () => new class extends \Laravel\Scout\Engines\CollectionEngine
+    {
+        public function paginate(\Laravel\Scout\Builder $builder, $perPage, $page)
+        {
+            throw new \LogicException('bug');
+        }
+
+        public function search(\Laravel\Scout\Builder $builder)
+        {
+            throw new \TypeError('bug');
+        }
+    });
+    config(['scout.driver' => 'boom']);
+
+    $this->withoutExceptionHandling();
+    expect(fn () => $this->get('/search?q=boom'))->toThrow(\LogicException::class);
+    expect(fn () => $this->getJson('/search/suggest?q=boom'))->toThrow(\TypeError::class);
 });

@@ -157,6 +157,7 @@ class Product extends Model
             'tags' => $this->tags->pluck('name')->values()->all(),
             'tag_slugs' => $this->tags->pluck('slug')->values()->all(),
             'features' => $this->features->pluck('title')->values()->all(),
+            'status' => $this->status?->value,
             'pricing_model' => $this->pricing_model,
             'product_type' => $this->product_type,
             'rating_avg' => $this->rating_avg !== null ? (float) $this->rating_avg : null,

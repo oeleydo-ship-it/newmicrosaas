@@ -2,6 +2,7 @@
 
 namespace App\Domain\Search\Services;
 
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
@@ -10,7 +11,9 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator as PaginatorContract;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
-use Throwable;
+use GuzzleHttp\Exception\TransferException;
+use Meilisearch\Exceptions\ExceptionInterface as MeilisearchException;
+use Psr\Http\Client\ClientExceptionInterface;
 
 /**
  * Engine-backed product search (Scout). Filters come from ProductDirectoryQuery::normalizeFilters (shared
@@ -96,17 +99,23 @@ class ProductSearch
                 ? $this->collectionBuilder($q, $filters, $sort)
                 : $this->engineBuilder($q, $filters, $sort);
 
-            $result = $builder->query(fn (EloquentBuilder $e) => $e->with(['categories:id,name,slug', 'tags:id,name,slug']))
+            // Defence in depth: the index can hold stale documents (failed/delayed queue job, status changed without
+            // model events), so hydration only ever returns Published, non-trashed rows.
+            $result = $builder->query(fn (EloquentBuilder $e) => $this->publishedOnly($e)->with(['categories:id,name,slug', 'tags:id,name,slug']))
                 ->paginate(self::PER_PAGE, 'page', $page);
 
-            $total = min($result->total(), self::PER_PAGE * self::MAX_PAGE);
+            // Stale hits dropped by hydration must not inflate the total.
+            $expectedOnPage = max(0, min(self::PER_PAGE, $result->total() - ($page - 1) * self::PER_PAGE));
+            $stale = max(0, $expectedOnPage - count($result->items()));
+            $total = min(max(0, $result->total() - $stale), self::PER_PAGE * self::MAX_PAGE);
 
             return [
                 'paginator' => new LengthAwarePaginator($result->items(), $total, self::PER_PAGE, $page),
                 'degraded' => false,
             ];
-        } catch (Throwable $e) {
-            Log::warning('Search engine unavailable, falling back to database query.', ['exception' => $e::class, 'message' => $e->getMessage()]);
+        } catch (MeilisearchException|ClientExceptionInterface|TransferException $e) {
+            // Only transport/engine failures degrade; programming errors (TypeError, LogicException...) surface.
+            Log::error('Search engine unavailable, falling back to database query.', ['exception' => $e]);
 
             return ['paginator' => $this->fallback($q, $filters, $sort, $page), 'degraded' => true];
         }
@@ -126,13 +135,19 @@ class ProductSearch
             $builder = $this->usesDatabaseEngine() ? $this->collectionBuilder($q, [], 'relevance') : Product::search($q);
 
             return $builder->take(self::SUGGEST_LIMIT)
-                ->query(fn (EloquentBuilder $e) => $e->with('categories:id,name,slug'))
+                ->query(fn (EloquentBuilder $e) => $this->publishedOnly($e)->with('categories:id,name,slug'))
                 ->get()->take(self::SUGGEST_LIMIT)->values()->all();
-        } catch (Throwable $e) {
-            Log::warning('Search suggest failed.', ['exception' => $e::class, 'message' => $e->getMessage()]);
+        } catch (MeilisearchException|ClientExceptionInterface|TransferException $e) {
+            Log::error('Search suggest failed.', ['exception' => $e]);
 
             return [];
         }
+    }
+
+    private function publishedOnly(EloquentBuilder $e): EloquentBuilder
+    {
+        // Scout hydrates with withTrashed(), so exclude trashed rows explicitly.
+        return $e->where('products.status', ProductStatus::Published->value)->whereNull('products.deleted_at');
     }
 
     private function usesDatabaseEngine(): bool
@@ -143,7 +158,7 @@ class ProductSearch
     /** Meilisearch & co: simple scalar filters + sort go through Scout where/orderBy (values quoted/escaped by the engine). */
     private function engineBuilder(string $q, array $f, string $sort): \Laravel\Scout\Builder
     {
-        $b = Product::search($q);
+        $b = Product::search($q)->where('status', ProductStatus::Published->value);
         foreach (['pricing' => 'pricing_model', 'type' => 'product_type'] as $key => $field) {
             if (isset($f[$key])) {
                 $b->where($field, $f[$key]);
