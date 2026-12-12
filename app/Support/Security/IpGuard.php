@@ -64,6 +64,28 @@ final class IpGuard
         return strlen($bin) === 4 ? $this->publicV4($bin) : $this->publicV6($bin);
     }
 
+    /**
+     * Narrow check for the testing-only allow-list (FetchAllowList): true ONLY for RFC1918 IPv4 (10/8, 172.16/12,
+     * 192.168/16) and IPv6 unique-local (fc00::/7) addresses. Loopback, link-local, metadata, CGNAT, 0/8, multicast,
+     * reserved, IPv4-mapped IPv6 and anything unparsable are false.
+     */
+    public function isPrivateLan(string $ip): bool
+    {
+        if (! preg_match('/^[0-9a-fA-F:.]+$/D', $ip) || ($bin = @inet_pton($ip)) === false) {
+            return false;
+        }
+        foreach (self::METADATA as $m) {
+            if (inet_pton($m) === $bin) {
+                return false;
+            }
+        }
+        if (strlen($bin) === 4) {
+            return $this->inCidr($bin, '10.0.0.0/8') || $this->inCidr($bin, '172.16.0.0/12') || $this->inCidr($bin, '192.168.0.0/16');
+        }
+
+        return (ord($bin[0]) & 0xFE) === 0xFC; // fc00::/7; fd00:ec2::254 is excluded above
+    }
+
     private function publicV4(string $bin): bool
     {
         foreach (self::BLOCKED_V4 as $cidr) {

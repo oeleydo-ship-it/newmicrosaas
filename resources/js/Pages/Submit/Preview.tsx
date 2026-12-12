@@ -30,15 +30,16 @@ interface Props {
     unmatched_categories: string[];
     assets: { logo_url: string | null; screenshot_url: string | null };
     options: { categories: { id: number; name: string }[]; pricing: string[] };
+    uploads: { logo_max_bytes: number; screenshot_max_bytes: number; mimes: string[] };
     urls: { submit: string; logo: string; screenshot: string; progress: string };
     duplicate?: { message: string } | null;
 }
 
-const UPLOAD_LIMITS = { logo: 2 * 1024 * 1024, screenshot: 5 * 1024 * 1024 };
-const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+type Uploads = Props['uploads']; // limits and types come from the server config (config/submission.php), never hard-coded here
 
 /** "Replace" control for the logo / screenshot: client checks are UX only, the server re-validates and re-encodes. */
-function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt }: {
+function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, uploads }: {
+    uploads: Uploads;
     kind: 'logo' | 'screenshot';
     label: string;
     url: string;
@@ -57,8 +58,9 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt }: 
         setLocal(undefined);
         onAttempt();
         if (!file) return;
-        if (!UPLOAD_TYPES.includes(file.type)) return setLocal('Upload a PNG, JPEG, WebP or GIF image.');
-        if (file.size > UPLOAD_LIMITS[kind]) return setLocal(`That image is too large (max ${UPLOAD_LIMITS[kind] / 1024 / 1024} MB).`);
+        const limit = kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes;
+        if (!uploads.mimes.includes(file.type)) return setLocal('Upload a PNG, JPEG, WebP or GIF image.');
+        if (file.size > limit) return setLocal(`That image is too large (max ${limit / 1024 / 1024} MB).`);
         router.post(url, { file }, {
             forceFormData: true,
             preserveScroll: true,
@@ -85,18 +87,18 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt }: 
                 )}
             </div>
             <div className="mt-2">
-                <input id={id} ref={input} type="file" accept={UPLOAD_TYPES.join(',')} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
+                <input id={id} ref={input} type="file" accept={uploads.mimes.join(',')} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
                 <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => input.current?.click()}>
                     <ImagePlus className="h-4 w-4" aria-hidden="true" /> {busy ? 'Uploading...' : src ? `Replace ${kind}` : `Upload ${kind}`}
                 </Button>
-                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, up to {UPLOAD_LIMITS[kind] / 1024 / 1024} MB. SVG is not supported.</p>
+                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, up to {(kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes) / 1024 / 1024} MB. SVG is not supported.</p>
                 <FieldError id={`${id}-err`} message={local ?? errors} />
             </div>
         </div>
     );
 }
 
-export default function Preview({ submission, draft, provenance, unmatched_categories, assets, options, urls, duplicate }: Props) {
+export default function Preview({ submission, draft, provenance, unmatched_categories, assets, options, uploads, urls, duplicate }: Props) {
     const [processing, setProcessing] = useState(false);
     const serverErrors = usePage().props.errors as Record<string, string>;
     const [lastUpload, setLastUpload] = useState<'logo' | 'screenshot' | null>(null);
@@ -338,8 +340,8 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                     <aside className="space-y-6" aria-label="Images and preview">
                         <Card>
                             <CardContent className="space-y-5 pt-5">
-                                <ImageUpload kind="logo" label="Logo" url={urls.logo} src={assets.logo_url} alt={`Logo for ${values.name || submission.domain}`} source={provenance.logo} errors={lastUpload === 'logo' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('logo')} />
-                                <ImageUpload kind="screenshot" label="Screenshot" url={urls.screenshot} src={assets.screenshot_url} alt={`Screenshot of ${submission.domain}`} source={provenance.screenshot} errors={lastUpload === 'screenshot' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('screenshot')} />
+                                <ImageUpload uploads={uploads} kind="logo" label="Logo" url={urls.logo} src={assets.logo_url} alt={`Logo for ${values.name || submission.domain}`} source={provenance.logo} errors={lastUpload === 'logo' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('logo')} />
+                                <ImageUpload uploads={uploads} kind="screenshot" label="Screenshot" url={urls.screenshot} src={assets.screenshot_url} alt={`Screenshot of ${submission.domain}`} source={provenance.screenshot} errors={lastUpload === 'screenshot' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('screenshot')} />
                             </CardContent>
                         </Card>
                         <Card aria-label="How your listing will look">

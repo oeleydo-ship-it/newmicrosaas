@@ -234,7 +234,7 @@ class SafeFetcher
         }
         foreach ($ips as $ip) {
             // E2E-only exception (never active outside local/testing): see FetchAllowList.
-            if (! $this->ipGuard->isPublic($ip) && ! FetchAllowList::permits($host)) {
+            if (! $this->ipGuard->isPublic($ip) && ! (FetchAllowList::permits($host) && $this->ipGuard->isPrivateLan($ip))) {
                 throw new UnsafeUrlException(
                     'Host resolves to a non-public address.',
                     $isRedirect ? 'redirect_to_private' : 'private_ip',

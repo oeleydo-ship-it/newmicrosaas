@@ -204,3 +204,32 @@ test('a failure while building the product rolls everything back', function () {
 
     expect(Product::count())->toBe(0)->and($s->fresh()->status)->toBe(SubmissionStatus::Ready)->and($s->fresh()->product_id)->toBeNull();
 });
+
+test('two users submitting the same host: one product, the second is refused as a duplicate', function () {
+    $a = roleUser('user');
+    $b = roleUser('user');
+    $sa = readySubmission($a, ['domain' => 'shared-host.example.com']);
+    $sb = readySubmission($b, ['domain' => 'shared-host.example.com']);
+
+    $this->actingAs($a)->post("/submissions/{$sa->id}/submit", editPayload())->assertRedirect();
+    $this->actingAs($b)->postJson("/submissions/{$sb->id}/submit", editPayload(['name' => 'Other Name']))->assertStatus(409);
+
+    expect(Product::count())->toBe(1)->and($sb->fresh()->status)->toBe(SubmissionStatus::Ready);
+});
+
+test('the per-host advisory lock is taken before the duplicate lookup, inside the transaction', function () {
+    $owner = roleUser('user');
+    $s = readySubmission($owner, ['domain' => 'locked.example.com']);
+    $log = [];
+    \Illuminate\Support\Facades\DB::listen(function ($q) use (&$log) {
+        $log[] = ['sql' => $q->sql, 'tx' => \Illuminate\Support\Facades\DB::transactionLevel(), 'bindings' => $q->bindings];
+    });
+
+    app(SubmitForReview::class)->handle($s, editPayload());
+
+    $lock = collect($log)->search(fn ($e) => str_contains($e['sql'], 'pg_advisory_xact_lock'));
+    $lookup = collect($log)->search(fn ($e) => str_contains($e['sql'], '"products"') && str_contains($e['sql'], 'website_host') && str_contains($e['sql'], 'select'));
+    expect($lock)->not->toBeFalse()->and($lookup)->not->toBeFalse()->and($lock)->toBeLessThan($lookup)
+        ->and($log[$lock]['tx'])->toBeGreaterThan(0)
+        ->and($log[$lock]['bindings'][0])->toBe('product-host:locked.example.com');
+});

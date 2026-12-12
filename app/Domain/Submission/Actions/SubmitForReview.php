@@ -64,6 +64,9 @@ class SubmitForReview
             } catch (UnsafeUrlException $e) {
                 throw ValidationException::withMessages(['submission' => $e->publicMessage()]);
             }
+            // Serialize same-host submissions across users: the lock is held until this transaction commits, so a
+            // concurrent submitter's duplicate check below runs after our product exists.
+            \App\Domain\Submission\HostLock::acquire($this->duplicates->hostKey($normalized->host) ?? $normalized->canonical);
             if ($existing = $this->duplicates->find($normalized)) {
                 throw new DuplicateListing($existing);
             }

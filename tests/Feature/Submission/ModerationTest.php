@@ -344,3 +344,44 @@ test('the rejection notification carries the moderator reason and links to the d
     $db = $owner->notifications()->sole();
     expect($db->data['kind'])->toBe('product_rejected')->and($db->data['reason'])->toBe('Not a product.')->and($db->data['url'])->toBe('/dashboard/submissions');
 });
+
+test('assets are still copied when the product was suspended before the queued job ran', function () {
+    $owner = roleUser('user');
+    Storage::disk('s3')->put('submissions/0/logo-cccc.webp', 'RIFFlogoWEBP');
+    $s = submittedListing($owner, ['assets' => [
+        'screenshots' => [], 'skipped' => [], 'chosen_logo' => ['kind' => 'logo', 'reason' => 'x'],
+        'images' => ['logo' => ['path' => 'submissions/0/logo-cccc.webp', 'width' => 1, 'height' => 1, 'bytes' => 1, 'mime' => 'image/webp', 'source_url' => null]],
+    ]]);
+    $product = Product::sole();
+    $product->update(['status' => ProductStatus::Suspended]);
+
+    PublishSubmissionAssets::dispatchSync($s->id);
+
+    $product->refresh();
+    expect($product->logo_path)->toStartWith("products/{$product->id}/logo-");
+    $this->get('/media/'.$product->logo_path)->assertNotFound(); // still not public while suspended
+    $product->update(['status' => ProductStatus::Published]);
+    $this->get('/media/'.$product->logo_path)->assertOk();
+});
+
+test('the admin product list marks a moderator\'s own submission so the UI hides approve/reject', function () {
+    $mod = roleUser('moderator');
+    submittedListing($mod);
+
+    $this->actingAs($mod)->get('/admin/products?status=pending')
+        ->assertInertia(fn (Assert $p) => $p->where('products.data.0.is_own_submission', true));
+    $this->actingAs(roleUser('moderator'))->get('/admin/products?status=pending')
+        ->assertInertia(fn (Assert $p) => $p->where('products.data.0.is_own_submission', false));
+});
+
+test('e2e:reset escapes LIKE wildcards in the allow-listed host', function () {
+    config(['security.fetch_allow_hosts' => ['fixture_e2e.example.com']]);
+    $keep = readySubmission(null, ['domain' => 'x.com']);
+    $keep->update(['normalized_url' => 'http://fixtureXe2e.example.com/full.html']);
+    $gone = readySubmission(null, ['domain' => 'x.com']);
+    $gone->update(['normalized_url' => 'http://fixture_e2e.example.com/full.html']);
+
+    $this->artisan('e2e:reset')->assertSuccessful();
+
+    expect(Submission::find($keep->id))->not->toBeNull()->and(Submission::find($gone->id))->toBeNull();
+});

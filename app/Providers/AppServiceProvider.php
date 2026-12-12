@@ -89,6 +89,14 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
+        // The e2e fetch allow-list must never survive outside local/testing with debug on (docs/SECURITY-SSRF.md).
+        if ((array) config('security.fetch_allow_hosts', []) !== [] && ! \App\Support\Security\FetchAllowList::active()) {
+            \Illuminate\Support\Facades\Log::critical('E2E_ALLOW_HOSTS is set outside the local/testing environment with debug on; ignoring it. Remove it from this environment.', [
+                'env' => app()->environment(),
+            ]);
+            config(['security.fetch_allow_hosts' => []]);
+        }
+
         DestructiveDbGuard::apply();
 
         Gate::policy(Product::class, ProductPolicy::class);

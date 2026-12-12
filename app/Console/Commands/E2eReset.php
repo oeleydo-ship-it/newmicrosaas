@@ -36,7 +36,8 @@ class E2eReset extends Command
             // submissions.domain is the registrable domain (example.com), so match on the normalized URL's host instead.
             $urlMatch = fn ($q) => $q->where(function ($w) use ($hosts) {
                 foreach ($hosts as $h) {
-                    $w->orWhere('normalized_url', 'like', "http://{$h}/%")->orWhere('normalized_url', 'like', "https://{$h}/%");
+                    $e = addcslashes($h, '%_\\');
+                    $w->orWhere('normalized_url', 'like', "http://{$e}/%")->orWhere('normalized_url', 'like', "https://{$e}/%");
                 }
             });
             $submissions = Submission::where($urlMatch)->get();

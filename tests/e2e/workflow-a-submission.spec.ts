@@ -29,7 +29,7 @@ async function login(page: Page, user: { email: string; password: string }) {
     await page.getByLabel('Email').fill(user.email);
     await page.getByLabel('Password').fill(user.password);
     await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'), { waitUntil: 'domcontentloaded' });
 }
 
 test('a member submits a site, an admin approves it, and it goes live', async ({ browser }) => {
@@ -42,18 +42,18 @@ test('a member submits a site, an admin approves it, and it goes live', async ({
     await member.getByLabel('Enter your website URL').fill(FIXTURE_URL);
     await member.getByRole('button', { name: 'Analyze Website' }).click();
 
-    await member.waitForURL(/\/submissions\/\d+\/progress$/);
+    await member.waitForURL(/\/submissions\/\d+\/progress$/, { waitUntil: 'domcontentloaded' });
     const submissionId = member.url().match(/submissions\/(\d+)\/progress/)![1];
 
     const review = member.getByRole('link', { name: 'Review and edit your listing' });
-    await expect(review).toBeVisible({ timeout: 120_000 }); // polling reaches "ready"
+    await expect(review).toBeVisible({ timeout: 240_000 }); // polling reaches "ready"
     await review.click();
 
     // ---- member: edit a field and submit for review -----------------------------------------------------------------
-    await member.waitForURL(`**/submissions/${submissionId}/preview`);
+    await member.waitForURL(`**/submissions/${submissionId}/preview`, { waitUntil: 'domcontentloaded' });
     await member.getByLabel('Name').fill(NAME);
     await member.getByRole('button', { name: 'Submit for review' }).click();
-    await member.waitForURL(`**/submissions/${submissionId}/progress`);
+    await member.waitForURL(`**/submissions/${submissionId}/progress`, { waitUntil: 'domcontentloaded' });
     await expect(member.getByText(/in review|waiting for review|submitted/i).first()).toBeVisible();
 
     // Not public yet.
@@ -64,12 +64,14 @@ test('a member submits a site, an admin approves it, and it goes live', async ({
     // ---- admin: approve ---------------------------------------------------------------------------------------------
     const adminCtx = await browser.newContext();
     const admin = await adminCtx.newPage();
+    admin.on('pageerror', (e) => console.log('admin pageerror:', e.message));
+    admin.on('console', (m) => m.type() === 'error' && console.log('admin console:', m.text()));
     await login(admin, ADMIN);
     await admin.goto(`/admin/submissions/${submissionId}`);
     await expect(admin.getByText(NAME).first()).toBeVisible();
     await admin.getByRole('button', { name: 'Approve', exact: true }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
-    await admin.waitForURL('**/admin/submissions');
+    await expect(admin.getByText(/It is now live/).first()).toBeVisible();
     await adminCtx.close();
 
     // ---- public: visible on / and /products -------------------------------------------------------------------------

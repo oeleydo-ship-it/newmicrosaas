@@ -2,7 +2,6 @@
 
 namespace App\Domain\Submission\Jobs;
 
-use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\ProductImage;
 use App\Domain\Extraction\Models\ExtractionResult;
 use App\Domain\Submission\Models\Submission;
@@ -30,7 +29,9 @@ class PublishSubmissionAssets implements ShouldQueue
     {
         $submission = Submission::query()->with('product')->find($this->submissionId);
         $product = $submission?->product;
-        if ($product === null || $product->status !== ProductStatus::Published) {
+        // Copy regardless of the product's current status (it may have been suspended in between): the media route only
+        // serves Published products, so a copy made for a suspended product stays private until it is published again.
+        if ($product === null) {
             return;
         }
 

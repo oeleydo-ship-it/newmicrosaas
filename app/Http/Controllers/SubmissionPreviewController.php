@@ -55,6 +55,11 @@ class SubmissionPreviewController extends Controller
                 'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
                 'pricing' => ListingSchema::PRICING_MODELS,
             ],
+            'uploads' => [
+                'logo_max_bytes' => (int) config('submission.uploads.logo_max_kb') * 1024,
+                'screenshot_max_bytes' => (int) config('submission.uploads.screenshot_max_kb') * 1024,
+                'mimes' => array_values((array) config('submission.uploads.mimes')),
+            ],
             'urls' => [
                 'submit' => route('submissions.submit', $submission, false),
                 'logo' => route('submissions.assets.upload', [$submission, 'logo'], false),

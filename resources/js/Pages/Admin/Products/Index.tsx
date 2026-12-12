@@ -19,6 +19,7 @@ interface Row {
     tagline: string | null;
     status: string;
     is_featured: boolean;
+    is_own_submission: boolean;
     published_at: string | null;
     updated_at: string | null;
 }
@@ -206,10 +207,10 @@ export default function Index({ products, filters, statuses, can }: Props) {
                                                     {r.status === 'published' && (
                                                         <DropdownMenuItem onSelect={() => window.open(`/products/${r.slug}`, '_blank', 'noopener')}>View public page</DropdownMenuItem>
                                                     )}
-                                                    {can.moderate && (r.status === 'pending' || r.status === 'draft') && (
+                                                    {can.moderate && !r.is_own_submission && (r.status === 'pending' || r.status === 'draft') && (
                                                         <DropdownMenuItem onSelect={() => open('approve', r)}>Approve</DropdownMenuItem>
                                                     )}
-                                                    {can.moderate && r.status === 'pending' && (
+                                                    {can.moderate && !r.is_own_submission && r.status === 'pending' && (
                                                         <DropdownMenuItem onSelect={() => open('reject', r)}>Reject...</DropdownMenuItem>
                                                     )}
                                                     {can.moderate && r.status === 'published' && (

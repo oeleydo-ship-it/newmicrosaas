@@ -40,7 +40,7 @@ class ProductController extends AdminController
         $q = trim((string) $request->query('q', ''));
 
         $products = Product::query()
-            ->select(['id', 'name', 'slug', 'tagline', 'status', 'is_featured', 'published_at', 'updated_at'])
+            ->select(['id', 'name', 'slug', 'tagline', 'status', 'is_featured', 'published_at', 'updated_at', 'submitted_by'])
             ->when($status, fn ($query) => $query->where('status', $status->value))
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%'.addcslashes(mb_substr($q, 0, 100), '%_\\').'%';
@@ -56,6 +56,8 @@ class ProductController extends AdminController
                 'tagline' => $p->tagline,
                 'status' => $p->status->value,
                 'is_featured' => $p->is_featured,
+                // Nobody decides on their own submission (403 server side); the UI hides the actions to match.
+                'is_own_submission' => $p->submitted_by !== null && $p->submitted_by === $request->user()->id,
                 'published_at' => $p->published_at?->toIso8601String(),
                 'updated_at' => $p->updated_at?->toIso8601String(),
             ]);

@@ -151,9 +151,14 @@ SafeFetcher would normally refuse (`private_ip`). A narrow exception exists, and
 
 - `config('security.fetch_allow_hosts')` is built from the env var `E2E_ALLOW_HOSTS` (comma separated, exact hostnames).
 - `App\Support\Security\FetchAllowList::permits($host)` is true ONLY when the app environment is `local` or `testing`
-  AND the host is in that list (exact, case-insensitive match; no wildcards or suffixes). In every other environment
+  AND `app.debug` is on AND the host is in that list (exact, case-insensitive match; no wildcards or suffixes). In every other environment
   (production, staging, anything else) the list is ignored whatever the env var says; `tests/Unit/Security/FetchAllowListTest.php`
   asserts this.
+- Even then the host may resolve ONLY to RFC1918 (10/8, 172.16/12, 192.168/16) or IPv6 unique-local (fc00::/7) addresses
+  (`IpGuard::isPrivateLan`). Loopback, link-local, cloud metadata, CGNAT, 0/8, multicast, reserved and IPv4-mapped IPv6
+  stay refused.
+- At boot, a non-empty list outside local/testing (or with debug off) is logged at CRITICAL level and cleared.
+- docker-compose passes `E2E_ALLOW_HOSTS` only to the `app` and `queue` containers, empty by default.
 - It skips only the "resolves to a public address" check. URL normalization (scheme, port 80/443, blocked suffixes, IP
   literals), DNS pinning, per-hop redirect checks (a redirect to a different private host is still refused), size and
   time caps all still apply, and the default is an empty list. SafeFetcher itself is not otherwise loosened.

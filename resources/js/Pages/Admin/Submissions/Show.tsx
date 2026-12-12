@@ -178,7 +178,7 @@ export default function SubmissionShow({ submission, product, suggested, provena
                                     <Button variant="destructive" onClick={() => { setErrors({}); setRejecting(true); }} disabled={busy}>Reject...</Button>
                                 </div>
                             )}
-                            {submission.status === 'approved' && <Button asChild variant="secondary"><Link href={`/products/${product.slug}`}>View live listing</Link></Button>}
+                            {submission.status === 'approved' && product.status === 'published' && <Button asChild variant="secondary"><Link href={`/products/${product.slug}`}>View live listing</Link></Button>}
                         </CardContent>
                     </Card>
                     <Card>

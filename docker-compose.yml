@@ -11,9 +11,6 @@ x-php: &php
     - .:/var/www/html
     - vendor:/var/www/html/vendor
     - node_modules_php:/var/www/html/node_modules
-  # E2E_ALLOW_HOSTS / AI_DRIVER / SCREENSHOT_DRIVER come from the host .env (or shell) for `npm run test:e2e`; see docs/E2E.md.
-  environment:
-    E2E_ALLOW_HOSTS: ${E2E_ALLOW_HOSTS:-}
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -23,6 +20,9 @@ services:
   app:
     <<: *php
     container_name: aidirectory-app
+    # E2E_ALLOW_HOSTS is passed ONLY to the containers that fetch or serve the e2e flow (app, queue); empty by default.
+    environment:
+      E2E_ALLOW_HOSTS: ${E2E_ALLOW_HOSTS:-}
     ports:
       - "127.0.0.1:${FORWARD_APP_PORT:-8000}:8000"
     healthcheck:
@@ -37,6 +37,8 @@ services:
   queue:
     <<: *php
     container_name: aidirectory-queue
+    environment:
+      E2E_ALLOW_HOSTS: ${E2E_ALLOW_HOSTS:-}
     # The only PHP container that talks to the screenshot service (extraction jobs run here), so it is the only one on screenshot_api.
     networks: [default, screenshot_api]
     command: >
