@@ -12,5 +12,6 @@ Artisan::command('inspire', function () {
 Schedule::command('community:reconcile-votes')->dailyAt('03:30')->onOneServer()->withoutOverlapping();
 Schedule::command('community:recalc-ratings')->dailyAt('03:45')->onOneServer()->withoutOverlapping();
 Schedule::command('launches:activate')->everyMinute()->onOneServer()->withoutOverlapping();
+Schedule::command('launches:finalize-daily')->hourly()->onOneServer()->withoutOverlapping();
 // Trending scores are decayed over time, so they are recomputed on a timer (queued; never in a request).
 Schedule::job(new \App\Domain\Discovery\Jobs\RecomputeTrending)->everyTenMinutes()->onOneServer();
