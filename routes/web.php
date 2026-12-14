@@ -103,6 +103,7 @@ Route::middleware(['auth', 'verified'])->prefix('owner/launches')->name('owner.l
 });
 
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search');
+Route::post('/search/ai', [SearchController::class, 'aiSearch'])->middleware('throttle:ai-search')->name('search.ai');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:search-suggest')->name('search.suggest');
 Route::middleware(['auth', 'throttle:search-recent'])->group(function () {
     Route::get('/search/recent', [SearchController::class, 'recent'])->name('search.recent');

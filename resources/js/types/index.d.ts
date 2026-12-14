@@ -17,5 +17,6 @@ export type PageProps<
         username?: string | null;
     };
     flash?: { newsletter?: string | null };
+    features?: { ai_search?: boolean };
     ziggy: Config & { location: string };
 };

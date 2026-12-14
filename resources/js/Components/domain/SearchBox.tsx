@@ -3,7 +3,7 @@ import { Button } from '@/Components/ui/Button';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 import { router, usePage } from '@inertiajs/react';
-import { Clock, Search } from 'lucide-react';
+import { Clock, Search, Sparkles } from 'lucide-react';
 import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 interface Suggestion {
@@ -48,8 +48,9 @@ export function SearchBox({
     submitLabel?: string;
     className?: string;
 }) {
-    const { auth } = usePage<PageProps>().props;
+    const { auth, features } = usePage<PageProps>().props;
     const loggedIn = !!auth?.user;
+    const aiSearchEnabled = features?.ai_search ?? false;
     const uid = useId();
     const listId = `${uid}-list`;
     const inputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +59,8 @@ export function SearchBox({
     const [active, setActive] = useState(-1);
     const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
     const [recent, setRecent] = useState<string[]>([]);
+    const [aiMode, setAiMode] = useState(false);
+    const [aiBusy, setAiBusy] = useState(false);
     const trimmed = value.trim();
 
     // Debounced suggestions; each new keystroke aborts the previous in-flight request.
@@ -112,6 +115,34 @@ export function SearchBox({
     const go = (term: string) => {
         setOpen(false);
         setActive(-1);
+        if (aiMode && aiSearchEnabled && term.length >= MIN_CHARS) {
+            if (aiBusy) return;
+            setAiBusy(true);
+            const match = typeof document !== 'undefined' ? document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/) : null;
+            const xsrf = match ? decodeURIComponent(match[1]) : '';
+            fetch('/search/ai', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': xsrf,
+                },
+                body: JSON.stringify({ query: term }),
+            })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data: { search_url?: string } | null) => {
+                    if (data?.search_url) {
+                        router.visit(data.search_url);
+                    } else {
+                        router.get('/search', { q: term });
+                    }
+                })
+                .catch(() => router.get('/search', { q: term }))
+                .finally(() => setAiBusy(false));
+            return;
+        }
         router.get('/search', term === '' ? {} : { q: term });
     };
 
@@ -184,7 +215,7 @@ export function SearchBox({
                     aria-activedescendant={expanded && active >= 0 ? options[active]?.id : undefined}
                     maxLength={100}
                     value={value}
-                    placeholder={placeholder}
+                    placeholder={aiMode ? 'Ask AI (e.g. free open source writing tool)...' : placeholder}
                     onChange={(e) => {
                         setValue(e.target.value);
                         setOpen(true);
@@ -196,10 +227,29 @@ export function SearchBox({
                     }}
                     onKeyDown={onKeyDown}
                     className={cn(
-                        'w-full rounded-md border border-border bg-surface pl-9 pr-3 text-foreground placeholder:text-muted-foreground',
+                        'w-full rounded-md border border-border bg-surface pl-9 text-foreground placeholder:text-muted-foreground',
+                        aiSearchEnabled ? 'pr-16' : 'pr-3',
                         sizes[variant],
                     )}
                 />
+                {aiSearchEnabled && (
+                    <button
+                        type="button"
+                        onClick={() => setAiMode((v) => !v)}
+                        aria-pressed={aiMode}
+                        aria-label="Toggle AI search"
+                        title={aiMode ? 'AI natural-language search enabled' : 'Enable AI natural-language search'}
+                        className={cn(
+                            'absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors',
+                            aiMode
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>AI</span>
+                    </button>
+                )}
                 </div>
                 {submitLabel && (
                     <Button type="submit" size="lg" className={sizes[variant]}>

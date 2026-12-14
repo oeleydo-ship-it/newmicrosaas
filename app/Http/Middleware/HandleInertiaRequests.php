@@ -46,6 +46,9 @@ class HandleInertiaRequests extends Middleware
             ],
             // Only keys explicitly flagged public; secrets can never reach here.
             'settings' => fn () => app(Settings::class)->allPublic(),
+            'features' => [
+                'ai_search' => fn () => \App\Domain\Search\Services\AiSearchService::isEnabled(),
+            ],
             'ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),

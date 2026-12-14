@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
+use App\Domain\Search\Services\AiSearchService;
 use App\Domain\Search\Services\Highlighter;
 use App\Domain\Search\Services\ProductSearch;
 use App\Domain\Search\Services\SearchLogger;
@@ -98,5 +99,21 @@ class SearchController extends Controller
         SearchLogger::clearRecent($request->user()->id);
 
         return $request->expectsJson() ? response()->json(['recent' => []]) : back();
+    }
+
+    public function aiSearch(Request $request, AiSearchService $aiSearch): JsonResponse
+    {
+        if (! AiSearchService::isEnabled()) {
+            return response()->json(['message' => 'AI search is disabled.'], 404);
+        }
+
+        $validated = $request->validate([
+            'query' => ['required', 'string', 'min:2', 'max:200'],
+            'page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        return response()->json(
+            $aiSearch->search($validated['query'], $request->user(), (int) ($validated['page'] ?? 1)),
+        );
     }
 }

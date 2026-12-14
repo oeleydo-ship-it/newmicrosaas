@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\AiClient;
+use App\Contracts\AiSearchTranslator;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
@@ -19,6 +20,8 @@ use App\Domain\Identity\Models\Role;
 use App\Domain\Submission\Models\Submission;
 use App\Infrastructure\FakeAiClient;
 use App\Infrastructure\OpenAiClient;
+use App\Infrastructure\FakeAiSearchTranslator;
+use App\Infrastructure\OpenAiSearchTranslator;
 use App\Models\User;
 use App\Policies\CategoryPolicy;
 use App\Policies\ProductPolicy;
@@ -52,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Extraction (docs/EXTRACTION.md). The AI driver is resolved lazily by the pipeline, inside its error handling,
         // so a misconfiguration becomes a clean `ai_not_configured` failure instead of a crash.
+        $this->app->bind(AiSearchTranslator::class, fn ($app) => match (config('ai.driver')) { 'openai' => $app->make(OpenAiSearchTranslator::class), 'fake' => $app->make(FakeAiSearchTranslator::class), default => throw new AiNotConfiguredException('Unknown or missing ai.driver (set AI_DRIVER to openai).') });
         $this->app->bind(AiClient::class, function ($app) {
             return match (config('ai.driver')) {
                 'openai' => $app->make(OpenAiClient::class),
@@ -130,6 +134,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('dashboard-write', fn (Request $r) => Limit::perMinute(30)->by('dashboard-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('launch-write', fn (Request $r) => Limit::perMinute(20)->by('launch-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
+        RateLimiter::for('ai-search', fn (Request $r) => Limit::perMinute(10)->by('ai-search:'.$key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
 
