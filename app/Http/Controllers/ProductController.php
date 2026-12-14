@@ -10,6 +10,7 @@ use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
 use App\Domain\Catalog\Services\HomeFeed;
 use App\Domain\Community\Services\ReviewListing;
+use App\Domain\Identity\Services\PublicIdentity;
 use App\Domain\Community\Services\ViewerVotes;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -74,6 +75,7 @@ class ProductController extends Controller
             'product' => [
                 ...ProductCardPresenter::card($product),
                 'viewer_voted' => isset(ViewerVotes::votedAmong($request->user(), [$product->id])[$product->id]),
+                'viewer_bookmarked' => isset(ViewerVotes::bookmarkedAmong($request->user(), [$product->id])[$product->id]),
                 'description' => $product->description,
                 'product_type' => $product->product_type,
                 'published_at' => $product->published_at?->toIso8601String(),
@@ -90,7 +92,7 @@ class ProductController extends Controller
                     ->filter(fn ($l) => ProductCardPresenter::safeUrl($l->url) !== null)
                     ->map(fn ($l) => ['id' => $l->id, 'label' => $l->label, 'url' => $l->url, 'type' => $l->type])
                     ->values()->all(),
-                'owner' => $username ? ['username' => $username] : null,
+                'owner' => $username ? ['username' => $username, 'name' => PublicIdentity::name($product->owner)] : null,
             ],
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
             'seo' => ['canonical' => url('/products/'.$product->slug), 'noindex' => false],

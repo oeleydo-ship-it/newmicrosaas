@@ -6,6 +6,10 @@ export interface SidebarItem {
     label: string;
     href: string;
     icon?: ReactNode;
+    /** Small count shown after the label (e.g. unread notifications); hidden when 0. */
+    badge?: number;
+    /** Other paths that should highlight this item. */
+    also?: string[];
 }
 
 /** Responsive sidebar + content: sidebar collapses to a horizontal scroller on mobile. */
@@ -19,7 +23,7 @@ export function SidebarShell({ title, items, children }: { title: string; items:
                 <h2 className="mb-2 hidden px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:block">{title}</h2>
                 <ul className="flex gap-1 overflow-x-auto lg:flex-col">
                     {items.map((item) => {
-                        const active = path === item.href;
+                        const active = path === item.href || (item.also ?? []).includes(path);
                         return (
                             <li key={item.href}>
                                 <Link
@@ -32,6 +36,12 @@ export function SidebarShell({ title, items, children }: { title: string; items:
                                 >
                                     {item.icon}
                                     {item.label}
+                                    {item.badge ? (
+                                        <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                                            {item.badge}
+                                            <span className="sr-only"> unread</span>
+                                        </span>
+                                    ) : null}
                                 </Link>
                             </li>
                         );

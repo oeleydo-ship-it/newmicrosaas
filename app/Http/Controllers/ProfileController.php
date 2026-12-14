@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Identity\Actions\DeleteUserAccount;
+use App\Domain\Identity\Actions\ProvisionNewUser;
+use App\Http\Controllers\Dashboard\SettingsController;
 use App\Http\Requests\ProfileUpdateRequest;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use Inertia\Inertia;
 use Inertia\Response;
 
 class ProfileController extends Controller
@@ -18,10 +19,8 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
-        return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-            'status' => session('status'),
-        ]);
+        // /profile and /dashboard/settings are the same page (account lives here, the rest in SettingsController).
+        return app(SettingsController::class)->edit($request, app(ProvisionNewUser::class));
     }
 
     /**
@@ -43,7 +42,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, DeleteUserAccount $delete): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
@@ -53,7 +52,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        $delete->handle($user); // anonymises reviews, removes votes/bookmarks/notifications (docs/COMMUNITY.md)
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

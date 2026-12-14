@@ -101,6 +101,7 @@ class AppServiceProvider extends ServiceProvider
 
         \App\Domain\Community\Services\MergeProductVotes::register();
         \App\Domain\Community\Services\MergeProductReviews::register();
+        \App\Domain\Community\Services\MergeProductBookmarks::register();
 
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(Category::class, CategoryPolicy::class);
@@ -122,6 +123,9 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(30)->by('review-create:ip:'.$r->ip()),
         ]);
         RateLimiter::for('review', fn (Request $r) => Limit::perMinute(60)->by('review:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        // Bookmarks: cheap, idempotent writes; 60/min per user. Dashboard writes (settings, notification reads) 30/min.
+        RateLimiter::for('bookmark', fn (Request $r) => Limit::perMinute(60)->by('bookmark:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('dashboard-write', fn (Request $r) => Limit::perMinute(30)->by('dashboard-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));

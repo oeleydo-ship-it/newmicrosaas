@@ -1,8 +1,10 @@
-# End-to-end test (Workflow A)
+# End-to-end tests (Workflows A–C)
 
-`tests/e2e/workflow-a-submission.spec.ts` drives a real browser through the whole submission flow: a verified member
-submits a URL, watches extraction reach "ready", edits the name, submits for review; an admin approves it; the product
-appears on `/` and `/products`. It runs against the local Docker dev stack.
+- **Workflow A (`tests/e2e/workflow-a-submission.spec.ts`):** a verified member submits a URL, watches extraction reach "ready", edits the name, submits for review; an admin approves it; the product appears on `/` and `/products`.
+- **Workflow B (`tests/e2e/workflow-b-voting-bookmarks.spec.ts`):** a member upvotes a published product, verifies persistence across reload, toggles it off, bookmarks the product, sees it in `/dashboard/bookmarks`, verifies another user cannot see the bookmark, and removes it.
+- **Workflow C (`tests/e2e/workflow-c-reviews-profiles.spec.ts`):** a member posts a 5-star review on an owned product; the owner receives an in-app notification and posts an owner response; the member receives the response notification, marks notifications read, updates their public profile, verifies `/u/{username}` as a guest, then toggles the profile to private and verifies bio/reviews are hidden from guests.
+
+All specs run against the local Docker dev stack. Workflows B and C seed their fixture via `php artisan e2e:seed-community` (`owner@example.test` / `E2E_OWNER_PASSWORD`, product slug `e2e-community-product`).
 
 ## One-time setup
 
@@ -27,6 +29,7 @@ appears on `/` and `/products`. It runs against the local Docker dev stack.
 npm run test:e2e
 ```
 
-The base URL defaults to `http://localhost:8010` (`FORWARD_APP_PORT`); override with `E2E_BASE_URL`. The spec first
+The base URL defaults to `http://localhost:8010` (`FORWARD_APP_PORT`); override with `E2E_BASE_URL`. Workflow A first
 runs `php artisan e2e:reset`, which deletes the products and submissions for the fixture host (local/testing only), so
-it can be re-run. Passwords default to the DevSeeder ones; override with `E2E_MEMBER_PASSWORD` / `E2E_ADMIN_PASSWORD`.
+it can be re-run; Workflows B and C run `php artisan e2e:seed-community`. Passwords default to the DevSeeder ones;
+override with `E2E_MEMBER_PASSWORD` / `E2E_OWNER_PASSWORD` / `E2E_ADMIN_PASSWORD`.

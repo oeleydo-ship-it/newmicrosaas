@@ -2,6 +2,7 @@
 
 namespace App\Domain\Submission\Actions;
 
+use App\Domain\Community\Services\Notifier;
 use App\Domain\Catalog\Actions\RejectProduct;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Submission\Enums\SubmissionStatus;
@@ -40,7 +41,7 @@ class RejectSubmission
                 'status' => SubmissionStatus::Rejected, 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'rejection_reason' => trim($reason),
             ])->save();
 
-            $locked->user->notify(new ProductRejected($locked->id, $product->name, trim($reason)));
+            Notifier::send($locked->user, new ProductRejected($locked->id, $product->name, trim($reason)), 'submission:'.$locked->id);
 
             return new ModerationOutcome($product, true);
         });

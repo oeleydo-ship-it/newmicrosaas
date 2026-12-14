@@ -2,6 +2,7 @@
 
 namespace App\Domain\Submission\Actions;
 
+use App\Domain\Community\Services\Notifier;
 use App\Domain\Catalog\Actions\ApproveProduct;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Submission\Enums\SubmissionStatus;
@@ -49,7 +50,7 @@ class ApproveSubmission
                 'status' => SubmissionStatus::Approved, 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'rejection_reason' => null,
             ])->save();
 
-            $locked->user->notify(ProductApproved::for($product));
+            Notifier::send($locked->user, ProductApproved::for($product), 'product:'.$product->id);
             PublishSubmissionAssets::dispatch($locked->id)->afterCommit();
 
             return new ModerationOutcome($product, true);

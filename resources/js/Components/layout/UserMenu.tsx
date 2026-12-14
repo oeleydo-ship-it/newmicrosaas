@@ -7,11 +7,13 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/Components/ui/DropdownMenu';
-import { User } from '@/types';
-import { Link } from '@inertiajs/react';
+import { PageProps, User } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 
 export function UserMenu({ user }: { user: User }) {
+    const { auth } = usePage<PageProps>().props;
+    const unread = auth?.unread_notifications ?? 0;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -32,7 +34,18 @@ export function UserMenu({ user }: { user: User }) {
                     <Link href="/dashboard/submissions">My submissions</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                    <Link href={route('profile.edit')}>Profile</Link>
+                    <Link href="/dashboard/bookmarks">Bookmarks</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/notifications">{unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}</Link>
+                </DropdownMenuItem>
+                {auth?.username && (
+                    <DropdownMenuItem asChild>
+                        <Link href={`/u/${auth.username}`}>Public profile</Link>
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                    <Link href="/dashboard/settings">Settings</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>

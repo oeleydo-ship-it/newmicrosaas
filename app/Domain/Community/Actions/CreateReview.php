@@ -5,7 +5,9 @@ namespace App\Domain\Community\Actions;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Community\Models\Review;
+use App\Domain\Community\Services\Notifier;
 use App\Models\User;
+use App\Notifications\ReviewReceived;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -40,6 +42,12 @@ class CreateReview
                 ]);
 
                 $this->recalc->handle($locked->id);
+
+                // Tell the verified owner (once per review; queued after commit). Owners cannot review, so never self.
+                $owner = $locked->owner_id !== null && $locked->owner_id !== $user->id ? $locked->owner : null;
+                if ($owner) {
+                    Notifier::send($owner, new ReviewReceived($review->id, $locked->id, $locked->name, $locked->slug, $review->rating), 'review:'.$review->id);
+                }
 
                 return $review;
             });

@@ -29,4 +29,27 @@ return [
         'response_max' => 2000,
         'per_page' => 10,
     ],
+
+    /*
+     * Notification types. The in-app (database) notification is always created; label/description are shown on the
+     * Settings page where the user chooses whether to ALSO receive an email (default: yes).
+     */
+    'notifications' => [
+        'types' => [
+            'product_approved' => ['label' => 'Listing approved', 'description' => 'A moderator approved a product you submitted.'],
+            'product_rejected' => ['label' => 'Listing not accepted', 'description' => 'A moderator did not accept a product you submitted.'],
+            'review_received' => ['label' => 'New review on your product', 'description' => 'Someone reviewed a product you own.'],
+            'review_response' => ['label' => 'Owner response to your review', 'description' => 'The owner of a product responded to your review.'],
+        ],
+        'per_page' => 15,
+    ],
+
+    /* Public profiles (/u/{username}). */
+    'profile' => [
+        'username_min' => 3,
+        'username_max' => 30,
+        'display_name_max' => 60,
+        'bio_max' => 500,
+        'reviews_per_page' => 10,
+    ],
 ];

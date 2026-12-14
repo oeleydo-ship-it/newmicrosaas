@@ -21,6 +21,7 @@ export interface ReviewItemData {
     created_at: string | null;
     edited_at: string | null;
     author: string;
+    author_username?: string | null;
     mine: boolean;
     viewer_helpful: boolean;
     owner_response: { body: string; responded_at: string | null } | null;
@@ -255,7 +256,7 @@ function ReviewItem({ review, authed, minBody, slug, mine = false }: { review: R
                 {review.title && <h3 className="font-semibold">{review.title}</h3>}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-                {mine ? 'You' : review.author} · {date(review.created_at)}
+                {mine ? 'You' : review.author_username ? <Link href={`/u/${review.author_username}`} className="hover:underline">{review.author}</Link> : review.author} · {date(review.created_at)}
                 {review.edited_at && ' · edited'}
             </p>
             {review.hidden && (

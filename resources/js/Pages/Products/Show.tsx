@@ -1,5 +1,6 @@
 import { label } from '@/Components/domain/FilterSidebar';
 import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
+import { BookmarkButton } from '@/Components/domain/BookmarkButton';
 import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
@@ -20,7 +21,8 @@ interface ProductDetail extends ProductCardData {
     features: { id: number; title: string; description: string | null }[];
     images: { id: number; url: string | null; alt: string | null }[];
     links: { id: number; label: string; url: string; type: string | null }[];
-    owner: { username: string } | null;
+    owner: { username: string; name: string } | null;
+    viewer_bookmarked?: boolean;
 }
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : null);
@@ -109,7 +111,7 @@ export default function Show({ product, similar, seo, structured_data, reviews, 
                             </span>
                         </div>
                     </div>
-                    {/* Bookmark arrives with the engagement task; nothing non-functional is rendered here. */}
+                    <BookmarkButton slug={product.slug} bookmarked={product.viewer_bookmarked} size="lg" />
                     <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} size="lg" />
                     {product.website_url && (
                         <Button asChild size="lg">
@@ -212,7 +214,7 @@ export default function Show({ product, similar, seo, structured_data, reviews, 
                                         <span className="text-muted-foreground">Not provided</span>
                                     )}
                                 </Row>
-                                <Row term="Owner">{product.owner ? product.owner.username : <span className="text-muted-foreground">Not listed</span>}</Row>
+                                <Row term="Owner">{product.owner ? <Link href={`/u/${product.owner.username}`} className="text-primary hover:underline">{product.owner.name}</Link> : <span className="text-muted-foreground">Not listed</span>}</Row>
                                 <Row term="Date added">{date(product.created_at) ?? 'Unknown'}</Row>
                                 <Row term="Launch date">{date(product.published_at) ?? 'Unknown'}</Row>
                                 <Row term="Pricing model">{pricing}</Row>

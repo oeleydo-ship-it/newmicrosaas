@@ -4,6 +4,7 @@ namespace App\Domain\Community\Services;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Community\Models\Review;
+use App\Domain\Identity\Services\PublicIdentity;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -66,8 +67,6 @@ class ReviewListing
     /** @return array<string, mixed> */
     public static function present(Review $r, ?User $viewer, bool $viewerHelpful): array
     {
-        $name = $r->user?->profile?->username ?? $r->user?->name ?? 'Former member';
-
         return [
             'id' => $r->id,
             'rating' => $r->rating,
@@ -76,7 +75,9 @@ class ReviewListing
             'helpful_count' => $r->helpful_count,
             'created_at' => $r->created_at?->toIso8601String(),
             'edited_at' => $r->edited_at?->toIso8601String(),
-            'author' => $name,
+            // One public name everywhere (PublicIdentity); never users.name. Anonymised reviews read "Deleted user".
+            'author' => PublicIdentity::name($r->user),
+            'author_username' => PublicIdentity::username($r->user),
             'mine' => $viewer !== null && $viewer->id === $r->user_id,
             'viewer_helpful' => $viewerHelpful,
             'owner_response' => $r->owner_response !== null ? ['body' => $r->owner_response, 'responded_at' => $r->owner_responded_at?->toIso8601String()] : null,

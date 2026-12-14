@@ -23,6 +23,15 @@ class ProvisionNewUser
         });
     }
 
+    /** The user's profile, created with a generated unique username when an older account has none. */
+    public function profileFor(User $user): Profile
+    {
+        $profile = $user->profile ?? $user->profile()->create(['username' => $this->uniqueUsername($user)]);
+        $user->setRelation('profile', $profile); // a cached null from an earlier access must not survive
+
+        return $profile;
+    }
+
     private function uniqueUsername(User $user): string
     {
         $base = Str::of($user->name)->slug('_')->limit(24, '')->toString() ?: 'user';

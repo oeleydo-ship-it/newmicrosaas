@@ -36,6 +36,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
                 'is_admin' => fn () => (bool) $request->user()?->hasAnyRole(['admin', 'super_admin']),
+                // Lazy: only evaluated for signed-in users (nav bell and the link to the public profile).
+                'unread_notifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
+                'username' => fn () => $request->user()?->profile?->username,
             ],
             'flash' => [
                 'newsletter' => fn () => $request->session()->get('newsletter'),

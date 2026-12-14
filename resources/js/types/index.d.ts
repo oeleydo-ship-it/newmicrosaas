@@ -12,6 +12,9 @@ export type PageProps<
 > = T & {
     auth: {
         user: User;
+        is_admin?: boolean;
+        unread_notifications?: number;
+        username?: string | null;
     };
     flash?: { newsletter?: string | null };
     ziggy: Config & { location: string };

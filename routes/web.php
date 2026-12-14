@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\Dashboard;
+use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ProductController;
@@ -20,6 +23,10 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::middleware(['auth', 'throttle:vote'])->group(function () {
     Route::post('/products/{slug}/vote', [VoteController::class, 'store'])->name('products.vote');
     Route::delete('/products/{slug}/vote', [VoteController::class, 'destroy'])->name('products.unvote');
+});
+Route::middleware(['auth', 'throttle:bookmark'])->group(function () {
+    Route::post('/products/{slug}/bookmark', [BookmarkController::class, 'store'])->name('products.bookmark');
+    Route::delete('/products/{slug}/bookmark', [BookmarkController::class, 'destroy'])->name('products.unbookmark');
 });
 // Reviews: reading is public (on the product page); every write needs a verified account.
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -53,9 +60,10 @@ Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'sho
 // CSRF-exempt (bootstrap/app.php) for RFC 8058 List-Unsubscribe-Post; the 64-char token is the credential.
 Route::post('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->middleware('throttle:20,1')->name('newsletter.unsubscribe');
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', Dashboard\OverviewController::class)->middleware(['auth', 'verified'])->name('dashboard');
+
+// Public profiles. Reading is public; what a profile shows depends on its privacy switch (UserProfileController).
+Route::get('/u/{username}', [UserProfileController::class, 'show'])->name('users.show');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -126,7 +134,19 @@ Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->pre
 
 Route::middleware(['auth', 'verified'])->prefix('dashboard')->group(function () {
     Route::get('/submissions', [SubmissionController::class, 'mine'])->name('dashboard.submissions');
+    Route::get('/reviews', [Dashboard\ReviewsController::class, 'index'])->name('dashboard.reviews');
+    Route::get('/bookmarks', [Dashboard\BookmarksController::class, 'index'])->name('dashboard.bookmarks');
+    Route::get('/notifications', [Dashboard\NotificationsController::class, 'index'])->name('dashboard.notifications');
+    Route::middleware('throttle:dashboard-write')->group(function () {
+        Route::post('/notifications/read', [Dashboard\NotificationsController::class, 'readAll'])->name('dashboard.notifications.read-all');
+        Route::post('/notifications/{id}/read', [Dashboard\NotificationsController::class, 'read'])->name('dashboard.notifications.read');
+        Route::put('/settings/profile', [Dashboard\SettingsController::class, 'updateProfile'])->name('dashboard.settings.profile');
+        Route::put('/settings/notifications', [Dashboard\SettingsController::class, 'updateNotifications'])->name('dashboard.settings.notifications');
+    });
 });
+
+// Settings: same page as /profile (account, password, deletion), also reachable for users who have not verified their email.
+Route::middleware('auth')->get('/dashboard/settings', [ProfileController::class, 'edit'])->name('dashboard.settings');
 
 Route::get('/moderation', Admin\ModerationController::class)
     ->middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])

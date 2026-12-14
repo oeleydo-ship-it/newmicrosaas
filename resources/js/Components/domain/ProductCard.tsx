@@ -1,3 +1,4 @@
+import { BookmarkButton } from '@/Components/domain/BookmarkButton';
 import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Highlight, HighlightRange } from '@/Components/domain/Highlight';
 import { Badge } from '@/Components/ui/Badge';
@@ -14,6 +15,7 @@ export interface ProductCardData {
     pricing_model: string | null;
     votes_count: number;
     viewer_voted?: boolean;
+    viewer_bookmarked?: boolean;
     rating_avg: number | null;
     reviews_count: number;
     is_featured: boolean;
@@ -68,6 +70,7 @@ export function ProductCard({ product, highlight }: { product: ProductCardData; 
                         </span>
                     )}
                     {product.reviews_count > 0 && <span>({product.reviews_count})</span>}
+                    <BookmarkButton slug={product.slug} bookmarked={product.viewer_bookmarked} />
                     <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} />
                 </span>
             </div>
