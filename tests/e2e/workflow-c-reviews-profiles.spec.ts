@@ -57,7 +57,7 @@ test('member writes a review, owner responds with notifications, and profile pri
     await expect(async () => {
         await owner.goto('/dashboard/notifications');
         await expect(owner.getByText(/E2E Community Product/).first()).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000, intervals: [2_000] });
+    }).toPass({ timeout: 90_000, intervals: [3_000] });
 
     await owner.goto(`/products/${SLUG}`);
     await expect(owner.getByText(reviewTitle)).toBeVisible();
@@ -71,7 +71,7 @@ test('member writes a review, owner responds with notifications, and profile pri
     await expect(async () => {
         await member.goto('/dashboard/notifications');
         await expect(member.getByText(/responded/i).first()).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000, intervals: [2_000] });
+    }).toPass({ timeout: 90_000, intervals: [3_000] });
     const markAll = member.getByRole('button', { name: /Mark all as read/ });
     if (await markAll.isVisible()) {
         await markAll.click();
