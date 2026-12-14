@@ -5,7 +5,10 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\Dashboard;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\LaunchBadgeController;
+use App\Http\Controllers\LaunchCommentController;
 use App\Http\Controllers\LaunchController;
+use App\Http\Controllers\LaunchVoteController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\Owner;
 use App\Http\Controllers\ProductController;
@@ -47,9 +50,23 @@ Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaContro
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
 
-// Launches: public hub and detail pages; verified product owners schedule/manage under /owner/launches.
+// Launches: public hub, detail pages, finalized award badges, launch voting and discussion comments.
 Route::get('/launches', [LaunchController::class, 'index'])->name('launches.index');
 Route::get('/launches/{slug}', [LaunchController::class, 'show'])->name('launches.show');
+Route::get('/badges/{launch}.svg', [LaunchBadgeController::class, 'show'])->name('badges.show');
+
+Route::middleware(['auth', 'throttle:vote'])->group(function () {
+    Route::post('/launches/{slug}/vote', [LaunchVoteController::class, 'store'])->name('launches.vote');
+    Route::delete('/launches/{slug}/vote', [LaunchVoteController::class, 'destroy'])->name('launches.unvote');
+});
+
+Route::middleware(['auth', 'verified', 'throttle:review'])->group(function () {
+    Route::post('/launches/{slug}/comments', [LaunchCommentController::class, 'store'])->name('launch-comments.store');
+    Route::delete('/launch-comments/{comment}', [LaunchCommentController::class, 'destroy'])->name('launch-comments.destroy');
+    Route::post('/launch-comments/{comment}/like', [LaunchCommentController::class, 'like'])->name('launch-comments.like');
+    Route::delete('/launch-comments/{comment}/like', [LaunchCommentController::class, 'unlike'])->name('launch-comments.unlike');
+    Route::post('/launch-comments/{comment}/report', [LaunchCommentController::class, 'report'])->name('launch-comments.report');
+});
 
 Route::middleware(['auth', 'verified'])->prefix('owner/launches')->name('owner.launches.')->group(function () {
     Route::get('/', [Owner\LaunchController::class, 'index'])->name('index');

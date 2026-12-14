@@ -18,9 +18,17 @@ Product launches are separate entities from product listings (`launches`, `launc
 - Scheduled every minute via `php artisan launches:activate` in `routes/console.php` (`onOneServer()->withoutOverlapping()`).
 
 ## Routes & pages
-- Public: `GET /launches` (`Pages/Launches/Index.tsx`, views `live | upcoming | past`), `GET /launches/{slug}` (`Pages/Launches/Show.tsx`).
+- Public: `GET /launches` (`Pages/Launches/Index.tsx`, views `live | upcoming | past`), `GET /launches/{slug}` (`Pages/Launches/Show.tsx`), `GET /badges/{launch}.svg` (`LaunchBadgeController`, returns 200 `image/svg+xml` only for finalized `#1 Product of the Day` or `Top 5` awards; 404 otherwise).
+- Voting (`auth`, `throttle:vote`): `POST|DELETE /launches/{slug}/vote` (`ToggleLaunchVote`, idempotent `ON CONFLICT`, live launches only, never alters `products.votes_count`).
+- Discussion (`auth`, `verified`, `throttle:review`): `POST /launches/{slug}/comments` (root or 1-level reply), `DELETE /launch-comments/{comment}`, `POST|DELETE /launch-comments/{comment}/like` (idempotent), `POST /launch-comments/{comment}/report` (one per user/comment; author cannot report own).
 - Owner (`auth`, `verified`): `GET /owner/launches`, `GET /owner/launches/create`, `POST /owner/launches`, `GET /owner/launches/{launch}/edit`, `PUT /owner/launches/{launch}`, `DELETE /owner/launches/{launch}` (`Pages/Owner/Launches/{Index,Create,Edit}.tsx`). Owners can edit or cancel `draft`, `pending_approval`, and `scheduled` launches, but not `live` or `ended` ones.
 
+## Daily ranking snapshots & leaderboards
+- `FinalizeDailyRanking::handle(CarbonImmutable $localDate)` computes exact UTC `[startUtc, endUtc)` bounds in the configured launch timezone (handling 23-hour and 25-hour DST days), excludes votes from accounts with an unresolved `abuse_flags` row, writes immutable `launch_rankings(date, launch_id, rank, votes, badge)` rows, awards `product_of_the_day` (#1) and `top_5` (#2–#5), and marks the launches `ended` + `finalized_at`.
+- Repeated runs for the same date are a no-op (protected by a PostgreSQL transaction advisory lock), so later votes never alter finalized rankings.
+- `LaunchRankingService` builds daily, weekly, and monthly leaderboards strictly from immutable `launch_rankings` snapshots.
+- Scheduled hourly via `php artisan launches:finalize-daily` in `routes/console.php`.
+
 ## Tests
-- `tests/Feature/Launch/ScheduleTest.php`
-- `tests/Feature/Launch/ActivationTest.php`
+- `tests/Feature/Launch/{ScheduleTest,ActivationTest,VoteTest,RankingTest,BadgeTest,CommentTest}.php`
+- `tests/e2e/workflow-d-launch.spec.ts`

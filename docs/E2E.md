@@ -1,10 +1,11 @@
-# End-to-end tests (Workflows A–C)
+# End-to-end tests (Workflows A–D)
 
 - **Workflow A (`tests/e2e/workflow-a-submission.spec.ts`):** a verified member submits a URL, watches extraction reach "ready", edits the name, submits for review; an admin approves it; the product appears on `/` and `/products`.
 - **Workflow B (`tests/e2e/workflow-b-voting-bookmarks.spec.ts`):** a member upvotes a published product, verifies persistence across reload, toggles it off, bookmarks the product, sees it in `/dashboard/bookmarks`, verifies another user cannot see the bookmark, and removes it.
 - **Workflow C (`tests/e2e/workflow-c-reviews-profiles.spec.ts`):** a member posts a 5-star review on an owned product; the owner receives an in-app notification and posts an owner response; the member receives the response notification, marks notifications read, updates their public profile, verifies `/u/{username}` as a guest, then toggles the profile to private and verifies bio/reviews are hidden from guests.
+- **Workflow D (`tests/e2e/workflow-d-launch.spec.ts`):** a verified owner schedules a launch; `launches:activate` flips it to live; a member upvotes the launch and posts a comment; the owner replies; `launches:finalize-daily` writes the immutable ranking snapshot; a guest sees the finalized award badge and fetches `GET /badges/{launch}.svg` (200 `image/svg+xml`).
 
-All specs run against the local Docker dev stack. Workflows B and C seed their fixture via `php artisan e2e:seed-community` (`owner@example.test` / `E2E_OWNER_PASSWORD`, product slug `e2e-community-product`).
+All specs run against the local Docker dev stack. Workflows B, C, and D seed their fixture via `php artisan e2e:seed-community` (`owner@example.test` / `E2E_OWNER_PASSWORD`, product slug `e2e-community-product`).
 
 ## One-time setup
 

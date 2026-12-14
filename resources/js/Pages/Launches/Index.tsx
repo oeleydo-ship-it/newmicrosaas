@@ -1,3 +1,4 @@
+import { LaunchUpvoteButton } from '@/Components/domain/LaunchUpvoteButton';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -6,7 +7,7 @@ import { Pagination, PaginationLink } from '@/Components/ui/Pagination';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { cn } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/react';
-import { Calendar, ChevronUp, MessageSquare, Rocket } from 'lucide-react';
+import { Award, Calendar, MessageSquare, Rocket } from 'lucide-react';
 
 interface LaunchCard {
     id: number;
@@ -15,7 +16,9 @@ interface LaunchCard {
     tagline: string;
     launch_date: string;
     votes_count: number;
+    viewer_voted?: boolean;
     comments_count: number;
+    ranking?: { rank: number; votes: number; badge: string | null; badge_url: string | null } | null;
     product: {
         id: number;
         name: string;
@@ -109,7 +112,7 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                             <li key={launch.id}>
                                 <Card className="flex items-center gap-4 p-4 transition-shadow hover:shadow-md">
                                     <span className="w-6 shrink-0 text-center text-sm font-semibold text-muted-foreground">
-                                        {index + 1}
+                                        {launch.ranking ? `#${launch.ranking.rank}` : index + 1}
                                     </span>
                                     {launch.product.logo_url ? (
                                         <img
@@ -140,6 +143,14 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                                                     {launch.launch_date}
                                                 </Badge>
                                             )}
+                                            {launch.ranking?.badge && (
+                                                <Badge variant="primary">
+                                                    <Award className="mr-1 h-3 w-3" aria-hidden="true" />
+                                                    {launch.ranking.badge === 'product_of_the_day'
+                                                        ? '#1 Product of the Day'
+                                                        : `#${launch.ranking.rank} Top 5`}
+                                                </Badge>
+                                            )}
                                         </div>
                                         <p className="mt-0.5 truncate text-sm text-muted-foreground">{launch.tagline}</p>
                                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -154,10 +165,12 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                                             </span>
                                         </div>
                                     </div>
-                                    <div className="flex shrink-0 flex-col items-center justify-center rounded-md border border-border bg-surface px-3 py-2 text-sm font-semibold">
-                                        <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                        <span>{launch.votes_count}</span>
-                                    </div>
+                                    <LaunchUpvoteButton
+                                        slug={launch.slug}
+                                        count={launch.ranking ? launch.ranking.votes : launch.votes_count}
+                                        voted={launch.viewer_voted}
+                                        disabled={launch.status !== 'live'}
+                                    />
                                 </Card>
                             </li>
                         ))}
