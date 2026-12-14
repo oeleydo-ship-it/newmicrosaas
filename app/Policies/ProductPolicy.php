@@ -56,7 +56,7 @@ class ProductPolicy
 
     public function update(User $u, Product $p): bool
     {
-        return $this->administers($u);
+        return $this->administers($u) || ($u->hasVerifiedEmail() && $p->owner_id === $u->id);
     }
 
     public function feature(User $u, Product $p): bool

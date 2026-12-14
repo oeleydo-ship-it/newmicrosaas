@@ -277,6 +277,17 @@ export default function Show({ product, similar, seo, structured_data, reviews, 
                                 </div>
                             )}
                         </Card>
+                        {!product.owner && (
+                            <Card className="p-4">
+                                <h2 className="mb-1 text-sm font-semibold">Are you the maker?</h2>
+                                <p className="mb-3 text-xs text-muted-foreground">
+                                    Verify domain ownership to respond to reviews and schedule launches.
+                                </p>
+                                <Button asChild size="sm" variant="secondary" className="w-full">
+                                    <Link href={`/products/${product.slug}/claim`}>Claim this product</Link>
+                                </Button>
+                            </Card>
+                        )}
                     </aside>
                 </div>
 

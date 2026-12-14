@@ -51,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
 
         // SSRF guard (docs/SECURITY-SSRF.md): SafeFetcher is auto-resolved with these production collaborators.
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
+        $this->app->bind(\App\Domain\Owner\Services\DnsTxtResolver::class, \App\Domain\Owner\Services\SystemDnsTxtResolver::class);
         $this->app->bind(HttpTransport::class, CurlTransport::class);
 
         // Extraction (docs/EXTRACTION.md). The AI driver is resolved lazily by the pipeline, inside its error handling,

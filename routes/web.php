@@ -102,6 +102,15 @@ Route::middleware(['auth', 'verified'])->prefix('owner/launches')->name('owner.l
     });
 });
 
+// Product ownership claiming & domain verification (Task 19).
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/products/{slug}/claim', [Owner\ClaimController::class, 'show'])->name('owner.claim.show');
+    Route::middleware('throttle:dashboard-write')->group(function () {
+        Route::post('/products/{slug}/claim', [Owner\ClaimController::class, 'store'])->name('owner.claim.store');
+        Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
+    });
+});
+
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search');
 Route::post('/search/ai', [SearchController::class, 'aiSearch'])->middleware('throttle:ai-search')->name('search.ai');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:search-suggest')->name('search.suggest');
