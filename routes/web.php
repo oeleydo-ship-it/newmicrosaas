@@ -5,7 +5,9 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\Dashboard;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\LaunchController;
 use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\Owner;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
@@ -44,6 +46,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
+
+// Launches: public hub and detail pages; verified product owners schedule/manage under /owner/launches.
+Route::get('/launches', [LaunchController::class, 'index'])->name('launches.index');
+Route::get('/launches/{slug}', [LaunchController::class, 'show'])->name('launches.show');
+
+Route::middleware(['auth', 'verified'])->prefix('owner/launches')->name('owner.launches.')->group(function () {
+    Route::get('/', [Owner\LaunchController::class, 'index'])->name('index');
+    Route::get('/create', [Owner\LaunchController::class, 'create'])->name('create');
+    Route::get('/{launch}/edit', [Owner\LaunchController::class, 'edit'])->name('edit');
+    Route::middleware('throttle:launch-write')->group(function () {
+        Route::post('/', [Owner\LaunchController::class, 'store'])->name('store');
+        Route::put('/{launch}', [Owner\LaunchController::class, 'update'])->name('update');
+        Route::delete('/{launch}', [Owner\LaunchController::class, 'destroy'])->name('destroy');
+    });
+});
 
 Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search');
 Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:search-suggest')->name('search.suggest');

@@ -108,6 +108,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Tag::class, TagPolicy::class);
         Gate::policy(Submission::class, SubmissionPolicy::class);
         Gate::policy(\App\Domain\Community\Models\Review::class, \App\Domain\Community\Policies\ReviewPolicy::class);
+        Gate::policy(\App\Domain\Launch\Models\Launch::class, \App\Domain\Launch\Policies\LaunchPolicy::class);
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();
@@ -126,6 +127,7 @@ class AppServiceProvider extends ServiceProvider
         // Bookmarks: cheap, idempotent writes; 60/min per user. Dashboard writes (settings, notification reads) 30/min.
         RateLimiter::for('bookmark', fn (Request $r) => Limit::perMinute(60)->by('bookmark:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('dashboard-write', fn (Request $r) => Limit::perMinute(30)->by('dashboard-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
+        RateLimiter::for('launch-write', fn (Request $r) => Limit::perMinute(20)->by('launch-write:'.($r->user()?->getAuthIdentifier() ?? $r->ip())));
         RateLimiter::for('search', fn (Request $r) => Limit::perMinute(30)->by($key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));

@@ -1,0 +1,171 @@
+import { Badge } from '@/Components/ui/Badge';
+import { Button } from '@/Components/ui/Button';
+import { Card } from '@/Components/ui/Card';
+import { EmptyState } from '@/Components/ui/EmptyState';
+import { Pagination, PaginationLink } from '@/Components/ui/Pagination';
+import PublicLayout from '@/Layouts/PublicLayout';
+import { cn } from '@/lib/utils';
+import { Head, Link } from '@inertiajs/react';
+import { Calendar, ChevronUp, MessageSquare, Rocket } from 'lucide-react';
+
+interface LaunchCard {
+    id: number;
+    slug: string;
+    status: string;
+    tagline: string;
+    launch_date: string;
+    votes_count: number;
+    comments_count: number;
+    product: {
+        id: number;
+        name: string;
+        slug: string;
+        logo_url: string | null;
+        pricing_model: string | null;
+        categories: { name: string; slug: string }[];
+    };
+}
+
+interface Props {
+    view: 'live' | 'upcoming' | 'past';
+    timezone: string;
+    today: string;
+    counts: { live: number; upcoming: number; past: number };
+    launches: { data: LaunchCard[]; links: PaginationLink[]; total: number };
+}
+
+const TABS: { key: Props['view']; label: string }[] = [
+    { key: 'live', label: 'Live today' },
+    { key: 'upcoming', label: 'Upcoming' },
+    { key: 'past', label: 'Past launches' },
+];
+
+export default function Index({ view, timezone, today, counts, launches }: Props) {
+    return (
+        <PublicLayout>
+            <Head title="Product Launches" />
+            <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+                <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl font-semibold tracking-tight">Launches</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Daily AI SaaS launches · {today} ({timezone})
+                        </p>
+                    </div>
+                    <Button asChild>
+                        <Link href="/owner/launches/create">Schedule a launch</Link>
+                    </Button>
+                </header>
+
+                <nav aria-label="Launch views" className="mb-6 flex flex-wrap gap-2 border-b border-border pb-3">
+                    {TABS.map((tab) => {
+                        const active = view === tab.key;
+                        return (
+                            <Link
+                                key={tab.key}
+                                href={`/launches?view=${tab.key}`}
+                                className={cn(
+                                    'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                                    active
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                                )}
+                                aria-current={active ? 'page' : undefined}
+                            >
+                                {tab.label}
+                                <span
+                                    className={cn(
+                                        'rounded-full px-1.5 py-0.5 text-xs',
+                                        active ? 'bg-primary-foreground/20' : 'bg-muted',
+                                    )}
+                                >
+                                    {counts[tab.key]}
+                                </span>
+                            </Link>
+                        );
+                    })}
+                </nav>
+
+                {launches.data.length === 0 ? (
+                    <EmptyState
+                        icon={<Rocket className="h-6 w-6" aria-hidden="true" />}
+                        title={
+                            view === 'live'
+                                ? 'No launches live right now'
+                                : view === 'upcoming'
+                                  ? 'No upcoming launches scheduled'
+                                  : 'No past launches yet'
+                        }
+                        description="Verified product owners can schedule a launch day for any published product."
+                        action={
+                            <Button asChild>
+                                <Link href="/owner/launches/create">Schedule a launch</Link>
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <ul className="space-y-3">
+                        {launches.data.map((launch, index) => (
+                            <li key={launch.id}>
+                                <Card className="flex items-center gap-4 p-4 transition-shadow hover:shadow-md">
+                                    <span className="w-6 shrink-0 text-center text-sm font-semibold text-muted-foreground">
+                                        {index + 1}
+                                    </span>
+                                    {launch.product.logo_url ? (
+                                        <img
+                                            src={launch.product.logo_url}
+                                            alt=""
+                                            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                                        />
+                                    ) : (
+                                        <div
+                                            aria-hidden="true"
+                                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-lg font-semibold text-primary"
+                                        >
+                                            {launch.product.name.charAt(0).toUpperCase()}
+                                        </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Link
+                                                href={`/launches/${launch.slug}`}
+                                                className="font-semibold text-foreground hover:underline"
+                                            >
+                                                {launch.product.name}
+                                            </Link>
+                                            {launch.status === 'live' && <Badge variant="primary">Live</Badge>}
+                                            {launch.status === 'scheduled' && (
+                                                <Badge variant="default">
+                                                    <Calendar className="mr-1 h-3 w-3" aria-hidden="true" />
+                                                    {launch.launch_date}
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <p className="mt-0.5 truncate text-sm text-muted-foreground">{launch.tagline}</p>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                            {launch.product.categories.slice(0, 3).map((c) => (
+                                                <span key={c.slug} className="rounded bg-muted px-1.5 py-0.5">
+                                                    {c.name}
+                                                </span>
+                                            ))}
+                                            <span className="inline-flex items-center gap-1">
+                                                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                                {launch.comments_count}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 flex-col items-center justify-center rounded-md border border-border bg-surface px-3 py-2 text-sm font-semibold">
+                                        <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                        <span>{launch.votes_count}</span>
+                                    </div>
+                                </Card>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                <Pagination links={launches.links} className="mt-6" />
+            </div>
+        </PublicLayout>
+    );
+}
