@@ -12,6 +12,7 @@ class DeleteReview
     public function handle(Review $review): void
     {
         DB::transaction(function () use ($review) {
+            $this->recalc->lock($review->product_id);
             $review->delete();
             $this->recalc->handle($review->product_id);
         });

@@ -14,6 +14,7 @@ class UpdateReview
     public function handle(Review $review, array $data): Review
     {
         return DB::transaction(function () use ($review, $data) {
+            $this->recalc->lock((int) Review::withTrashed()->whereKey($review->getKey())->value('product_id'));
             $locked = Review::query()->whereKey($review->getKey())->lockForUpdate()->firstOrFail();
             $new = [
                 'rating' => (int) $data['rating'],

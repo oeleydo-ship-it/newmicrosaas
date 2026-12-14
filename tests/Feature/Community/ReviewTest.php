@@ -347,3 +347,102 @@ it('the nightly command re-applies the global mean and repairs drifted aggregate
     expect($a->reviews_count)->toBe(1)
         ->and((float) $a->weighted_rating)->toEqualWithDelta(RatingCalculator::bayesian(5.0, 1, 3.0), 0.0001);
 });
+
+/**
+ * Runs real PHP processes in parallel. Each job: [userId, method, uri, body|null].
+ *
+ * @return list<string> "<status>:<body>" per job
+ */
+function parallelReviewRequests(array $jobs): array
+{
+    $procs = [];
+    foreach ($jobs as $i => [$uid, $method, $uri, $body]) {
+        $cmd = [PHP_BINARY, base_path('tests/Support/review_request.php'), (string) $uid, $method, $uri, $body === null ? '-' : json_encode($body), '10.1.'.intdiv($i, 250).'.'.($i % 250 + 1)];
+        $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path()), $pipes];
+    }
+    $out = [];
+    foreach ($procs as [$proc, $pipes]) {
+        $out[] = trim(stream_get_contents($pipes[1])).'|'.trim(stream_get_contents($pipes[2]));
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+    }
+
+    return $out;
+}
+
+function cleanupCommitted(array $products, array $users): void
+{
+    foreach ($products as $p) {
+        $ids = DB::table('reviews')->where('product_id', $p->id)->pluck('id');
+        DB::table('audit_logs')->where('subject_type', (new Review)->getMorphClass())->whereIn('subject_id', $ids)->delete();
+        DB::table('reviews')->where('product_id', $p->id)->delete();
+        $p->forceDelete();
+    }
+    foreach ($users as $u) {
+        $u->forceDelete();
+    }
+}
+
+it('parallel double-submit by one user creates exactly one review; the rest are 422, never 500', function () {
+    DB::commit(); // real processes need committed data
+    $user = User::factory()->create();
+    $p = reviewable();
+
+    try {
+        $results = parallelReviewRequests(array_fill(0, 8, [$user->id, 'POST', "/products/{$p->slug}/reviews", reviewBody()]));
+
+        $created = collect($results)->filter(fn ($r) => str_starts_with($r, '201:'))->count();
+        $rejected = collect($results)->filter(fn ($r) => str_starts_with($r, '422:'))->count();
+        expect($created)->toBe(1)->and($rejected)->toBe(7)
+            ->and(Review::where('product_id', $p->id)->count())->toBe(1);
+        $p->refresh();
+        expect($p->reviews_count)->toBe(1)->and((float) $p->rating_avg)->toBe(4.0);
+    } finally {
+        cleanupCommitted([$p], [$user]);
+    }
+});
+
+it('concurrent create, update, delete and hide on one product leave aggregates equal to a fresh recompute', function () {
+    DB::commit();
+    $p = reviewable();
+    $mod = roleUser('moderator');
+    $creators = User::factory()->count(6)->create();
+    $editors = User::factory()->count(3)->create();
+    $deleters = User::factory()->count(3)->create();
+    $hidden = User::factory()->count(3)->create();
+    $editReviews = $editors->map(fn ($u) => makeReview($p, 1, $u));
+    $deleteReviews = $deleters->map(fn ($u) => makeReview($p, 2, $u));
+    $hideReviews = $hidden->map(fn ($u) => makeReview($p, 3, $u));
+
+    try {
+        $jobs = [];
+        foreach ($creators as $i => $u) {
+            $jobs[] = [$u->id, 'POST', "/products/{$p->slug}/reviews", reviewBody(['rating' => 5 - ($i % 2)])];
+        }
+        foreach ($editors as $i => $u) {
+            $jobs[] = [$u->id, 'PUT', '/reviews/'.$editReviews[$i]->id, reviewBody(['rating' => 5])];
+        }
+        foreach ($deleters as $i => $u) {
+            $jobs[] = [$u->id, 'DELETE', '/reviews/'.$deleteReviews[$i]->id, null];
+        }
+        foreach ($hideReviews as $r) {
+            $jobs[] = [$mod->id, 'POST', '/admin/reviews/'.$r->id.'/hide', ['reason' => 'x']];
+        }
+        shuffle($jobs);
+
+        foreach (parallelReviewRequests($jobs) as $r) {
+            expect($r)->toMatch('/^(200|201):/'); // no 500s, no deadlocks
+        }
+
+        $expected = DB::selectOne('select count(*) as n, avg(rating) as avg from reviews where product_id = ? and hidden_at is null and deleted_at is null', [$p->id]);
+        $p->refresh();
+        expect($expected->n)->toBe(9) // 6 created + 3 edited
+            ->and($p->reviews_count)->toBe((int) $expected->n)
+            ->and((float) $p->rating_avg)->toBe(round((float) $expected->avg, 2))
+            ->and((float) $p->weighted_rating)->toEqualWithDelta(RatingCalculator::bayesian((float) $expected->avg, (int) $expected->n, RatingCalculator::globalMean(fresh: true)), 0.0001);
+    } finally {
+        DB::table('review_revisions')->whereIn('review_id', DB::table('reviews')->where('product_id', $p->id)->pluck('id'))->delete();
+        cleanupCommitted([$p], [...$creators, ...$editors, ...$deleters, ...$hidden, $mod]);
+    }
+});
