@@ -115,7 +115,7 @@ export default function Show({ product, similar, seo, structured_data, reviews, 
                     <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} size="lg" />
                     {product.website_url && (
                         <Button asChild size="lg">
-                            <a href={product.website_url} target="_blank" rel="noopener noreferrer nofollow">
+                            <a href={`/go/${encodeURIComponent(product.slug)}`} target="_blank" rel="noopener noreferrer nofollow">
                                 Visit Website
                                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                                 <span className="sr-only"> (opens in a new tab)</span>

@@ -13,6 +13,7 @@ use App\Http\Controllers\LaunchCommentController;
 use App\Http\Controllers\LaunchController;
 use App\Http\Controllers\LaunchVoteController;
 use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\OutboundController;
 use App\Http\Controllers\Owner;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\VoteController;
@@ -28,6 +29,7 @@ Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/go/{slug}', [OutboundController::class, 'show'])->middleware('throttle:vote')->name('products.outbound');
 Route::get('/products/{slug}/alternatives', [AlternativesController::class, 'show'])->name('products.alternatives');
 Route::get('/alternatives', [AlternativesController::class, 'index'])->name('alternatives.index');
 Route::get('/compare', [ComparisonController::class, 'index'])->name('compare.index');
@@ -102,12 +104,22 @@ Route::middleware(['auth', 'verified'])->prefix('owner/launches')->name('owner.l
     });
 });
 
-// Product ownership claiming & domain verification (Task 19).
+// Product ownership claiming & domain verification (Task 19) + Owner dashboard, editing, analytics (Task 20).
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/products/{slug}/claim', [Owner\ClaimController::class, 'show'])->name('owner.claim.show');
+    Route::get('/owner', [Owner\DashboardController::class, 'overview'])->name('owner.overview');
+    Route::get('/owner/products', [Owner\DashboardController::class, 'products'])->name('owner.products');
+    Route::get('/owner/analytics', [Owner\DashboardController::class, 'analytics'])->name('owner.analytics');
+    Route::get('/owner/reviews', [Owner\DashboardController::class, 'reviews'])->name('owner.reviews');
+    Route::get('/owner/updates', [Owner\DashboardController::class, 'updates'])->name('owner.updates');
+    Route::get('/owner/team', [Owner\DashboardController::class, 'team'])->name('owner.team');
+    Route::get('/owner/settings', [Owner\DashboardController::class, 'settings'])->name('owner.settings');
     Route::middleware('throttle:dashboard-write')->group(function () {
         Route::post('/products/{slug}/claim', [Owner\ClaimController::class, 'store'])->name('owner.claim.store');
         Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
+        Route::put('/owner/products/{product}', [Owner\DashboardController::class, 'updateProduct'])->name('owner.products.update');
+        Route::post('/owner/products/{product}/updates', [Owner\DashboardController::class, 'storeUpdate'])->name('owner.updates.store');
+        Route::delete('/owner/updates/{update}', [Owner\DashboardController::class, 'destroyUpdate'])->name('owner.updates.destroy');
     });
 });
 

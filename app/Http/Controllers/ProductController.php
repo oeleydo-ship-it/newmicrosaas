@@ -62,6 +62,13 @@ class ProductController extends Controller
 
         $categoryIds = $product->categories->pluck('id');
 
+        \App\Domain\Analytics\Jobs\TrackEvent::dispatch(
+            $product->id,
+            \App\Domain\Analytics\Jobs\TrackEvent::PAGE_VIEW,
+            \App\Domain\Analytics\Services\VisitorHasher::fromRequest($request),
+            now()->toIso8601String(),
+        );
+
         $similar = $categoryIds->isEmpty() ? collect() : HomeFeed::trendingOrder(
             HomeFeed::published()
                 ->whereKeyNot($product->id)
