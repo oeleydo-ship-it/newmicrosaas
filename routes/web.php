@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\AlternativesController;
 use App\Http\Controllers\BookmarkController;
+use App\Http\Controllers\CollectionController;
+use App\Http\Controllers\ComparisonController;
 use App\Http\Controllers\Dashboard;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
@@ -25,6 +28,26 @@ Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/products/{slug}/alternatives', [AlternativesController::class, 'show'])->name('products.alternatives');
+Route::get('/alternatives', [AlternativesController::class, 'index'])->name('alternatives.index');
+Route::get('/compare', [ComparisonController::class, 'index'])->name('compare.index');
+Route::get('/compare/{slugs}', [ComparisonController::class, 'show'])->where('slugs', '.+-vs-.+')->name('compare.show');
+
+// Collections: public listing & detail (private collections return 404 to non-owners/non-admins).
+Route::get('/collections', [CollectionController::class, 'index'])->name('collections.index');
+Route::get('/collections/{slug}', [CollectionController::class, 'show'])->name('collections.show');
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/dashboard/collections/create', [CollectionController::class, 'create'])->name('collections.create');
+    Route::get('/collections/{slug}/edit', [CollectionController::class, 'edit'])->name('collections.edit');
+    Route::middleware('throttle:dashboard-write')->group(function () {
+        Route::post('/collections', [CollectionController::class, 'store'])->name('collections.store');
+        Route::put('/collections/{slug}', [CollectionController::class, 'update'])->name('collections.update');
+        Route::delete('/collections/{slug}', [CollectionController::class, 'destroy'])->name('collections.destroy');
+        Route::post('/collections/{slug}/products', [CollectionController::class, 'addProduct'])->name('collections.products.add');
+        Route::delete('/collections/{slug}/products/{product}', [CollectionController::class, 'removeProduct'])->name('collections.products.remove');
+        Route::put('/collections/{slug}/reorder', [CollectionController::class, 'reorder'])->name('collections.reorder');
+    });
+});
 Route::middleware(['auth', 'throttle:vote'])->group(function () {
     Route::post('/products/{slug}/vote', [VoteController::class, 'store'])->name('products.vote');
     Route::delete('/products/{slug}/vote', [VoteController::class, 'destroy'])->name('products.unvote');
@@ -137,6 +160,8 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/products/{product}/feature', [Admin\ProductController::class, 'feature'])->name('products.feature');
     Route::delete('/products/{product}/feature', [Admin\ProductController::class, 'unfeature'])->name('products.unfeature');
     Route::post('/products/{product}/merge', [Admin\ProductController::class, 'merge'])->name('products.merge');
+    Route::post('/products/{product}/alternatives', [AlternativesController::class, 'pin'])->name('products.alternatives.pin');
+    Route::delete('/products/{product}/alternatives/{alternative}', [AlternativesController::class, 'unpin'])->name('products.alternatives.unpin');
 
     Route::get('/categories', [Admin\CategoryController::class, 'index'])->name('categories.index');
     Route::post('/categories', [Admin\CategoryController::class, 'store'])->name('categories.store');

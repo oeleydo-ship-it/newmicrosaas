@@ -109,6 +109,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Submission::class, SubmissionPolicy::class);
         Gate::policy(\App\Domain\Community\Models\Review::class, \App\Domain\Community\Policies\ReviewPolicy::class);
         Gate::policy(\App\Domain\Launch\Models\Launch::class, \App\Domain\Launch\Policies\LaunchPolicy::class);
+        Gate::policy(\App\Domain\Discovery\Models\ProductCollection::class, \App\Domain\Discovery\Policies\CollectionPolicy::class);
 
         // Separate buckets per endpoint (a bare throttle:N,M shares one key across routes). Per user, else per IP.
         $key = fn (Request $r) => $r->user()?->getAuthIdentifier() ?? $r->ip();
