@@ -131,8 +131,8 @@ it('declares meilisearch index settings in config', function () {
 
     expect($s)->toBeArray()
         ->and($s['searchableAttributes'][0])->toBe('name')
-        ->and($s['filterableAttributes'])->toEqualCanonicalizing(['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'])
-        ->and($s['sortableAttributes'])->toEqualCanonicalizing(['votes_count', 'rating_avg', 'weighted_rating', 'published_at'])
+        ->and($s['filterableAttributes'])->toEqualCanonicalizing(['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg', 'reviews_count'])
+        ->and($s['sortableAttributes'])->toEqualCanonicalizing(['votes_count', 'rating_avg', 'weighted_rating', 'published_at', 'trending_score_today', 'trending_score_week', 'trending_score_month', 'trending_score_all'])
         ->and($s['typoTolerance']['enabled'])->toBeTrue();
 });
 

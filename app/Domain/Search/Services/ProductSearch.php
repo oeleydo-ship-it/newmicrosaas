@@ -7,6 +7,9 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\Tag;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
+use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Discovery\Data\RankingWeights;
+use App\Domain\Discovery\Data\TrendingWindow;
 use GuzzleHttp\Exception\TransferException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as PaginatorContract;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -182,9 +185,13 @@ class ProductSearch
             $b->where('rating_avg', '>=', (int) $f['min_rating']);
         }
 
+        if ($sort === 'rated') {
+            $b->where('reviews_count', '>=', RankingWeights::topRatedMinReviews());
+        }
+
         $orders = match ($sort) {
             'popular' => [['votes_count', 'desc']],
-            'trending' => [['votes_count', 'desc'], ['published_at', 'desc']],
+            'trending' => [[TrendingWindow::fromConfig(null)->column(), 'desc'], ['votes_count', 'desc'], ['published_at', 'desc']],
             'rated' => [['weighted_rating', 'desc'], ['rating_avg', 'desc'], ['votes_count', 'desc']],
             'recent' => [['published_at', 'desc']],
             default => $q === '' ? [['published_at', 'desc']] : [],
@@ -207,8 +214,9 @@ class ProductSearch
                 ->when($f['tag'] ?? null, fn ($e, $v) => $e->whereHas('tags', fn ($t) => $t->where('tags.slug', $v)));
 
             match ($sort) {
-                'popular', 'trending' => $e->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last'),
-                'rated' => $e->orderByRaw('weighted_rating desc nulls last')->orderByRaw('rating_avg desc nulls last')->orderByDesc('votes_count'),
+                'popular' => $e->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last'),
+                'trending' => HomeFeed::trendingOrder($e),
+                'rated' => HomeFeed::topRatedOrder($e)->orderByDesc('votes_count'),
                 default => $e->orderByRaw('published_at desc nulls last'),
             };
 

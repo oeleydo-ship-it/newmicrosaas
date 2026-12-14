@@ -6,6 +6,8 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
+use App\Domain\Discovery\Data\RankingWeights;
+use App\Domain\Discovery\Data\TrendingWindow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
@@ -16,9 +18,6 @@ class HomeFeed
     public const TTL = 300;
 
     private const LIMIT = 8;
-
-    /** Products need at least this many reviews (and a computed weighted_rating) to be ranked in Top Rated. */
-    public const MIN_REVIEWS_TOP_RATED = 3;
 
     /**
      * @return array{featured: list<array>, trending: array<string, list<array>>, todayLaunches: list<array>, recent: list<array>, topRated: list<array>, categories: list<array>}
@@ -35,14 +34,11 @@ class HomeFeed
 
     private static function compute(): array
     {
-        $windows = ['today' => now()->subDay(), 'week' => now()->subWeek(), 'month' => now()->subMonth(), 'all' => null];
-
+        // Stored scores (RecomputeTrending); products with no recent activity score 0 and are not "trending".
         $trending = [];
-        foreach ($windows as $key => $since) {
-            $trending[$key] = self::cards(
-                self::trendingOrder(
-                    self::published()->when($since, fn (Builder $q) => $q->where('published_at', '>=', $since)),
-                ),
+        foreach (TrendingWindow::cases() as $window) {
+            $trending[$window->value] = self::cards(
+                self::trendingOrder(self::published()->where($window->column(), '>', 0), $window),
             );
         }
 
@@ -53,17 +49,25 @@ class HomeFeed
             'todayLaunches' => [],
             'recent' => self::cards(self::published()->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
             'topRated' => self::cards(
-                self::published()->where('reviews_count', '>=', self::MIN_REVIEWS_TOP_RATED)->whereNotNull('weighted_rating')
-                    ->orderByDesc('weighted_rating')->orderByDesc('rating_avg')->orderByDesc('reviews_count')->orderByDesc('id'),
+                self::topRatedOrder(self::published()),
             ),
             'categories' => self::categories(),
         ];
     }
 
-    /** Shared with the directory's "trending" sort (until Task 16 replaces both). */
-    public static function trendingOrder(Builder $query): Builder
+    /** Shared with the directory's "trending" sort: highest stored window score first (default window: ranking.default_window). */
+    public static function trendingOrder(Builder $query, ?TrendingWindow $window = null): Builder
     {
-        return $query->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id');
+        $window ??= TrendingWindow::fromConfig(null);
+
+        return $query->orderByDesc($window->column())->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id');
+    }
+
+    /** Top rated: Bayesian weighted_rating, only products with enough visible reviews (ranking.top_rated.min_reviews). */
+    public static function topRatedOrder(Builder $query): Builder
+    {
+        return $query->where('reviews_count', '>=', RankingWeights::topRatedMinReviews())->whereNotNull('weighted_rating')
+            ->orderByDesc('weighted_rating')->orderByDesc('rating_avg')->orderByDesc('reviews_count')->orderByDesc('id');
     }
 
     public static function published(): Builder

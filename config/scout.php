@@ -145,8 +145,8 @@ return [
         'index-settings' => [
             Product::class => [
                 'searchableAttributes' => ['name', 'tagline', 'categories', 'tags', 'features', 'description'],
-                'filterableAttributes' => ['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg'],
-                'sortableAttributes' => ['votes_count', 'rating_avg', 'weighted_rating', 'published_at'],
+                'filterableAttributes' => ['status', 'category_slugs', 'tag_slugs', 'pricing_model', 'product_type', 'rating_avg', 'reviews_count'],
+                'sortableAttributes' => ['votes_count', 'rating_avg', 'weighted_rating', 'published_at', 'trending_score_today', 'trending_score_week', 'trending_score_month', 'trending_score_all'],
                 'typoTolerance' => [
                     'enabled' => true,
                     'minWordSizeForTypos' => ['oneTypo' => 4, 'twoTypos' => 8],

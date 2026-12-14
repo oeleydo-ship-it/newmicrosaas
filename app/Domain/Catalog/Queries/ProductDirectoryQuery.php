@@ -75,7 +75,7 @@ class ProductDirectoryQuery
 
         match (self::normalizeSort($sort)) {
             'popular' => $query->orderByRaw('(votes_count + reviews_count) desc')->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
-            'rated' => $query->orderByRaw('weighted_rating desc nulls last')->orderByRaw('rating_avg desc nulls last')->orderByDesc('reviews_count')->orderByDesc('id'),
+            'rated' => HomeFeed::topRatedOrder($query),
             'trending' => HomeFeed::trendingOrder($query),
             default => $query->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
         };

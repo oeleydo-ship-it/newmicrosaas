@@ -55,6 +55,11 @@ class Product extends Model
             'is_featured' => 'boolean',
             'featured_at' => 'datetime',
             'rating_avg' => 'decimal:2',
+            'trending_score_today' => 'float',
+            'trending_score_week' => 'float',
+            'trending_score_month' => 'float',
+            'trending_score_all' => 'float',
+            'trending_scored_at' => 'datetime',
             'published_at' => 'datetime',
         ];
     }
@@ -182,6 +187,10 @@ class Product extends Model
             'weighted_rating' => $this->weighted_rating !== null ? (float) $this->weighted_rating : null,
             'reviews_count' => (int) $this->reviews_count,
             'votes_count' => (int) $this->votes_count,
+            'trending_score_today' => (float) $this->trending_score_today,
+            'trending_score_week' => (float) $this->trending_score_week,
+            'trending_score_month' => (float) $this->trending_score_month,
+            'trending_score_all' => (float) $this->trending_score_all,
             'published_at' => $this->published_at?->getTimestamp(),
         ];
     }

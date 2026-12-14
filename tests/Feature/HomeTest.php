@@ -4,7 +4,10 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Discovery\Services\TrendingRecomputer;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => HomeFeed::forget());
@@ -28,6 +31,7 @@ it('only ever lists published products', function () {
     }
     Product::factory()->published()->create(['name' => 'Trashed'])->delete();
 
+    app(TrendingRecomputer::class)->run();
     $feed = HomeFeed::build();
 
     foreach (['featured', 'recent'] as $section) {
@@ -37,15 +41,21 @@ it('only ever lists published products', function () {
     expect($feed['todayLaunches'])->toBe([]);
 });
 
-it('orders trending by votes then recency within the window', function () {
-    $old = Product::factory()->published()->create(['votes_count' => 50, 'published_at' => now()->subDays(40)]);
+it('orders trending by the stored decayed score, not raw vote totals', function () {
+    $old = Product::factory()->published()->create(['votes_count' => 50, 'published_at' => now()->subDays(100)]);
     $a = Product::factory()->published()->create(['votes_count' => 5, 'published_at' => now()->subHour()]);
     $b = Product::factory()->published()->create(['votes_count' => 9, 'published_at' => now()->subHours(2)]);
+    foreach ([[$old, 50, 100 * 24], [$a, 5, 1], [$b, 9, 2]] as [$p, $n, $h]) {
+        for ($i = 0; $i < $n; $i++) {
+            DB::table('product_votes')->insert(['user_id' => User::factory()->create()->id, 'product_id' => $p->id, 'created_at' => now()->subHours($h)]);
+        }
+    }
+    app(TrendingRecomputer::class)->run();
 
     $feed = HomeFeed::build();
 
     expect(collect($feed['trending']['week'])->pluck('id')->all())->toBe([$b->id, $a->id]);
-    expect(collect($feed['trending']['all'])->pluck('id')->all())->toBe([$old->id, $b->id, $a->id]);
+    expect(collect($feed['trending']['all'])->pluck('id')->all())->toBe([$b->id, $a->id, $old->id]);
 });
 
 it('lists top rated products only when they have reviews', function () {

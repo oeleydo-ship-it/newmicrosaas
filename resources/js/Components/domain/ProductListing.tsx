@@ -56,8 +56,12 @@ export function ProductListing({
                     {products.data.length === 0 ? (
                         <EmptyState
                             icon={<SearchX className="h-6 w-6" aria-hidden="true" />}
-                            title="No products found"
-                            description="Try removing a filter or searching for something else."
+                            title={sort === 'rated' ? 'No top-rated products yet' : 'No products found'}
+                            description={
+                                sort === 'rated'
+                                    ? 'Products appear here once they have enough reviews to be ranked fairly.'
+                                    : 'Try removing a filter or searching for something else.'
+                            }
                         />
                     ) : (
                         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
