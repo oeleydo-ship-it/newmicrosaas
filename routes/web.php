@@ -22,6 +22,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\StaticPageController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPreviewController;
@@ -34,6 +35,13 @@ Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitem
 Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+Route::get('/discover', [ProductController::class, 'index'])->name('discover');
+Route::get('/about', [StaticPageController::class, 'about'])->name('static.about');
+Route::get('/contact', [StaticPageController::class, 'contact'])->name('static.contact');
+Route::post('/contact', [StaticPageController::class, 'sendContact'])->middleware('throttle:5,1')->name('static.contact.send');
+Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('static.privacy');
+Route::get('/terms', [StaticPageController::class, 'terms'])->name('static.terms');
+Route::get('/discover', [ProductController::class, 'index'])->name('discover');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/go/{slug}', [OutboundController::class, 'show'])->middleware('throttle:vote')->name('products.outbound');
 Route::get('/products/{slug}/alternatives', [AlternativesController::class, 'show'])->name('products.alternatives');
