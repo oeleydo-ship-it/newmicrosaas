@@ -27,9 +27,11 @@ class OpenAiSearchTranslator implements AiSearchTranslator
             .'Pick tags ONLY from: '.implode(', ', array_keys($allowedTags)).'. '
             .'Put remaining search keywords in q (or empty string if fully covered by filters). Never invent slugs or products.';
 
+        $baseUrl = rtrim(trim((string) config('ai.openai.base_url', '')) ?: 'https://api.openai.com/v1', '/');
+
         $response = Http::withToken($apiKey)
             ->timeout((int) config('ai.timeout', 15))
-            ->post('https://api.openai.com/v1/chat/completions', [
+            ->post("{$baseUrl}/chat/completions", [
                 'model' => (string) config('ai.model', 'gpt-4o-mini'),
                 'temperature' => 0.0,
                 'max_tokens' => 200,
