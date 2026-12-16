@@ -1,10 +1,8 @@
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
-import { EmptyState } from '@/Components/ui/EmptyState';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import DashboardLayout from '@/Layouts/DashboardLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Rocket } from 'lucide-react';
 import { FormEvent } from 'react';
 
 interface OwnedProduct {
@@ -25,7 +23,10 @@ interface Props {
 export default function Create({ products, today, timezone, require_approval, limits }: Props) {
     const first = products[0];
     const form = useForm({
+        mode: products.length > 0 ? ('existing' as 'existing' | 'new') : ('new' as 'existing' | 'new'),
         product_id: first ? String(first.id) : '',
+        product_name: '',
+        website_url: '',
         launch_date: today,
         launch_time: '00:00',
         tagline: first?.tagline ?? '',
@@ -81,20 +82,36 @@ export default function Create({ products, today, timezone, require_approval, li
                 </Button>
             </div>
 
-            {products.length === 0 ? (
-                <EmptyState
-                    icon={<Rocket className="h-6 w-6" aria-hidden="true" />}
-                    title="No published products available"
-                    description="Only verified owners of published products can schedule a launch."
-                    action={
-                        <Button asChild>
-                            <Link href="/submit">Submit a product</Link>
-                        </Button>
-                    }
-                />
-            ) : (
-                <Card className="max-w-2xl p-6">
-                    <form onSubmit={submit} className="space-y-4">
+            <Card className="max-w-2xl p-6">
+                <div className="mb-5 flex flex-wrap gap-2 border-b border-border pb-4">
+                    {products.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => form.setData('mode', 'existing')}
+                            className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                                form.data.mode === 'existing'
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'border border-border bg-surface text-foreground hover:bg-muted'
+                            }`}
+                        >
+                            From my submitted products ({products.length})
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => form.setData('mode', 'new')}
+                        className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                            form.data.mode === 'new'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'border border-border bg-surface text-foreground hover:bg-muted'
+                        }`}
+                    >
+                        Launch a new product directly
+                    </button>
+                </div>
+
+                <form onSubmit={submit} className="space-y-4">
+                    {form.data.mode === 'existing' && products.length > 0 ? (
                         <div>
                             <Label htmlFor="product_id">Product</Label>
                             <NativeSelect
@@ -111,6 +128,35 @@ export default function Create({ products, today, timezone, require_approval, li
                             </NativeSelect>
                             <FieldError message={form.errors.product_id} />
                         </div>
+                    ) : (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <Label htmlFor="product_name">Product name</Label>
+                                <Input
+                                    id="product_name"
+                                    value={form.data.product_name}
+                                    onChange={(e) => form.setData('product_name', e.target.value)}
+                                    placeholder="e.g. Acme AI"
+                                    required
+                                    aria-invalid={!!form.errors.product_name}
+                                />
+                                <FieldError message={form.errors.product_name} />
+                            </div>
+                            <div>
+                                <Label htmlFor="website_url">Website URL</Label>
+                                <Input
+                                    id="website_url"
+                                    type="url"
+                                    value={form.data.website_url}
+                                    onChange={(e) => form.setData('website_url', e.target.value)}
+                                    placeholder="https://example.com"
+                                    required
+                                    aria-invalid={!!form.errors.website_url}
+                                />
+                                <FieldError message={form.errors.website_url} />
+                            </div>
+                        </div>
+                    )}
 
                         <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -227,7 +273,6 @@ export default function Create({ products, today, timezone, require_approval, li
                         </div>
                     </form>
                 </Card>
-            )}
         </DashboardLayout>
     );
 }

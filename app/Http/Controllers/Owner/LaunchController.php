@@ -21,10 +21,16 @@ class LaunchController extends Controller
 {
     public function index(Request $request): Response
     {
+        app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
+
         $user = $request->user();
+        $isAdmin = $user->hasAnyRole(['admin', 'super_admin']);
 
         $launches = Launch::query()
-            ->whereHas('product', fn ($q) => $q->where('owner_id', $user->id))
+            ->where(function ($q) use ($user) {
+                $q->where('created_by', $user->id)
+                    ->orWhereHas('product', fn ($p) => $p->where('owner_id', $user->id)->orWhere('submitted_by', $user->id));
+            })
             ->with('product:id,name,slug,logo_path,status')
             ->orderByDesc('launch_date')
             ->orderByDesc('id')
@@ -46,7 +52,7 @@ class LaunchController extends Controller
             ]);
 
         $ownedPublishedCount = Product::query()
-            ->where('owner_id', $user->id)
+            ->when(! $isAdmin, fn ($q) => $q->where(fn ($sub) => $sub->where('owner_id', $user->id)->orWhere('submitted_by', $user->id)))
             ->where('status', ProductStatus::Published->value)
             ->count();
 
@@ -59,8 +65,11 @@ class LaunchController extends Controller
 
     public function create(Request $request): Response
     {
+        $user = $request->user();
+        $isAdmin = $user->hasAnyRole(['admin', 'super_admin']);
+
         $products = Product::query()
-            ->where('owner_id', $request->user()->id)
+            ->when(! $isAdmin, fn ($q) => $q->where(fn ($sub) => $sub->where('owner_id', $user->id)->orWhere('submitted_by', $user->id)))
             ->where('status', ProductStatus::Published->value)
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'tagline'])
@@ -82,6 +91,46 @@ class LaunchController extends Controller
 
     public function store(Request $request, ScheduleLaunch $schedule): RedirectResponse
     {
+        $mode = $request->input('mode', 'existing') === 'new' ? 'new' : 'existing';
+
+        if ($mode === 'new') {
+            $validated = $request->validate([
+                'product_name' => ['required', 'string', 'min:2', 'max:120'],
+                'website_url' => ['required', 'url', 'max:500'],
+                'launch_date' => ['required', 'string'],
+                'launch_time' => ['nullable', 'string', 'regex:/^\d{2}:\d{2}$/'],
+                'tagline' => ['required', 'string', 'max:'.config('launch.tagline_max', 160)],
+                'description' => ['nullable', 'string', 'max:'.config('launch.description_max', 5000)],
+                'save_as_draft' => ['sometimes', 'boolean'],
+            ]);
+
+            $user = $request->user();
+            $slugBase = \Illuminate\Support\Str::slug($validated['product_name']) ?: 'product-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(6));
+            $slug = $slugBase;
+            $i = 2;
+            while (Product::withTrashed()->where('slug', $slug)->exists()) {
+                $slug = $slugBase.'-'.$i++;
+            }
+
+            $product = Product::query()->create([
+                'name' => trim($validated['product_name']),
+                'slug' => $slug,
+                'website_url' => trim($validated['website_url']),
+                'tagline' => trim($validated['tagline']),
+                'description' => trim((string) ($validated['description'] ?? '')) ?: trim($validated['tagline']),
+                'status' => ProductStatus::Published,
+                'published_at' => now(),
+                'submitted_by' => $user->id,
+                'owner_id' => $user->id,
+            ]);
+
+            $launch = $schedule->handle($user, $product, $validated);
+
+            return redirect()
+                ->route('owner.launches.index')
+                ->with('toast', ['id' => uniqid('t', true), 'message' => 'Standalone launch created ('.$launch->status->value.').', 'variant' => 'success']);
+        }
+
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'launch_date' => ['required', 'string'],

@@ -143,3 +143,43 @@ it('manages blog posts, generates AI/Auto-Blog SEO posts, and publishes schedule
     $chunks = (new SitemapGenerator)->handle();
     expect($chunks)->toContain('blog-1.xml');
 });
+
+it('allows submitters to launch submitted products and create standalone launches without separate submission', function () {
+    $user = roleUser('user', ['email_verified_at' => now()]);
+    $submittedProduct = Product::factory()->create([
+        'owner_id' => null,
+        'submitted_by' => $user->id,
+        'status' => ProductStatus::Published,
+    ]);
+
+    $today = LaunchSettings::today()->toDateString();
+
+    // Submitter can schedule a launch for their submitted product even when owner_id is null
+    $this->actingAs($user)
+        ->post('/owner/launches', [
+            'mode' => 'existing',
+            'product_id' => $submittedProduct->id,
+            'launch_date' => $today,
+            'launch_time' => '00:00',
+            'tagline' => 'Submitted product launch',
+        ])
+        ->assertRedirect('/owner/launches');
+
+    expect(Launch::query()->where('product_id', $submittedProduct->id)->first()?->status)->toBe(LaunchStatus::Live);
+
+    // Standalone launch without submitting via /submit first
+    $this->actingAs($user)
+        ->post('/owner/launches', [
+            'mode' => 'new',
+            'product_name' => 'Standalone Rocket',
+            'website_url' => 'https://standalone-rocket.example.com',
+            'launch_date' => $today,
+            'launch_time' => '00:00',
+            'tagline' => 'Launched directly without separate submission',
+        ])
+        ->assertRedirect('/owner/launches');
+
+    $standalone = Product::query()->where('name', 'Standalone Rocket')->first();
+    expect($standalone)->not->toBeNull();
+    expect(Launch::query()->where('product_id', $standalone->id)->first()?->status)->toBe(LaunchStatus::Live);
+});

@@ -48,11 +48,9 @@ export default function Index({ launches, owned_published_count, timezone }: Pro
                         Schedule and manage launch days for your published products ({timezone}).
                     </p>
                 </div>
-                {owned_published_count > 0 && (
-                    <Button asChild>
-                        <Link href="/owner/launches/create">Schedule a launch</Link>
-                    </Button>
-                )}
+                <Button asChild>
+                    <Link href="/owner/launches/create">Schedule a launch</Link>
+                </Button>
             </div>
 
             {launches.data.length === 0 ? (
@@ -61,19 +59,13 @@ export default function Index({ launches, owned_published_count, timezone }: Pro
                     title="No launches scheduled yet"
                     description={
                         owned_published_count > 0
-                            ? 'Pick a launch date for one of your published products.'
-                            : 'You need a published product you own before scheduling a launch.'
+                            ? 'Pick a launch date for one of your submitted products, or launch a new product directly.'
+                            : 'Schedule a standalone product launch right now — no separate directory submission required.'
                     }
                     action={
-                        owned_published_count > 0 ? (
-                            <Button asChild>
-                                <Link href="/owner/launches/create">Schedule a launch</Link>
-                            </Button>
-                        ) : (
-                            <Button asChild variant="secondary">
-                                <Link href="/submit">Submit a product</Link>
-                            </Button>
-                        )
+                        <Button asChild>
+                            <Link href="/owner/launches/create">Schedule a launch</Link>
+                        </Button>
                     }
                 />
             ) : (

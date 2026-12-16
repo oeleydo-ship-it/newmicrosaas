@@ -24,12 +24,17 @@ class LaunchPolicy
             return true;
         }
 
-        return ($product !== null && $product->owner_id === $user->id) || $launch->created_by === $user->id;
+        return ($product !== null && ($product->owner_id === $user->id || $product->submitted_by === $user->id))
+            || $launch->created_by === $user->id;
     }
 
     public function create(User $user, Product $product): bool
     {
-        return $user->hasVerifiedEmail() && $product->owner_id === $user->id;
+        if ($user->hasAnyRole(['admin', 'super_admin'])) {
+            return true;
+        }
+
+        return $product->owner_id === $user->id || $product->submitted_by === $user->id;
     }
 
     public function update(User $user, Launch $launch): bool
@@ -40,9 +45,8 @@ class LaunchPolicy
 
         $product = $launch->product;
 
-        return $user->hasVerifiedEmail()
-            && $product !== null
-            && $product->owner_id === $user->id
+        return $product !== null
+            && ($product->owner_id === $user->id || $product->submitted_by === $user->id || $launch->created_by === $user->id)
             && $launch->status->isEditableByOwner();
     }
 

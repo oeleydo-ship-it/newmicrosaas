@@ -29,8 +29,11 @@ final class ScheduleLaunch
      */
     public function handle(User $owner, Product $product, array $data): Launch
     {
-        if (! $owner->hasVerifiedEmail() || $product->owner_id !== $owner->id) {
-            throw new AuthorizationException('Only the verified owner of this product can schedule a launch.');
+        $isAdmin = $owner->hasAnyRole(['admin', 'super_admin']);
+        $ownsOrSubmitted = $product->owner_id === $owner->id || $product->submitted_by === $owner->id;
+
+        if (! $isAdmin && ! $ownsOrSubmitted) {
+            throw new AuthorizationException('Only the product owner or submitter can schedule a launch.');
         }
 
         if ($product->status !== ProductStatus::Published) {
