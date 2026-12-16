@@ -147,3 +147,53 @@ it('allows super_admin to approve their own submitted product while blocking reg
     ]);
     $this->actingAs($mod)->post("/admin/submissions/{$modSub->id}/approve")->assertForbidden();
 });
+
+it('lets a submitter edit an approved submission, resubmit it for moderation, and have it re-approved', function () {
+    $super = roleUser('super_admin');
+    $product = \App\Domain\Catalog\Models\Product::factory()->published()->create([
+        'name' => 'Original Tool',
+        'tagline' => 'Old tagline',
+        'submitted_by' => $super->id,
+    ]);
+    $submission = \App\Domain\Submission\Models\Submission::create([
+        'user_id' => $super->id,
+        'product_id' => $product->id,
+        'submitted_url' => 'https://original-tool.example.com',
+        'normalized_url' => 'https://original-tool.example.com/',
+        'domain' => 'original-tool.example.com',
+        'status' => \App\Domain\Submission\Enums\SubmissionStatus::Approved,
+        'submitted_at' => now()->subDay(),
+        'reviewed_at' => now()->subHours(2),
+    ]);
+
+    // Owner can open /submissions/{id}/preview even when Approved
+    $this->actingAs($super)->get("/submissions/{$submission->id}/preview")->assertOk();
+
+    // Resubmitting updates the product in place and moves it back to Pending / Submitted
+    $this->actingAs($super)
+        ->post("/submissions/{$submission->id}/submit", [
+            'name' => 'Updated Tool v2',
+            'tagline' => 'Fresh updated tagline',
+            'description' => 'Updated description for v2.',
+            'categories' => [],
+            'tags' => ['ai'],
+            'features' => ['New feature'],
+            'pricing_model' => 'freemium',
+            'launch_mode' => 'existing',
+            'links' => [],
+        ])
+        ->assertRedirect("/submissions/{$submission->id}/progress");
+
+    $submission->refresh();
+    $product->refresh();
+    expect($submission->status)->toBe(\App\Domain\Submission\Enums\SubmissionStatus::Submitted);
+    expect($product->status)->toBe(\App\Domain\Catalog\Enums\ProductStatus::Pending);
+    expect($product->name)->toBe('Updated Tool v2');
+
+    // Re-approving publishes the updated product again
+    $this->actingAs($super)->post("/admin/submissions/{$submission->id}/approve")->assertRedirect();
+    $submission->refresh();
+    $product->refresh();
+    expect($submission->status)->toBe(\App\Domain\Submission\Enums\SubmissionStatus::Approved);
+    expect($product->status)->toBe(\App\Domain\Catalog\Enums\ProductStatus::Published);
+});

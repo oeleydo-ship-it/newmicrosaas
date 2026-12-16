@@ -32,19 +32,46 @@ class SubmissionPreviewController extends Controller
     public function show(Request $request, Submission $submission): Response|RedirectResponse
     {
         $this->owned($request, $submission);
-        if ($submission->status !== SubmissionStatus::Ready) {
+        $editableStatuses = [
+            SubmissionStatus::Ready,
+            SubmissionStatus::Submitted,
+            SubmissionStatus::Approved,
+            SubmissionStatus::Rejected,
+        ];
+        if (! in_array($submission->status, $editableStatuses, true)) {
             return redirect()->route('submissions.progress', $submission);
         }
 
         $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+        $draft = SubmissionPreview::draft($result);
+
+        // When editing an already-submitted, approved, or rejected submission, pre-fill from the latest product record.
+        if ($submission->product_id !== null) {
+            $product = \App\Domain\Catalog\Models\Product::withTrashed()
+                ->with(['categories:id', 'tags:id,name', 'features', 'links'])
+                ->find($submission->product_id);
+            if ($product !== null) {
+                $draft = [
+                    'name' => (string) $product->name,
+                    'tagline' => (string) ($product->tagline ?? ''),
+                    'description' => (string) ($product->description ?? ''),
+                    'categories' => $product->categories->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+                    'tags' => $product->tags->pluck('name')->values()->all(),
+                    'features' => $product->features->sortBy('sort_order')->pluck('title')->values()->all(),
+                    'pricing_model' => (string) ($product->pricing_model ?? 'unknown'),
+                    'links' => $product->links->map(fn ($l) => ['label' => (string) $l->label, 'url' => (string) $l->url])->values()->all(),
+                ];
+            }
+        }
 
         return Inertia::render('Submit/Preview', [
             'submission' => [
                 'id' => $submission->id,
                 'domain' => $submission->domain,
                 'website_url' => $submission->normalized_url, // read-only on the page: the submission's URL, never an edit
+                'status' => $submission->status->value,
             ],
-            'draft' => SubmissionPreview::draft($result),
+            'draft' => $draft,
             'provenance' => SubmissionPreview::provenance($result),
             'unmatched_categories' => SubmissionPreview::unmatchedCategories($result),
             'assets' => [

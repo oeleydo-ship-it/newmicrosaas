@@ -52,8 +52,62 @@ class SubmitForReview
         return DB::transaction(function () use ($submission, $edited) {
             $locked = Submission::query()->lockForUpdate()->findOrFail($submission->id);
 
+            // Re-editing an already submitted, approved, or rejected submission updates the linked product in place
+            // and places it back in the moderation queue for re-approval.
             if ($locked->product_id !== null && in_array($locked->status, [SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected], true)) {
-                return Product::withTrashed()->findOrFail($locked->product_id); // idempotent
+                $listing = $this->clean($edited, $locked);
+                $product = Product::withTrashed()->lockForUpdate()->findOrFail($locked->product_id);
+                if ($product->trashed()) {
+                    $product->restore();
+                }
+
+                $product->forceFill([
+                    'name' => $listing['name'],
+                    'tagline' => $listing['tagline'],
+                    'description' => $listing['description'],
+                    'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
+                    'status' => ProductStatus::Pending,
+                ])->save();
+
+                $product->syncCategories($listing['categories']);
+                $product->syncTags($this->tagIds($listing['tags']));
+                $product->features()->delete();
+                foreach (array_values($listing['features']) as $i => $title) {
+                    ProductFeature::create(['product_id' => $product->id, 'title' => $title, 'description' => null, 'sort_order' => $i]);
+                }
+                $product->links()->delete();
+                foreach ($listing['links'] as $link) {
+                    $product->links()->create(['label' => $link['label'], 'url' => $link['url'], 'type' => null]);
+                }
+
+                if (($edited['launch_mode'] ?? 'existing') === 'scheduled' && ! empty($edited['launch_date'])) {
+                    $date = \Illuminate\Support\Carbon::parse((string) $edited['launch_date'], (string) config('launch.timezone', 'UTC'))->startOfDay();
+                    \App\Domain\Launch\Models\Launch::updateOrCreate(
+                        ['product_id' => $product->id, 'status' => \App\Domain\Launch\Enums\LaunchStatus::PendingApproval->value],
+                        [
+                            'created_by' => $locked->user_id,
+                            'slug' => Str::limit($product->slug, 80, '').'-'.$date->format('Ymd').'-'.Str::lower(Str::random(4)),
+                            'tagline' => $product->tagline,
+                            'description' => $product->description,
+                            'launch_date' => $date->toDateString(),
+                            'scheduled_at' => $date->utc(),
+                            'ends_at' => $date->copy()->endOfDay()->utc(),
+                        ],
+                    );
+                }
+
+                $locked->forceFill([
+                    'status' => SubmissionStatus::Submitted,
+                    'submitted_at' => now(),
+                    'reviewed_by' => null,
+                    'reviewed_at' => null,
+                    'rejection_reason' => null,
+                ])->save();
+
+                \App\Domain\Catalog\Services\HomeFeed::forget();
+                AuditLog::record($locked->user, 'submission.resubmitted', $product, ['submission_id' => $locked->id, 'slug' => $product->slug]);
+
+                return $product;
             }
             if ($locked->status !== SubmissionStatus::Ready) {
                 throw ValidationException::withMessages(['submission' => 'This submission is not ready to be submitted.']);

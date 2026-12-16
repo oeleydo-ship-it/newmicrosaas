@@ -41,9 +41,11 @@ class SubmissionStatusPresenter
                 ? ['code' => (string) ($submission->failure_reason ?? 'extraction_failed'), 'message' => FailureMessages::messageFor($submission->failure_reason)]
                 : null,
             'can_retry' => $status === SubmissionStatus::Failed && FailureMessages::isRetryable($submission->failure_reason),
-            'can_edit' => $status === SubmissionStatus::Ready,
+            'can_edit' => in_array($status, [SubmissionStatus::Ready, SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected], true),
             'can_cancel' => in_array($status, [SubmissionStatus::Queued, SubmissionStatus::Processing, SubmissionStatus::Ready, SubmissionStatus::Failed], true),
-            'preview_url' => $status === SubmissionStatus::Ready ? "/submissions/{$submission->id}/preview" : null,
+            'preview_url' => in_array($status, [SubmissionStatus::Ready, SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected], true)
+                ? "/submissions/{$submission->id}/preview"
+                : null,
         ];
     }
 

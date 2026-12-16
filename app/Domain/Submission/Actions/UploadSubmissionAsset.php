@@ -72,10 +72,19 @@ class UploadSubmissionAsset
         try {
             DB::transaction(function () use ($submission, $slot, $stored, $storedThumb, &$obsolete) {
                 $locked = Submission::query()->lockForUpdate()->findOrFail($submission->id);
-                if ($locked->status !== SubmissionStatus::Ready) {
+                if (! in_array($locked->status, [SubmissionStatus::Ready, SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected], true)) {
                     throw ValidationException::withMessages(['file' => 'This submission can no longer be edited.']);
                 }
-                $result = ExtractionResult::query()->where('submission_id', $locked->id)->lockForUpdate()->firstOrFail();
+                $result = ExtractionResult::query()->where('submission_id', $locked->id)->lockForUpdate()->first();
+                if ($result === null) {
+                    $result = ExtractionResult::create([
+                        'submission_id' => $locked->id,
+                        'data' => [],
+                        'confidence' => [],
+                        'sources' => [],
+                        'assets' => ['screenshots' => [], 'images' => [], 'chosen_logo' => null, 'skipped' => []],
+                    ]);
+                }
                 $assets = (array) $result->assets;
                 $assets += ['screenshots' => [], 'images' => [], 'chosen_logo' => null, 'skipped' => []];
 

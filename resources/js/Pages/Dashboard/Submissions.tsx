@@ -76,7 +76,9 @@ export default function Submissions({ submissions }: Props) {
                                 </Button>
                                 {r.preview_url && (
                                     <Button asChild size="sm">
-                                        <Link href={r.preview_url}>Review and edit</Link>
+                                        <Link href={r.preview_url}>
+                                            {r.status === 'ready' ? 'Review and edit' : 'Edit & resubmit'}
+                                        </Link>
                                     </Button>
                                 )}
                                 {r.product && (
