@@ -24,6 +24,8 @@ interface Draft {
     pricing_model: string;
     starting_price?: string;
     affiliate_commission?: string;
+    promo_code?: string;
+    promo_description?: string;
     founders?: string[];
     tech_stack?: string[];
     indie_tags?: string[];
@@ -199,6 +201,8 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         pricing_model: (L.pricingModels as readonly string[]).includes(draft.pricing_model) ? (draft.pricing_model as PreviewFormValues['pricing_model']) : 'unknown',
         starting_price: draft.starting_price ?? '',
         affiliate_commission: draft.affiliate_commission ?? '',
+        promo_code: draft.promo_code ?? '',
+        promo_description: draft.promo_description ?? '',
         launch_mode: 'existing',
         launch_date: '',
         founders: (draft.founders ?? []).join(', '),
@@ -528,6 +532,27 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                             placeholder="e.g. 30% recurring"
                                             maxLength={60}
                                             {...register('affiliate_commission')}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <Label htmlFor="promo_code" className="mb-1.5">Deal promo code (optional — lists on /deals)</Label>
+                                        <Input
+                                            id="promo_code"
+                                            placeholder="e.g. MICROSAAS30"
+                                            maxLength={60}
+                                            {...register('promo_code')}
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="promo_description" className="mb-1.5">Deal / perk description (optional)</Label>
+                                        <Input
+                                            id="promo_description"
+                                            placeholder="e.g. 30% off your first 3 months"
+                                            maxLength={240}
+                                            {...register('promo_description')}
                                         />
                                     </div>
                                 </div>

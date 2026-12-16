@@ -7,6 +7,7 @@ export interface NavItem {
 export const primaryNav: NavItem[] = [
     { label: 'Products', href: '/discover' },
     { label: 'Launch', href: '/launches' },
+    { label: 'Deals', href: '/deals' },
     { label: 'Blog', href: '/blog' },
     { label: 'Community', href: '/forum' },
 ];
@@ -22,6 +23,7 @@ export const footerGroups: { title: string; links: NavItem[] }[] = [
             { label: 'Launches', href: '/launches' },
             { label: 'Categories', href: '/categories' },
             { label: 'Alternatives', href: '/alternatives' },
+            { label: 'Deals & Perks', href: '/deals' },
             { label: 'Collections', href: '/collections' },
         ],
     },

@@ -16,8 +16,36 @@ use Inertia\Response;
  */
 class ComparisonController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $idsParam = trim((string) $request->query('ids', ''));
+        if ($idsParam !== '') {
+            $ids = array_values(array_unique(array_filter(
+                array_map('intval', explode(',', $idsParam)),
+                static fn (int $id): bool => $id > 0
+            )));
+            $ids = array_slice($ids, 0, 3);
+
+            if (count($ids) >= 2) {
+                $selected = Product::query()
+                    ->whereIn('id', $ids)
+                    ->where('status', ProductStatus::Published->value)
+                    ->with(['categories:id,name,slug', 'tags:id,name,slug', 'features:id,product_id,title,description'])
+                    ->get()
+                    ->sortBy(fn (Product $p) => array_search($p->id, $ids, true))
+                    ->values();
+
+                if ($selected->count() >= 2) {
+                    $ordered = $selected->map(fn (Product $p) => $this->formatForCompare($p))->all();
+
+                    return Inertia::render('Compare/Show', [
+                        'products' => $ordered,
+                        'seo' => ['canonical' => url('/compare?ids='.implode(',', $selected->pluck('id')->all()))],
+                    ]);
+                }
+            }
+        }
+
         $products = Product::query()
             ->where('status', ProductStatus::Published->value)
             ->orderByDesc('votes_count')
@@ -74,33 +102,39 @@ class ComparisonController extends Controller
             abort(404);
         }
 
-        $ordered = collect($canonicalSlugs)->map(function (string $slug) use ($products) {
-            /** @var Product $p */
-            $p = $products->get($slug);
-            $pricing = $p->pricing_model instanceof \BackedEnum ? $p->pricing_model->value : $p->pricing_model;
-            $type = $p->product_type instanceof \BackedEnum ? $p->product_type->value : $p->product_type;
-
-            return [
-                'id' => $p->id,
-                'name' => $p->name,
-                'slug' => $p->slug,
-                'tagline' => $p->tagline ?? 'Unknown',
-                'logo_url' => ProductCardPresenter::logoUrl($p->logo_path),
-                'website_url' => ProductCardPresenter::safeUrl($p->website_url),
-                'pricing_model' => $pricing !== null && $pricing !== '' && strtolower($pricing) !== 'unknown' ? $pricing : 'Unknown',
-                'product_type' => $type !== null && $type !== '' && strtolower($type) !== 'unknown' ? $type : 'Unknown',
-                'votes_count' => (int) $p->votes_count,
-                'rating_avg' => $p->reviews_count > 0 && $p->rating_avg !== null ? (float) $p->rating_avg : null,
-                'reviews_count' => (int) $p->reviews_count,
-                'categories' => $p->categories->map(fn ($c) => ['name' => $c->name, 'slug' => $c->slug])->values()->all(),
-                'tags' => $p->tags->map(fn ($t) => ['name' => $t->name, 'slug' => $t->slug])->values()->all(),
-                'features' => $p->features->map(fn ($f) => ['id' => $f->id, 'title' => $f->title])->values()->all(),
-            ];
-        })->values()->all();
+        $ordered = collect($canonicalSlugs)->map(fn (string $slug) => $this->formatForCompare($products->get($slug)))->values()->all();
 
         return Inertia::render('Compare/Show', [
             'products' => $ordered,
             'seo' => ['canonical' => url("/compare/{$canonicalParam}")],
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function formatForCompare(Product $p): array
+    {
+        $pricing = $p->pricing_model instanceof \BackedEnum ? $p->pricing_model->value : $p->pricing_model;
+        $type = $p->product_type instanceof \BackedEnum ? $p->product_type->value : $p->product_type;
+
+        return [
+            'id' => $p->id,
+            'name' => $p->name,
+            'slug' => $p->slug,
+            'tagline' => $p->tagline ?? 'Unknown',
+            'logo_url' => ProductCardPresenter::logoUrl($p->logo_path),
+            'website_url' => ProductCardPresenter::safeUrl($p->website_url),
+            'pricing_model' => $pricing !== null && $pricing !== '' && strtolower($pricing) !== 'unknown' ? $pricing : 'Unknown',
+            'starting_price' => $p->starting_price,
+            'has_free_tier' => in_array(strtolower((string) $pricing), ['free', 'freemium'], true),
+            'tech_stack' => array_values(array_filter((array) ($p->tech_stack ?? []))),
+            'indie_tags' => array_values(array_filter((array) ($p->indie_tags ?? []))),
+            'product_type' => $type !== null && $type !== '' && strtolower($type) !== 'unknown' ? $type : 'Unknown',
+            'votes_count' => (int) $p->votes_count,
+            'rating_avg' => $p->reviews_count > 0 && $p->rating_avg !== null ? (float) $p->rating_avg : null,
+            'reviews_count' => (int) $p->reviews_count,
+            'categories' => $p->categories->map(fn ($c) => ['name' => $c->name, 'slug' => $c->slug])->values()->all(),
+            'tags' => $p->tags->map(fn ($t) => ['name' => $t->name, 'slug' => $t->slug])->values()->all(),
+            'features' => $p->features->map(fn ($f) => ['id' => $f->id, 'title' => $f->title])->values()->all(),
+        ];
     }
 }

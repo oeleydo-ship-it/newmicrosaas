@@ -64,6 +64,8 @@ class SubmissionPreviewController extends Controller
                     'pricing_model' => (string) ($product->pricing_model ?? 'unknown'),
                     'starting_price' => (string) ($product->starting_price ?? ''),
                     'affiliate_commission' => (string) ($product->affiliate_commission ?? ''),
+                    'promo_code' => (string) ($product->promo_code ?? ''),
+                    'promo_description' => (string) ($product->promo_description ?? ''),
                     'founders' => array_values(array_filter((array) ($product->founders ?? []))),
                     'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
                     'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),

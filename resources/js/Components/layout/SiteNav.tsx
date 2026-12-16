@@ -4,7 +4,7 @@ import { primaryNav, searchHref, submitHref } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Menu, Search, X } from 'lucide-react';
+import { Menu, Search, Shuffle, X } from 'lucide-react';
 import { useState } from 'react';
 import { Logo } from './Logo';
 import { UserMenu } from './UserMenu';
@@ -58,6 +58,12 @@ export function SiteNav() {
                         <Link href={searchHref} aria-label="Search">
                             <Search className="h-4 w-4" aria-hidden="true" />
                         </Link>
+                    </Button>
+
+                    <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex">
+                        <a href="/random" title="Random Micro-SaaS" aria-label="Discover a random Micro-SaaS">
+                            <Shuffle className="h-4 w-4" aria-hidden="true" />
+                        </a>
                     </Button>
 
                     <Link

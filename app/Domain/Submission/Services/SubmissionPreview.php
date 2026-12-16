@@ -66,6 +66,8 @@ class SubmissionPreview
             'pricing_model' => (string) ($listing['pricing_model'] ?? 'unknown'),
             'starting_price' => '',
             'affiliate_commission' => '',
+            'promo_code' => '',
+            'promo_description' => '',
             'founders' => [],
             'tech_stack' => [],
             'indie_tags' => [],

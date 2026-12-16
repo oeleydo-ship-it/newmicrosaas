@@ -36,6 +36,8 @@ class ListingEditRequest extends FormRequest
             'pricing_model' => ['required', 'string', 'in:'.implode(',', $l['pricingModels'])],
             'starting_price' => ['nullable', 'string', 'max:40'],
             'affiliate_commission' => ['nullable', 'string', 'max:60'],
+            'promo_code' => ['nullable', 'string', 'max:60'],
+            'promo_description' => ['nullable', 'string', 'max:240'],
             'launch_mode' => ['sometimes', 'string', 'in:existing,scheduled'],
             'launch_date' => ['nullable', 'required_if:launch_mode,scheduled', 'date', 'after_or_equal:today'],
             'founders' => ['sometimes', 'array', 'max:10'],

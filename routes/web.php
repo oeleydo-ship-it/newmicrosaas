@@ -38,6 +38,10 @@ Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 Route::get('/setup', [SetupController::class, 'show'])->name('setup.show');
 Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:10,1')->name('setup.store');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
+Route::get('/llms.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsTxt'])->name('seo.llms');
+Route::get('/api/v1/feed.json', [App\Http\Controllers\DiscoveryFeedController::class, 'jsonFeed'])->name('api.feed.json');
+Route::get('/random', [App\Http\Controllers\DiscoveryFeedController::class, 'random'])->name('products.random');
+Route::get('/deals', [App\Http\Controllers\DealsController::class, 'index'])->name('products.deals');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
 Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
 
