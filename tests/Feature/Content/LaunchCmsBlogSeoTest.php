@@ -206,17 +206,23 @@ it('uploads and streams blog cover/inline images (PNG and sanitized SVG)', funct
     expect($stream->headers->get('Content-Type'))->toContain('image/svg+xml');
     expect($stream->headers->get('Content-Security-Policy'))->toContain('sandbox');
 
-    // Can save a blog post with the uploaded /media/blog/... cover image
+    // Can save a blog post with rich text HTML + uploaded /media/blog/... cover image, stripping scripts/XSS
     $this->actingAs($admin)
         ->post('/admin/blog', [
             'title' => 'Visual Guide to AI Tools',
             'slug' => 'visual-guide-ai-tools',
-            'content' => "![Hero]({$url})\n\n## Overview\n\nGreat tools.",
+            'content' => "<h2>Overview</h2><p><strong>Great</strong> tools with <a href=\"javascript:alert(1)\">bad link</a> and <a href=\"/products/demo\">good link</a>.</p><script>alert(1)</script><figure><img src=\"{$url}\" alt=\"Hero\" /></figure>",
             'cover_image_url' => $url,
             'og_image_url' => $url,
             'status' => 'published',
         ])
         ->assertRedirect();
 
-    expect(BlogPost::query()->where('slug', 'visual-guide-ai-tools')->first()?->cover_image_url)->toBe($url);
+    $saved = BlogPost::query()->where('slug', 'visual-guide-ai-tools')->first();
+    expect($saved?->cover_image_url)->toBe($url);
+    expect($saved?->content)->toContain('<h2>Overview</h2>');
+    expect($saved?->content)->toContain('<strong>Great</strong>');
+    expect($saved?->content)->toContain('href="/products/demo"');
+    expect($saved?->content)->not->toContain('<script');
+    expect($saved?->content)->not->toContain('javascript:');
 });

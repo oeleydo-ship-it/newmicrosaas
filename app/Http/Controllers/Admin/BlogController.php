@@ -10,6 +10,7 @@ use App\Domain\Content\Services\AutoBlogGenerator;
 use App\Domain\Content\Services\SeoAnalyzer;
 use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Http\Controllers\Controller;
+use App\Support\Security\HtmlSanitizer;
 use App\Support\Security\SvgSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -299,6 +300,10 @@ class BlogController extends Controller
             'faq_schema.*.question' => ['required_with:faq_schema', 'string', 'max:300'],
             'faq_schema.*.answer' => ['required_with:faq_schema', 'string', 'max:1500'],
         ]);
+
+        if (HtmlSanitizer::looksLikeHtml($validated['content'])) {
+            $validated['content'] = HtmlSanitizer::sanitize($validated['content']);
+        }
 
         $parseList = static fn (?string $raw): array => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $raw)))));
 

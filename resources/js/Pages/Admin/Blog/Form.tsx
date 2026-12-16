@@ -1,11 +1,12 @@
 import { MarkdownContent } from '@/Components/content/MarkdownContent';
+import { RichTextEditor } from '@/Components/content/RichTextEditor';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
-import { CheckCircle2, Circle, Eye, Globe, ImagePlus, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { CheckCircle2, Circle, Eye, Globe, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useMemo, useRef, useState } from 'react';
 
 interface FaqItem {
@@ -52,10 +53,8 @@ export default function Form({ post, categories }: Props) {
     const isEdit = post !== null;
     const [preview, setPreview] = useState(false);
     const [uploadingCover, setUploadingCover] = useState(false);
-    const [uploadingBody, setUploadingBody] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const coverInputRef = useRef<HTMLInputElement>(null);
-    const bodyInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm({
         title: post?.title ?? '',
@@ -91,7 +90,8 @@ export default function Form({ post, categories }: Props) {
         const metaDesc = (form.data.meta_description || form.data.excerpt).trim();
         const kw = form.data.focus_keyword.trim().toLowerCase();
         const kwSlug = kw.replace(/[^a-z0-9\s-]+/g, '').replace(/\s+/g, '-');
-        const words = form.data.content.trim() ? form.data.content.trim().split(/\s+/).length : 0;
+        const plainBody = form.data.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const words = plainBody ? plainBody.split(/\s+/).length : 0;
 
         const checks = [
             { label: `Meta title length (${metaTitle.length}/60)`, pass: metaTitle.length >= 35 && metaTitle.length <= 65 },
@@ -99,9 +99,9 @@ export default function Form({ post, categories }: Props) {
             { label: 'Focus keyword set', pass: kw.length > 0 },
             { label: 'Keyword in title / meta title', pass: kw.length > 0 && (form.data.title.toLowerCase().includes(kw) || metaTitle.toLowerCase().includes(kw)) },
             { label: 'Keyword in URL slug', pass: kwSlug.length > 0 && form.data.slug.toLowerCase().includes(kwSlug) },
-            { label: 'Keyword in intro / excerpt', pass: kw.length > 0 && `${form.data.excerpt} ${form.data.content.slice(0, 500)}`.toLowerCase().includes(kw) },
+            { label: 'Keyword in intro / excerpt', pass: kw.length > 0 && `${form.data.excerpt} ${plainBody.slice(0, 500)}`.toLowerCase().includes(kw) },
             { label: `Word count (${words} words; 500+ ideal)`, pass: words >= 500 },
-            { label: 'H2/H3 Markdown headings', pass: /^#{2,3}\s+.+/m.test(form.data.content) },
+            { label: 'H2/H3 headings', pass: /^#{2,3}\s+.+/m.test(form.data.content) || /<h[23]\b/i.test(form.data.content) },
             { label: 'Internal links (/products/ or /categories/)', pass: /\/(products|categories|launches|blog)/i.test(form.data.content) },
             { label: 'Cover/OG image or 2+ FAQ items', pass: !!(form.data.cover_image_url || form.data.og_image_url || form.data.faq_schema.length >= 2) },
         ];
@@ -122,10 +122,9 @@ export default function Form({ post, categories }: Props) {
         form.setData('faq_schema', form.data.faq_schema.filter((_, i) => i !== idx));
     };
 
-    const uploadBlogImage = async (file: File, target: 'cover' | 'body') => {
+    const uploadCoverImage = async (file: File) => {
         setUploadError(null);
-        if (target === 'cover') setUploadingCover(true);
-        else setUploadingBody(true);
+        setUploadingCover(true);
 
         const fd = new FormData();
         fd.append('file', file);
@@ -135,17 +134,11 @@ export default function Form({ post, categories }: Props) {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             const url = res.data.url;
-            if (target === 'cover') {
-                form.setData((prev) => ({
-                    ...prev,
-                    cover_image_url: url,
-                    og_image_url: prev.og_image_url || url,
-                }));
-            } else {
-                const alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Article image';
-                const snippet = `\n\n![${alt}](${url})\n\n`;
-                form.setData('content', (form.data.content || '').trimEnd() + snippet);
-            }
+            form.setData((prev) => ({
+                ...prev,
+                cover_image_url: url,
+                og_image_url: prev.og_image_url || url,
+            }));
         } catch (err: unknown) {
             const msg =
                 (err as { response?: { data?: { message?: string; errors?: { file?: string[] } } } })?.response?.data?.errors?.file?.[0] ||
@@ -153,24 +146,14 @@ export default function Form({ post, categories }: Props) {
                 'Image upload failed. Try a PNG, JPEG, WebP, GIF, or SVG file.';
             setUploadError(msg);
         } finally {
-            if (target === 'cover') {
-                setUploadingCover(false);
-                if (coverInputRef.current) coverInputRef.current.value = '';
-            } else {
-                setUploadingBody(false);
-                if (bodyInputRef.current) bodyInputRef.current.value = '';
-            }
+            setUploadingCover(false);
+            if (coverInputRef.current) coverInputRef.current.value = '';
         }
     };
 
     const onCoverFile = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) void uploadBlogImage(file, 'cover');
-    };
-
-    const onBodyFile = (e: ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) void uploadBlogImage(file, 'body');
+        if (file) void uploadCoverImage(file);
     };
 
     const submit = (e: FormEvent) => {
@@ -249,46 +232,27 @@ export default function Form({ post, categories }: Props) {
                         <div>
                             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                                 <Label htmlFor="content" className="mb-0">
-                                    Article body (Markdown) · {seo.words} words
+                                    Article body (Rich Text) · {seo.words} words
                                 </Label>
-                                <div className="flex items-center gap-3">
-                                    <input
-                                        ref={bodyInputRef}
-                                        type="file"
-                                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
-                                        className="hidden"
-                                        onChange={onBodyFile}
-                                    />
-                                    <button
-                                        type="button"
-                                        disabled={uploadingBody}
-                                        onClick={() => bodyInputRef.current?.click()}
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
-                                    >
-                                        {uploadingBody ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                                        {uploadingBody ? 'Uploading image...' : 'Insert image'}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setPreview((v) => !v)}
-                                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                                    >
-                                        <Eye className="h-3.5 w-3.5" />
-                                        {preview ? 'Edit Markdown' : 'Preview'}
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setPreview((v) => !v)}
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    {preview ? 'Back to Editor' : 'Preview'}
+                                </button>
                             </div>
                             {preview ? (
-                                <div className="min-h-[360px] rounded-lg border border-border bg-background p-5">
-                                    <MarkdownContent content={form.data.content || '_Nothing to preview yet._'} />
+                                <div className="min-h-[380px] rounded-lg border border-border bg-background p-5">
+                                    <MarkdownContent content={form.data.content || '<p><em>Nothing to preview yet.</em></p>'} />
                                 </div>
                             ) : (
-                                <Textarea
-                                    id="content"
-                                    rows={18}
+                                <RichTextEditor
                                     value={form.data.content}
-                                    onChange={(e) => form.setData('content', e.target.value)}
-                                    required
+                                    onChange={(html) => form.setData('content', html)}
+                                    uploadUrl="/admin/blog/upload-image"
+                                    placeholder="Start writing your article..."
                                 />
                             )}
                             <FieldError message={form.errors.content} />
