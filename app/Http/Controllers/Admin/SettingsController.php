@@ -51,6 +51,7 @@ class SettingsController extends Controller
                 'app_tagline' => (string) $settings->get('app_tagline', 'The curated directory of AI and SaaS products, reviewed by people who use them.'),
                 'app_description' => (string) $settings->get('app_description', 'Discover, compare, and launch AI & SaaS tools.'),
                 'app_logo_url' => $settings->get('app_logo_url'),
+                'app_logo_height' => (int) $settings->get('app_logo_height', 40),
             ],
             'mail' => [
                 'smtp_host' => (string) $settings->get('smtp_host', config('mail.mailers.smtp.host', '')),
@@ -110,6 +111,7 @@ class SettingsController extends Controller
             'app_name' => ['sometimes', 'string', 'min:2', 'max:80'],
             'app_tagline' => ['sometimes', 'nullable', 'string', 'max:200'],
             'app_description' => ['sometimes', 'nullable', 'string', 'max:400'],
+            'app_logo_height' => ['sometimes', 'integer', 'min:24', 'max:72'],
 
             // SMTP & Email Verification
             'smtp_host' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -171,7 +173,7 @@ class SettingsController extends Controller
             abort(403, 'Only Super Admins can update AI and Screenshot API configuration.');
         }
 
-        $publicKeys = ['app_name', 'app_tagline', 'app_description', 'oauth_google_enabled', 'oauth_github_enabled'];
+        $publicKeys = ['app_name', 'app_tagline', 'app_description', 'app_logo_height', 'oauth_google_enabled', 'oauth_github_enabled'];
         $secretKeys = [
             'smtp_password',
             'stripe_secret',

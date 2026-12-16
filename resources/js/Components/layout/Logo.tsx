@@ -8,9 +8,10 @@ export interface PublicBrandingSettings {
     app_tagline?: string;
     app_description?: string;
     app_logo_url?: string | null;
+    app_logo_height?: number;
 }
 
-export function useBranding(): { name: string; tagline: string; logoUrl: string | null } {
+export function useBranding(): { name: string; tagline: string; logoUrl: string | null; logoHeight: number } {
     let settings: PublicBrandingSettings | undefined;
     try {
         const page = usePage();
@@ -31,19 +32,39 @@ export function useBranding(): { name: string; tagline: string; logoUrl: string 
         ? settings.app_logo_url.trim()
         : null;
 
-    return { name, tagline, logoUrl };
+    const rawHeight = Number(settings?.app_logo_height ?? 40);
+    const logoHeight = Number.isFinite(rawHeight) ? Math.min(72, Math.max(24, rawHeight)) : 40;
+
+    return { name, tagline, logoUrl, logoHeight };
 }
 
 export function Logo() {
-    const { name, logoUrl } = useBranding();
+    const { name, logoUrl, logoHeight } = useBranding();
+
+    if (logoUrl) {
+        return (
+            <Link
+                href="/"
+                className="flex shrink-0 items-center rounded-md"
+                aria-label={`${name} home`}
+            >
+                <img
+                    src={logoUrl}
+                    alt={name}
+                    style={{ height: `${logoHeight}px`, width: 'auto' }}
+                    className="max-w-[240px] object-contain"
+                />
+            </Link>
+        );
+    }
 
     return (
-        <Link href="/" className="flex shrink-0 items-center gap-2 rounded-md text-[15px] font-bold tracking-tight text-foreground" aria-label={`${name} home`}>
-            {logoUrl ? (
-                <img src={logoUrl} alt={name} className="h-6 w-6 rounded-md object-contain" />
-            ) : (
-                <Rocket className="h-5 w-5 text-primary" aria-hidden="true" />
-            )}
+        <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2 rounded-md text-[15px] font-bold tracking-tight text-foreground"
+            aria-label={`${name} home`}
+        >
+            <Rocket className="h-5 w-5 text-primary" aria-hidden="true" />
             <span>{name}</span>
         </Link>
     );

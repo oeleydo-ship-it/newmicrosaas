@@ -31,6 +31,7 @@ interface Props {
         app_tagline: string;
         app_description: string;
         app_logo_url: string | null;
+        app_logo_height?: number;
     };
     mail?: {
         smtp_host: string;
@@ -107,8 +108,11 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         oauth_github_client_secret: '',
     });
 
-    // Logo upload form
+    // Logo upload & size forms
     const logoForm = useForm<{ logo: File | null }>({ logo: null });
+    const logoSizeForm = useForm({
+        app_logo_height: general?.app_logo_height ?? 40,
+    });
 
     // SMTP & Email Verification form
     const mailForm = useForm({
@@ -177,6 +181,11 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
 
     const removeLogo = () => {
         router.delete('/admin/settings/logo', { preserveScroll: true });
+    };
+
+    const submitLogoSize = (e: FormEvent) => {
+        e.preventDefault();
+        logoSizeForm.put('/admin/settings', { preserveScroll: true });
     };
 
     const submitMail = (e: FormEvent) => {
@@ -335,12 +344,13 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                             Upload a PNG, JPG, or WebP logo (max 2 MB). It replaces the default icon in the navbar and footer immediately.
                         </p>
 
-                        <div className="mb-4 flex items-center gap-4 rounded-lg border border-border bg-muted/40 p-4">
+                        <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/40 p-4">
                             {general?.app_logo_url ? (
                                 <img
                                     src={general.app_logo_url}
                                     alt="Current app logo"
-                                    className="h-12 w-12 rounded-md border border-border bg-background object-contain p-1"
+                                    style={{ height: `${logoSizeForm.data.app_logo_height}px`, width: 'auto' }}
+                                    className="max-w-[220px] rounded-md object-contain"
                                 />
                             ) : (
                                 <div className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
@@ -349,7 +359,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                             )}
                             <div className="min-w-0 flex-1">
                                 <p className="text-sm font-medium">
-                                    {general?.app_logo_url ? 'Custom logo active' : 'Using default Sparkles icon'}
+                                    {general?.app_logo_url ? 'Custom logo active (text hidden)' : 'Using default icon + text'}
                                 </p>
                                 {general?.app_logo_url && (
                                     <p className="truncate font-mono text-xs text-muted-foreground">{general.app_logo_url}</p>
@@ -362,6 +372,45 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                 </Button>
                             )}
                         </div>
+
+                        {general?.app_logo_url && (
+                            <form onSubmit={submitLogoSize} className="mb-5 space-y-3 rounded-lg border border-border p-4">
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="app_logo_height" className="mb-0">
+                                        Logo size ({logoSizeForm.data.app_logo_height}px)
+                                    </Label>
+                                    <div className="flex items-center gap-1">
+                                        {[32, 40, 48, 56].map((px) => (
+                                            <button
+                                                key={px}
+                                                type="button"
+                                                onClick={() => logoSizeForm.setData('app_logo_height', px)}
+                                                className={`rounded px-2 py-0.5 text-xs font-medium ${
+                                                    logoSizeForm.data.app_logo_height === px
+                                                        ? 'bg-primary text-primary-foreground'
+                                                        : 'bg-muted text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                {px}px
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <input
+                                    id="app_logo_height"
+                                    type="range"
+                                    min={24}
+                                    max={72}
+                                    step={2}
+                                    value={logoSizeForm.data.app_logo_height}
+                                    onChange={(e) => logoSizeForm.setData('app_logo_height', Number(e.target.value))}
+                                    className="w-full accent-primary"
+                                />
+                                <Button type="submit" size="sm" variant="secondary" disabled={logoSizeForm.processing}>
+                                    Save logo size
+                                </Button>
+                            </form>
+                        )}
 
                         <form onSubmit={submitLogo} className="space-y-4">
                             <div>
