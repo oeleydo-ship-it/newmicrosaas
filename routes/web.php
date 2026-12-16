@@ -17,6 +17,7 @@ use App\Http\Controllers\LaunchVoteController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\OutboundController;
 use App\Http\Controllers\Owner;
+use App\Http\Controllers\ProductCommentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
@@ -72,6 +73,13 @@ Route::middleware(['auth', 'throttle:vote'])->group(function () {
 Route::middleware(['auth', 'throttle:bookmark'])->group(function () {
     Route::post('/products/{slug}/bookmark', [BookmarkController::class, 'store'])->name('products.bookmark');
     Route::delete('/products/{slug}/bookmark', [BookmarkController::class, 'destroy'])->name('products.unbookmark');
+});
+Route::middleware(['auth', 'verified', 'throttle:review'])->group(function () {
+    Route::post('/products/{slug}/comments', [ProductCommentController::class, 'store'])->name('product-comments.store');
+    Route::delete('/product-comments/{comment}', [ProductCommentController::class, 'destroy'])->name('product-comments.destroy');
+});
+Route::middleware(['auth', 'throttle:vote'])->group(function () {
+    Route::post('/product-comments/{comment}/upvote', [ProductCommentController::class, 'toggleUpvote'])->name('product-comments.upvote');
 });
 // Reviews: reading is public (on the product page); every write needs a verified account.
 Route::middleware(['auth', 'verified'])->group(function () {

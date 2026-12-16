@@ -1,21 +1,35 @@
-import { label } from '@/Components/domain/FilterSidebar';
-import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
 import { BookmarkButton } from '@/Components/domain/BookmarkButton';
+import { label } from '@/Components/domain/FilterSidebar';
+import { ProductCardData } from '@/Components/domain/ProductCard';
 import { UpvoteButton } from '@/Components/domain/UpvoteButton';
-import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
-import { Card } from '@/Components/ui/Card';
-import { Reviews, ReviewsProps } from './partials/Reviews';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
-import { ExternalLink, Star } from 'lucide-react';
-import { ReactNode } from 'react';
+import {
+    BarChart3,
+    Calendar,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    ExternalLink,
+    FolderPlus,
+    Globe,
+    MessageSquare,
+    Share2,
+    Star,
+    Tag,
+    Users,
+} from 'lucide-react';
+import { useState } from 'react';
+import { ProductCommentNode, ProductComments } from './partials/ProductComments';
+import { Reviews, ReviewsProps } from './partials/Reviews';
 
 interface ProductDetail extends ProductCardData {
     description: string | null;
     product_type: string;
     published_at: string | null;
     created_at: string | null;
+    rank?: number;
     categories: { name: string; slug: string }[];
     tags: { name: string; slug: string }[];
     features: { id: number; title: string; description: string | null }[];
@@ -25,44 +39,24 @@ interface ProductDetail extends ProductCardData {
     viewer_bookmarked?: boolean;
 }
 
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : null);
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-    return (
-        <section aria-labelledby={id} className="py-6">
-            <h2 id={id} className="mb-3 text-xl font-semibold tracking-tight">
-                {title}
-            </h2>
-            {children}
-        </section>
-    );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-    return <p className="rounded-md border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">{children}</p>;
-}
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-    return (
-        <div className="flex justify-between gap-4 py-2 text-sm">
-            <dt className="text-muted-foreground">{term}</dt>
-            <dd className="text-right font-medium">{children}</dd>
-        </div>
-    );
-}
-
 function hostname(url: string): string {
     try {
-        return new URL(url).hostname;
+        return new URL(url).hostname.replace(/^www\./, '');
     } catch {
         return url;
     }
+}
+
+function launchYear(iso: string | null): string | null {
+    if (!iso) return null;
+    return String(new Date(iso).getUTCFullYear());
 }
 
 const socialTypes = ['twitter', 'x', 'linkedin', 'github', 'facebook', 'youtube', 'discord'];
 
 interface ShowProps {
     product: ProductDetail;
+    comments?: ProductCommentNode[];
     similar: ProductCardData[];
     seo: {
         title?: string;
@@ -81,247 +75,532 @@ interface ShowProps {
 /** JSON-LD must not be able to close its own <script> element. */
 const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g, '\\u003c');
 
-export default function Show({ product, similar, seo, structured_data, reviews, my_review, review_summary, review_viewer }: ShowProps) {
+type TabKey = 'overview' | 'reviews' | 'features' | 'pricing';
+
+export default function Show({
+    product,
+    comments = [],
+    similar,
+    seo,
+    structured_data,
+    reviews,
+    my_review,
+    review_summary,
+    review_viewer,
+}: ShowProps) {
+    const [activeTab, setActiveTab] = useState<TabKey>('overview');
+    const [slideIdx, setSlideIdx] = useState(0);
+    const [copied, setCopied] = useState(false);
+
     const social = product.links.filter((l) => l.type && socialTypes.includes(l.type.toLowerCase()));
-    const other = product.links.filter((l) => !social.includes(l));
     const pricing = product.pricing_model ? label(product.pricing_model) : 'Unknown';
+    const galleryImages = product.images.filter((i): i is { id: number; url: string; alt: string | null } => Boolean(i.url));
+    const year = launchYear(product.published_at ?? product.created_at);
+
+    const handleShare = () => {
+        if (typeof window !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+        }
+    };
+
+    const tabs: { key: TabKey; label: string }[] = [
+        { key: 'overview', label: 'Overview' },
+        { key: 'reviews', label: `Reviews${product.reviews_count > 0 ? ` (${product.reviews_count})` : ''}` },
+        { key: 'features', label: 'Features' },
+        { key: 'pricing', label: 'Pricing' },
+    ];
 
     return (
         <PublicLayout>
             <Head title={seo.title ?? product.name}>
                 <link rel="canonical" href={seo.canonical} />
-                {(seo.description ?? product.tagline) && <meta name="description" content={seo.description ?? product.tagline ?? ''} />}
-                {seo.og && (
-                    <>
-                        <meta property="og:title" content={seo.og.title} />
-                        <meta property="og:description" content={seo.og.description} />
-                        <meta property="og:url" content={seo.og.url} />
-                        <meta property="og:type" content={seo.og.type} />
-                        {seo.og.image && <meta property="og:image" content={seo.og.image} />}
-                    </>
+                {Boolean(seo.description ?? product.tagline) && (
+                    <meta name="description" content={seo.description ?? product.tagline ?? ''} />
                 )}
+                {seo.og && <meta property="og:title" content={seo.og.title} />}
+                {seo.og && <meta property="og:description" content={seo.og.description} />}
+                {seo.og && <meta property="og:url" content={seo.og.url} />}
+                {seo.og && <meta property="og:type" content={seo.og.type} />}
+                {Boolean(seo.og?.image) && <meta property="og:image" content={seo.og!.image} />}
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured_data) }} />
             </Head>
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-                <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                    {product.logo_url ? (
-                        <img src={product.logo_url} alt="" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
-                    ) : (
-                        <div aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-3xl font-semibold text-primary">
-                            {product.name.charAt(0).toUpperCase()}
-                        </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                        <h1 className="text-3xl font-semibold tracking-tight">{product.name}</h1>
-                        {product.tagline && <p className="mt-1 text-lg text-muted-foreground">{product.tagline}</p>}
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                            {product.categories.map((c) => (
-                                <Link key={c.slug} href={`/categories/${c.slug}`}>
-                                    <Badge variant="primary">{c.name}</Badge>
-                                </Link>
-                            ))}
-                            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                                <Star className="h-4 w-4" aria-hidden="true" />
-                                {product.rating_avg !== null ? `${product.rating_avg.toFixed(1)} (${product.reviews_count} reviews)` : 'No ratings yet'}
-                            </span>
-                        </div>
-                    </div>
-                    <BookmarkButton slug={product.slug} bookmarked={product.viewer_bookmarked} size="lg" />
-                    <UpvoteButton slug={product.slug} count={product.votes_count} voted={product.viewer_voted} size="lg" />
-                    {product.website_url && (
-                        <Button asChild size="lg">
-                            <a href={`/go/${encodeURIComponent(product.slug)}`} target="_blank" rel="noopener noreferrer nofollow">
-                                Visit Website
-                                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                                <span className="sr-only"> (opens in a new tab)</span>
-                            </a>
-                        </Button>
-                    )}
-                </header>
 
-                <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_20rem]">
-                    <div className="divide-y divide-border">
-                        <Section id="overview" title="Overview">
-                            {product.description ? <p className="whitespace-pre-line text-foreground">{product.description}</p> : <Empty>No description has been provided yet.</Empty>}
-                        </Section>
-
-                        <Section id="screenshots" title="Screenshots">
-                            {product.images.filter((i) => i.url).length === 0 ? (
-                                <Empty>No screenshots yet.</Empty>
+            <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
+                <div className="grid gap-10 lg:grid-cols-[1fr_296px]">
+                    {/* LEFT MAIN COLUMN */}
+                    <div className="min-w-0 space-y-6">
+                        {/* Header Row — Visit Website / Bookmark / Upvote button area preserved */}
+                        <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                            {product.logo_url ? (
+                                <img
+                                    src={product.logo_url}
+                                    alt={product.name}
+                                    className="h-16 w-16 shrink-0 rounded-xl border border-border bg-surface object-cover"
+                                />
                             ) : (
-                                <ul className="grid gap-3 sm:grid-cols-2">
-                                    {product.images.map(
-                                        (i) =>
-                                            i.url && (
-                                                <li key={i.id}>
-                                                    <img src={i.url} alt={i.alt ?? `${product.name} screenshot`} loading="lazy" className="w-full rounded-md border border-border" />
-                                                </li>
-                                            ),
+                                <div
+                                    aria-hidden="true"
+                                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-[#18181B] text-2xl font-bold text-white"
+                                >
+                                    {product.name.slice(0, 2).toUpperCase()}
+                                </div>
+                            )}
+
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="text-2xl font-bold tracking-tight text-foreground">{product.name}</h1>
+                                    {product.is_featured && (
+                                        <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                            Featured
+                                        </span>
                                     )}
-                                </ul>
-                            )}
-                        </Section>
+                                </div>
+                                {product.tagline && (
+                                    <p className="mt-1 text-[15px] text-muted-foreground">{product.tagline}</p>
+                                )}
+                                <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                    {product.categories[0] && (
+                                        <Link
+                                            href={`/categories/${product.categories[0].slug}`}
+                                            className="inline-flex items-center gap-1 font-medium text-foreground/80 hover:text-primary"
+                                        >
+                                            {product.categories[0].name}
+                                        </Link>
+                                    )}
+                                    <span className="inline-flex items-center gap-1">
+                                        <Star className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                                        {product.rating_avg !== null
+                                            ? `${product.rating_avg.toFixed(1)} (${product.reviews_count} reviews)`
+                                            : 'No ratings yet'}
+                                    </span>
+                                </div>
+                            </div>
 
-                        <Section id="features" title="Key features">
-                            {product.features.length === 0 ? (
-                                <Empty>No features listed yet.</Empty>
-                            ) : (
-                                <ul className="space-y-3">
-                                    {product.features.map((f) => (
-                                        <li key={f.id}>
-                                            <p className="font-medium">{f.title}</p>
-                                            {f.description && <p className="text-sm text-muted-foreground">{f.description}</p>}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </Section>
+                            {/* Unchanged Visit Website / Bookmark / Upvote action area */}
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                <BookmarkButton slug={product.slug} bookmarked={product.viewer_bookmarked} size="lg" />
+                                <UpvoteButton
+                                    slug={product.slug}
+                                    count={product.votes_count}
+                                    voted={product.viewer_voted}
+                                    size="lg"
+                                />
+                                {product.website_url && (
+                                    <Button asChild size="lg">
+                                        <a
+                                            href={`/go/${encodeURIComponent(product.slug)}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer nofollow"
+                                        >
+                                            Visit Website
+                                            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                                            <span className="sr-only"> (opens in a new tab)</span>
+                                        </a>
+                                    </Button>
+                                )}
+                            </div>
+                        </header>
 
-                        <Section id="use-cases" title="Use cases">
-                            <Empty>Use cases have not been added yet.</Empty>
-                        </Section>
-
-                        <Section id="pricing" title="Pricing">
-                            <p className="text-sm">
-                                Pricing model: <span className="font-medium">{pricing}</span>
+                        {/* Description paragraph */}
+                        {product.description && (
+                            <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-foreground/85">
+                                {product.description}
                             </p>
-                            {product.pricing_model === 'unknown' && <p className="mt-1 text-sm text-muted-foreground">Detailed pricing has not been provided. Check the product website.</p>}
-                        </Section>
+                        )}
 
-                        <Section id="audience" title="Target audience">
-                            <Empty>Target audience has not been specified yet.</Empty>
-                        </Section>
+                        {/* Clean Pill Sub-Navigation Tabs */}
+                        <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-3" role="tablist">
+                            {tabs.map((t) => (
+                                <button
+                                    key={t.key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={activeTab === t.key}
+                                    onClick={() => setActiveTab(t.key)}
+                                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                                        activeTab === t.key
+                                            ? 'bg-muted text-foreground'
+                                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                                    }`}
+                                >
+                                    {t.label}
+                                </button>
+                            ))}
+                            <Link
+                                href={`/products/${product.slug}/alternatives`}
+                                className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                            >
+                                Alternatives
+                            </Link>
+                        </div>
 
-                        <Section id="integrations" title="Integrations">
-                            <Empty>No integrations listed yet.</Empty>
-                        </Section>
+                        {/* OVERVIEW TAB */}
+                        {activeTab === 'overview' && (
+                            <div className="space-y-6">
+                                {/* Screenshots Carousel Strip */}
+                                {galleryImages.length > 0 && (
+                                    <div className="relative">
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            {galleryImages.slice(slideIdx, slideIdx + 2).map((img) => (
+                                                <div
+                                                    key={img.id}
+                                                    className="overflow-hidden rounded-xl border border-border bg-surface"
+                                                >
+                                                    <img
+                                                        src={img.url}
+                                                        alt={img.alt ?? `${product.name} screenshot`}
+                                                        loading="lazy"
+                                                        className="aspect-[16/10] w-full object-cover"
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
 
-                        <Section id="alternatives" title="Alternatives">
-                            <Empty>Alternatives are coming soon. See similar products below.</Empty>
-                        </Section>
+                                        {galleryImages.length > 2 && (
+                                            <div className="mt-3 flex items-center justify-center gap-3">
+                                                <button
+                                                    type="button"
+                                                    aria-label="Previous screenshots"
+                                                    disabled={slideIdx === 0}
+                                                    onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
+                                                    className="rounded-full border border-border bg-surface p-1 text-muted-foreground hover:text-foreground disabled:opacity-40"
+                                                >
+                                                    <ChevronLeft className="h-4 w-4" />
+                                                </button>
+                                                <div className="flex items-center gap-1.5">
+                                                    {galleryImages.map((img, idx) => (
+                                                        <button
+                                                            key={img.id}
+                                                            type="button"
+                                                            aria-label={`Screenshot ${idx + 1}`}
+                                                            onClick={() => setSlideIdx(Math.min(idx, Math.max(0, galleryImages.length - 2)))}
+                                                            className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                                                                idx >= slideIdx && idx < slideIdx + 2 ? 'bg-primary' : 'bg-border'
+                                                            }`}
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Next screenshots"
+                                                    disabled={slideIdx >= galleryImages.length - 2}
+                                                    onClick={() => setSlideIdx((i) => Math.min(galleryImages.length - 2, i + 1))}
+                                                    className="rounded-full border border-border bg-surface p-1 text-muted-foreground hover:text-foreground disabled:opacity-40"
+                                                >
+                                                    <ChevronRight className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
-                        <Section id="reviews" title="Reviews">
-                            <Reviews slug={product.slug} reviews={reviews} myReview={my_review} summary={review_summary} viewer={review_viewer} />
-                        </Section>
+                                {/* Pricing & Launch Tags Strip */}
+                                <div className="space-y-2 text-xs text-muted-foreground">
+                                    <p className="font-medium text-foreground/80">{pricing} Options</p>
+                                    {(product.tags.length > 0 || product.categories.length > 0) && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="inline-flex items-center gap-1 font-medium text-foreground/75">
+                                                <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                                                Launch Tags:
+                                            </span>
+                                            {product.categories.map((c) => (
+                                                <Link
+                                                    key={c.slug}
+                                                    href={`/categories/${c.slug}`}
+                                                    className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-foreground/80 hover:text-primary"
+                                                >
+                                                    {c.name}
+                                                </Link>
+                                            ))}
+                                            {product.tags.map((t) => (
+                                                <Link
+                                                    key={t.slug}
+                                                    href={`/products?tag=${encodeURIComponent(t.slug)}`}
+                                                    className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-foreground/80 hover:text-primary"
+                                                >
+                                                    {t.name}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
 
-                        <Section id="discussions" title="Community discussions">
-                            <Empty>Community discussions are coming soon.</Empty>
-                        </Section>
+                                {/* Launch Team / Maker Bar */}
+                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+                                    <div className="flex items-center gap-2.5 text-xs font-semibold text-foreground">
+                                        <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                        <span>Launch Team / Maker</span>
+                                    </div>
+                                    {product.owner ? (
+                                        <Link
+                                            href={`/u/${product.owner.username}`}
+                                            className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground hover:text-primary"
+                                        >
+                                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                                                {product.owner.name.charAt(0).toUpperCase()}
+                                            </span>
+                                            {product.owner.name}
+                                        </Link>
+                                    ) : (
+                                        <Link
+                                            href={`/products/${product.slug}/claim`}
+                                            className="text-xs font-medium text-primary hover:underline"
+                                        >
+                                            Are you the maker? Claim this product
+                                        </Link>
+                                    )}
+                                </div>
 
-                        <Section id="updates" title="Product updates">
-                            <Empty>No product updates have been posted yet.</Empty>
-                        </Section>
+                                {/* COMMENT AREA (Threaded Discussion) */}
+                                <ProductComments productSlug={product.slug} comments={comments} />
 
-                        <Section id="faq" title="FAQ">
-                            <Empty>No frequently asked questions yet.</Empty>
-                        </Section>
+                                {/* Reviews Section directly below comments so all review tests & flows stay accessible */}
+                                <section id="reviews" aria-labelledby="reviews-heading" className="border-t border-border pt-6">
+                                    <h2 id="reviews-heading" className="mb-4 text-lg font-semibold tracking-tight">
+                                        User Reviews
+                                    </h2>
+                                    <Reviews
+                                        slug={product.slug}
+                                        reviews={reviews}
+                                        myReview={my_review}
+                                        summary={review_summary}
+                                        viewer={review_viewer}
+                                    />
+                                </section>
+                            </div>
+                        )}
+
+                        {/* REVIEWS TAB */}
+                        {activeTab === 'reviews' && (
+                            <section aria-label="User Reviews">
+                                <Reviews
+                                    slug={product.slug}
+                                    reviews={reviews}
+                                    myReview={my_review}
+                                    summary={review_summary}
+                                    viewer={review_viewer}
+                                />
+                            </section>
+                        )}
+
+                        {/* FEATURES TAB */}
+                        {activeTab === 'features' && (
+                            <section aria-label="Key Features" className="space-y-3">
+                                {product.features.length === 0 ? (
+                                    <p className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
+                                        No features listed yet.
+                                    </p>
+                                ) : (
+                                    product.features.map((f) => (
+                                        <div key={f.id} className="rounded-xl border border-border bg-surface p-4">
+                                            <p className="text-sm font-semibold text-foreground">{f.title}</p>
+                                            {f.description && (
+                                                <p className="mt-1 text-sm text-muted-foreground">{f.description}</p>
+                                            )}
+                                        </div>
+                                    ))
+                                )}
+                            </section>
+                        )}
+
+                        {/* PRICING TAB */}
+                        {activeTab === 'pricing' && (
+                            <section aria-label="Pricing" className="rounded-xl border border-border bg-surface p-5">
+                                <p className="text-sm font-medium text-foreground">
+                                    Pricing model: <span className="font-semibold text-primary">{pricing}</span>
+                                </p>
+                                <p className="mt-1.5 text-sm text-muted-foreground">
+                                    Visit the official website for the latest plans, tiers, and enterprise options.
+                                </p>
+                            </section>
+                        )}
                     </div>
 
-                    <aside aria-label="Product details" className="space-y-4">
-                        <Card className="p-4">
-                            <dl className="divide-y divide-border">
-                                <Row term="Website">
-                                    {product.website_url ? (
-                                        <a href={product.website_url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">
+                    {/* RIGHT SIDEBAR */}
+                    <aside aria-label="Product sidebar" className="space-y-6">
+                        {/* Rank & Actions Card */}
+                        <div className="rounded-xl border border-border bg-surface p-5">
+                            <p className="text-xs font-semibold text-muted-foreground">Directory Rank</p>
+                            <div className="mt-1 flex items-baseline justify-between">
+                                <span className="text-3xl font-bold tracking-tight text-foreground">
+                                    #{product.rank ?? 1}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    {product.votes_count} {product.votes_count === 1 ? 'point' : 'points'}
+                                </span>
+                            </div>
+
+                            <div className="mt-4 border-t border-border pt-4">
+                                <ul className="space-y-2.5 text-[13px] font-medium text-muted-foreground">
+                                    <li>
+                                        <Link
+                                            href="/collections"
+                                            className="inline-flex items-center gap-2.5 transition-colors hover:text-foreground"
+                                        >
+                                            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+                                            Add to collection
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <button
+                                            type="button"
+                                            onClick={handleShare}
+                                            className="inline-flex items-center gap-2.5 transition-colors hover:text-foreground"
+                                        >
+                                            {copied ? (
+                                                <>
+                                                    <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                                                    Link copied!
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                                                    Share
+                                                </>
+                                            )}
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <Link
+                                            href="/owner/analytics"
+                                            className="inline-flex items-center gap-2.5 transition-colors hover:text-foreground"
+                                        >
+                                            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                                            Analytics
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        {/* Company Info */}
+                        <div className="space-y-3 border-t border-border pt-5 text-[13px]">
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Company Info
+                            </h2>
+                            <ul className="space-y-2 text-muted-foreground">
+                                {product.website_url && (
+                                    <li>
+                                        <a
+                                            href={`/go/${encodeURIComponent(product.slug)}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer nofollow"
+                                            className="inline-flex items-center gap-2 font-medium text-foreground hover:text-primary"
+                                        >
+                                            <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                                             {hostname(product.website_url)}
                                         </a>
-                                    ) : (
-                                        <span className="text-muted-foreground">Not provided</span>
-                                    )}
-                                </Row>
-                                <Row term="Owner">{product.owner ? <Link href={`/u/${product.owner.username}`} className="text-primary hover:underline">{product.owner.name}</Link> : <span className="text-muted-foreground">Not listed</span>}</Row>
-                                <Row term="Date added">{date(product.created_at) ?? 'Unknown'}</Row>
-                                <Row term="Launch date">{date(product.published_at) ?? 'Unknown'}</Row>
-                                <Row term="Pricing model">{pricing}</Row>
-                                <Row term="Product type">{label(product.product_type)}</Row>
-                                <Row term="Supported platforms">
-                                    <span className="text-muted-foreground">Not specified</span>
-                                </Row>
-                            </dl>
-                        </Card>
-                        <Card className="p-4">
-                            <h2 className="mb-2 text-sm font-semibold">Social links</h2>
-                            {social.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">No social links yet.</p>
-                            ) : (
-                                <ul className="space-y-1 text-sm">
+                                    </li>
+                                )}
+                                {year && (
+                                    <li className="inline-flex items-center gap-2">
+                                        <Calendar className="h-4 w-4" aria-hidden="true" />
+                                        Launched in {year}
+                                    </li>
+                                )}
+                                <li className="flex items-center justify-between text-xs">
+                                    <span>Pricing</span>
+                                    <span className="font-medium text-foreground">{pricing}</span>
+                                </li>
+                                <li className="flex items-center justify-between text-xs">
+                                    <span>Type</span>
+                                    <span className="font-medium text-foreground">{label(product.product_type)}</span>
+                                </li>
+                            </ul>
+
+                            {social.length > 0 && (
+                                <div className="flex flex-wrap gap-2 pt-1">
                                     {social.map((l) => (
-                                        <li key={l.id}>
-                                            <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">
-                                                {l.label}
-                                            </a>
+                                        <a
+                                            key={l.id}
+                                            href={l.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer nofollow"
+                                            className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary/50 hover:text-primary"
+                                        >
+                                            {l.label}
+                                        </a>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Forum link */}
+                            <div className="pt-2">
+                                <p className="mb-1.5 text-xs font-semibold text-foreground">Forum</p>
+                                <Link
+                                    href={`/forum?q=${encodeURIComponent(product.name)}`}
+                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary"
+                                >
+                                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                                    t/{product.slug}
+                                </Link>
+                            </div>
+                        </div>
+
+                        {/* Similar Products (Compact Product Hunt style vertical list) */}
+                        {similar.length > 0 && (
+                            <div className="space-y-4 border-t border-border pt-5">
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Similar Products
+                                </h2>
+                                <ul className="space-y-4">
+                                    {similar.slice(0, 5).map((item) => (
+                                        <li key={item.id} className="flex items-start gap-3">
+                                            <Link href={`/products/${item.slug}`} className="shrink-0">
+                                                {item.logo_url ? (
+                                                    <img
+                                                        src={item.logo_url}
+                                                        alt={item.name}
+                                                        className="h-10 w-10 rounded-lg border border-border object-cover"
+                                                        loading="lazy"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#18181B] text-xs font-bold text-white">
+                                                        {item.name.slice(0, 2).toUpperCase()}
+                                                    </div>
+                                                )}
+                                            </Link>
+                                            <div className="min-w-0 flex-1">
+                                                <Link
+                                                    href={`/products/${item.slug}`}
+                                                    className="block truncate text-[13.5px] font-semibold text-foreground hover:text-primary"
+                                                >
+                                                    {item.name}
+                                                </Link>
+                                                {item.tagline && (
+                                                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                                                        {item.tagline}
+                                                    </p>
+                                                )}
+                                                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                                    {item.rating_avg !== null && (
+                                                        <span className="inline-flex items-center gap-0.5 font-medium text-foreground/80">
+                                                            <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                                            {item.rating_avg.toFixed(1)} ({item.reviews_count})
+                                                        </span>
+                                                    )}
+                                                    {item.category && (
+                                                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-foreground/75">
+                                                            {item.category.name}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </li>
                                     ))}
                                 </ul>
-                            )}
-                            {other.length > 0 && (
-                                <>
-                                    <h2 className="mb-2 mt-4 text-sm font-semibold">More links</h2>
-                                    <ul className="space-y-1 text-sm">
-                                        {other.map((l) => (
-                                            <li key={l.id}>
-                                                <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">
-                                                    {l.label}
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </>
-                            )}
-                        </Card>
-                        <Card className="p-4">
-                            <h2 className="mb-2 text-sm font-semibold">Related categories</h2>
-                            {product.categories.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">Not categorized yet.</p>
-                            ) : (
-                                <div className="flex flex-wrap gap-2">
-                                    {product.categories.map((c) => (
-                                        <Link key={c.slug} href={`/categories/${c.slug}`}>
-                                            <Badge variant="outline">{c.name}</Badge>
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-                            {product.tags.length > 0 && (
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                    {product.tags.map((t) => (
-                                        <Link key={t.slug} href={`/products?tag=${encodeURIComponent(t.slug)}`} className="text-xs text-muted-foreground hover:underline">
-                                            #{t.name}
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-                        </Card>
-                        {!product.owner && (
-                            <Card className="p-4">
-                                <h2 className="mb-1 text-sm font-semibold">Are you the maker?</h2>
-                                <p className="mb-3 text-xs text-muted-foreground">
-                                    Verify domain ownership to respond to reviews and schedule launches.
-                                </p>
-                                <Button asChild size="sm" variant="secondary" className="w-full">
-                                    <Link href={`/products/${product.slug}/claim`}>Claim this product</Link>
-                                </Button>
-                            </Card>
+                                <Link
+                                    href={`/products/${product.slug}/alternatives`}
+                                    className="inline-block text-xs font-semibold text-primary hover:underline"
+                                >
+                                    View more &rarr;
+                                </Link>
+                            </div>
                         )}
                     </aside>
                 </div>
-
-                <section aria-labelledby="similar" className="mt-10">
-                    <h2 id="similar" className="mb-4 text-2xl font-semibold tracking-tight">
-                        Similar products
-                    </h2>
-                    {similar.length === 0 ? (
-                        <Empty>No similar products yet.</Empty>
-                    ) : (
-                        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {similar.map((p) => (
-                                <li key={p.id}>
-                                    <ProductCard product={p} />
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
             </div>
         </PublicLayout>
     );
