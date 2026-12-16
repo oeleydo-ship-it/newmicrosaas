@@ -49,7 +49,17 @@ class UploadSubmissionAsset
         $disk = Storage::disk((string) config('screenshots.disk'));
         $write = function (string $kind, $img) use ($disk, $submission): array {
             $path = sprintf('submissions/%d/upload-%s-%s.webp', $submission->id, $kind, substr($img->sha256, 0, 16));
-            if ($disk->put($path, $img->bytes, ['visibility' => 'private', 'mimetype' => $img->mime]) === false) {
+            try {
+                $ok = $disk->put($path, $img->bytes, ['visibility' => 'private', 'mimetype' => $img->mime]);
+            } catch (Throwable $e) {
+                Log::error('Submission asset upload storage error.', [
+                    'submission_id' => $submission->id,
+                    'disk' => config('screenshots.disk'),
+                    'error' => $e->getMessage(),
+                ]);
+                throw ValidationException::withMessages(['file' => "We couldn't store that image right now (storage error). Please check storage permissions or disk configuration."]);
+            }
+            if ($ok === false) {
                 throw ValidationException::withMessages(['file' => "We couldn't store that image right now. Please try again."]);
             }
 
