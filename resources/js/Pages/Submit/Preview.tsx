@@ -134,6 +134,8 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         tags: draft.tags.join(', '),
         features: draft.features.map((value) => ({ value })),
         pricing_model: (L.pricingModels as readonly string[]).includes(draft.pricing_model) ? (draft.pricing_model as PreviewFormValues['pricing_model']) : 'unknown',
+        launch_mode: 'existing',
+        launch_date: '',
         links: draft.links,
     };
 
@@ -217,18 +219,45 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                     <p id="description-help" className="mt-1 text-xs text-muted-foreground">Plain text. Line breaks are kept; HTML is not supported.</p>
                                     <FieldError id="description-error" message={errors.description?.message} />
                                 </div>
-                                <div className="sm:w-1/2">
-                                    <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                                        <Label htmlFor="pricing_model" className="mb-0">Pricing</Label>
-                                        {badge('pricing_model', 'pricing_model')}
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                                            <Label htmlFor="pricing_model" className="mb-0">Pricing</Label>
+                                            {badge('pricing_model', 'pricing_model')}
+                                        </div>
+                                        <NativeSelect id="pricing_model" {...register('pricing_model')} aria-invalid={invalid('pricing_model')}>
+                                            {options.pricing.map((p) => (
+                                                <option key={p} value={p}>{p === 'unknown' ? 'Not sure / not stated' : p.charAt(0).toUpperCase() + p.slice(1)}</option>
+                                            ))}
+                                        </NativeSelect>
+                                        <FieldError message={errors.pricing_model?.message} />
                                     </div>
-                                    <NativeSelect id="pricing_model" {...register('pricing_model')} aria-invalid={invalid('pricing_model')}>
-                                        {options.pricing.map((p) => (
-                                            <option key={p} value={p}>{p === 'unknown' ? 'Not sure / not stated' : p.charAt(0).toUpperCase() + p.slice(1)}</option>
-                                        ))}
-                                    </NativeSelect>
-                                    <FieldError message={errors.pricing_model?.message} />
+
+                                    <div>
+                                        <Label htmlFor="launch_mode" className="mb-1.5">Launch status</Label>
+                                        <NativeSelect id="launch_mode" {...register('launch_mode')}>
+                                            <option value="existing">Already launched / Existing product</option>
+                                            <option value="scheduled">Schedule a launch date</option>
+                                        </NativeSelect>
+                                    </div>
                                 </div>
+
+                                {values.launch_mode === 'scheduled' && (
+                                    <div className="rounded-lg border border-border bg-muted/30 p-4 sm:w-1/2">
+                                        <Label htmlFor="launch_date" className="mb-1.5">Select launch date</Label>
+                                        <Input
+                                            id="launch_date"
+                                            type="date"
+                                            min={new Date().toISOString().slice(0, 10)}
+                                            {...register('launch_date')}
+                                            aria-invalid={invalid('launch_date')}
+                                        />
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            Your product will appear in Upcoming Launches once approved.
+                                        </p>
+                                        <FieldError message={errors.launch_date?.message} />
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 

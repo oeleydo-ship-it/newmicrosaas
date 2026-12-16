@@ -46,6 +46,21 @@ class ApproveSubmission
 
             $product = $this->approve->handle($actor, Product::query()->findOrFail($locked->product_id));
 
+            // If the submitter scheduled a launch date with this submission, activate or schedule it upon approval.
+            $pendingLaunch = \App\Domain\Launch\Models\Launch::query()
+                ->where('product_id', $product->id)
+                ->where('status', \App\Domain\Launch\Enums\LaunchStatus::PendingApproval->value)
+                ->first();
+            if ($pendingLaunch !== null) {
+                $isTodayOrPast = $pendingLaunch->launch_date && $pendingLaunch->launch_date->toDateString() <= now()->toDateString();
+                $pendingLaunch->forceFill([
+                    'status' => $isTodayOrPast
+                        ? \App\Domain\Launch\Enums\LaunchStatus::Live
+                        : \App\Domain\Launch\Enums\LaunchStatus::Scheduled,
+                    'activated_at' => $isTodayOrPast ? now() : null,
+                ])->save();
+            }
+
             $locked->forceFill([
                 'status' => SubmissionStatus::Approved, 'reviewed_by' => $actor->id, 'reviewed_at' => now(), 'rejection_reason' => null,
             ])->save();

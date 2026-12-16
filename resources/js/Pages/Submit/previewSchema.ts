@@ -32,6 +32,8 @@ export const previewSchema = z.object({
         .array(z.object({ value: z.string().max(L.features.maxLength, `Max ${L.features.maxLength} characters.`) }))
         .max(L.features.maxItems, `Max ${L.features.maxItems} features.`),
     pricing_model: z.enum(L.pricingModels),
+    launch_mode: z.enum(['existing', 'scheduled']),
+    launch_date: z.string(),
     links: z
         .array(
             z.object({
@@ -40,6 +42,14 @@ export const previewSchema = z.object({
             }),
         )
         .max(L.links.maxItems, `Max ${L.links.maxItems} links.`),
+}).superRefine((v, ctx) => {
+    if (v.launch_mode === 'scheduled' && v.launch_date.trim() === '') {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['launch_date'],
+            message: 'Select a launch date.',
+        });
+    }
 });
 
 export type PreviewFormValues = z.infer<typeof previewSchema>;
@@ -54,6 +64,8 @@ export function toPayload(v: PreviewFormValues) {
         tags: parseTags(v.tags),
         features: v.features.map((f) => f.value.trim()).filter(Boolean),
         pricing_model: v.pricing_model,
+        launch_mode: v.launch_mode,
+        launch_date: v.launch_mode === 'scheduled' ? v.launch_date : null,
         links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
     };
 }

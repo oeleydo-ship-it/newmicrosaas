@@ -98,6 +98,21 @@ class SubmitForReview
                 $product->links()->create(['label' => $link['label'], 'url' => $link['url'], 'type' => null]);
             }
 
+            if (($edited['launch_mode'] ?? 'existing') === 'scheduled' && ! empty($edited['launch_date'])) {
+                $date = \Illuminate\Support\Carbon::parse((string) $edited['launch_date'], (string) config('launch.timezone', 'UTC'))->startOfDay();
+                \App\Domain\Launch\Models\Launch::create([
+                    'product_id' => $product->id,
+                    'created_by' => $locked->user_id,
+                    'slug' => Str::limit($product->slug, 80, '').'-'.$date->format('Ymd').'-'.Str::lower(Str::random(4)),
+                    'status' => \App\Domain\Launch\Enums\LaunchStatus::PendingApproval,
+                    'tagline' => $product->tagline,
+                    'description' => $product->description,
+                    'launch_date' => $date->toDateString(),
+                    'scheduled_at' => $date->utc(),
+                    'ends_at' => $date->copy()->endOfDay()->utc(),
+                ]);
+            }
+
             $locked->forceFill(['status' => SubmissionStatus::Submitted, 'product_id' => $product->id, 'submitted_at' => now()])->save();
             AuditLog::record($locked->user, 'submission.submitted', $product, ['submission_id' => $locked->id, 'slug' => $product->slug]);
 

@@ -34,6 +34,8 @@ class ListingEditRequest extends FormRequest
             'features' => ['present', 'array', 'max:'.$l['features']['maxItems']],
             'features.*' => ['string', 'max:'.$l['features']['maxLength']],
             'pricing_model' => ['required', 'string', 'in:'.implode(',', $l['pricingModels'])],
+            'launch_mode' => ['sometimes', 'string', 'in:existing,scheduled'],
+            'launch_date' => ['nullable', 'required_if:launch_mode,scheduled', 'date', 'after_or_equal:today'],
             'links' => ['present', 'array', 'max:'.$l['links']['maxItems']],
             'links.*.label' => ['required', 'string', 'max:'.$l['links']['labelMax']],
             'links.*.url' => ['required', 'string', 'max:'.$l['links']['urlMax'], $this->httpUrl()],
@@ -47,6 +49,8 @@ class ListingEditRequest extends FormRequest
             'name.required' => 'Give the product a name.',
             'categories.*.exists' => 'Pick categories from the list.',
             'links.*.url' => 'Links must be full http:// or https:// addresses.',
+            'launch_date.required_if' => 'Choose a launch date when scheduling a launch.',
+            'launch_date.after_or_equal' => 'Launch date must be today or a future date.',
         ];
     }
 
