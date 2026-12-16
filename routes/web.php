@@ -209,11 +209,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::post('/submit', [SubmissionController::class, 'store'])
     ->middleware(['auth', 'verified', 'can:products.submit', 'throttle:submit'])
     ->name('submit');
+Route::post('/submit/manual', [SubmissionController::class, 'storeManual'])
+    ->middleware(['auth', 'verified', 'can:products.submit', 'throttle:submit'])
+    ->name('submit.manual');
 Route::middleware('auth')->prefix('submissions/{submission}')->name('submissions.')->group(function () {
     Route::get('/', [SubmissionController::class, 'show'])->name('show');
     Route::get('/progress', [SubmissionController::class, 'progress'])->name('progress');
     Route::get('/status', [SubmissionController::class, 'status'])->middleware('throttle:submission-status')->name('status');
     Route::post('/retry', [SubmissionController::class, 'retry'])->middleware(['verified', 'throttle:submission-retry'])->name('retry');
+    Route::post('/manual', [SubmissionController::class, 'manual'])->middleware(['verified', 'throttle:submission-write'])->name('manual');
     Route::post('/cancel', [SubmissionController::class, 'cancel'])->middleware('throttle:submission-write')->name('cancel');
 
     Route::get('/preview', [SubmissionPreviewController::class, 'show'])->name('preview');

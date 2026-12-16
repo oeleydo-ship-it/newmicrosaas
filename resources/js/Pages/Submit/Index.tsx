@@ -128,6 +128,16 @@ export default function SubmitIndex({ mode, duplicate, example }: { mode: Mode; 
         }
     };
 
+    const onManualSubmit = () => {
+        setAnalysis(null);
+        setAnalyzeError(null);
+        setRateLimited(null);
+        const problem = clientCheck(form.data.url);
+        setLocalError(problem);
+        if (problem) return;
+        form.post('/submit/manual');
+    };
+
     return (
         <PublicLayout>
             <Head title="Submit your product" />
@@ -169,6 +179,11 @@ export default function SubmitIndex({ mode, duplicate, example }: { mode: Mode; 
                         <Button type="submit" disabled={processing || mode === 'forbidden'}>
                             {processing ? 'Analyzing...' : 'Analyze Website'}
                         </Button>
+                        {mode === 'ready' && (
+                            <Button type="button" variant="secondary" disabled={processing} onClick={onManualSubmit}>
+                                Enter manually
+                            </Button>
+                        )}
                     </div>
                     <p id="submit-url-help" className="mt-2 text-sm text-muted-foreground">
                         Use the public address of your product, for example {example}.

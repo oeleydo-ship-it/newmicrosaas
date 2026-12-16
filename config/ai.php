@@ -13,7 +13,10 @@ return [
 
     'model' => env('AI_MODEL', 'gpt-4o-mini'),
     'temperature' => (float) env('AI_TEMPERATURE', 0.2),
-    'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 1500),
+    // Keep output concise to minimize token usage while extracting what the website is about.
+    'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 550),
+    // Cap raw visible page text sent to the model (~600-700 input tokens instead of 15,000+).
+    'max_input_chars' => (int) env('AI_MAX_INPUT_CHARS', 2500),
     'timeout' => (int) env('AI_TIMEOUT', 45),
 
     // Hard ceiling of tokens (in + out) one submission may consume across all attempts. Also bounds the prompt size.

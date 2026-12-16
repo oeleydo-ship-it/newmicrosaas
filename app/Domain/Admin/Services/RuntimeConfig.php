@@ -109,7 +109,7 @@ class RuntimeConfig
     private function applyAi(Settings $settings): void
     {
         $driver = $settings->get('ai_driver');
-        if (is_string($driver) && in_array($driver, ['openai', 'fake'], true)) {
+        if (is_string($driver) && in_array($driver, ['openai', 'none', 'fake'], true)) {
             config(['ai.driver' => $driver]);
         }
 

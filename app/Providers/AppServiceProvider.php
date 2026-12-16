@@ -60,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AiClient::class, function ($app) {
             return match (config('ai.driver')) {
                 'openai' => $app->make(OpenAiClient::class),
+                'none' => $app->make(\App\Infrastructure\MetadataOnlyAiClient::class),
                 'fake' => $app->make(FakeAiClient::class),
                 default => throw new AiNotConfiguredException('Unknown or missing ai.driver (set AI_DRIVER to openai).'),
             };

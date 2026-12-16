@@ -119,8 +119,13 @@ export default function Progress({ submission, initial, statusUrl, product, reje
                             <Link href={s.preview_url}>Review and edit your listing</Link>
                         </Button>
                     )}
+                    {s.status === 'failed' && (
+                        <Button onClick={() => post('manual')} disabled={busy}>
+                            {busy ? 'Opening...' : 'Enter details manually'}
+                        </Button>
+                    )}
                     {s.can_retry && (
-                        <Button onClick={() => post('retry')} disabled={busy}>
+                        <Button variant={s.status === 'failed' ? 'secondary' : 'primary'} onClick={() => post('retry')} disabled={busy}>
                             {busy ? 'Working...' : 'Try again'}
                         </Button>
                     )}

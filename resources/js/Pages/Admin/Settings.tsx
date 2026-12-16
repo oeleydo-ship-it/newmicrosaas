@@ -422,6 +422,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                         className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
                                     >
                                         <option value="openai">OpenAI / Compatible API (Live AI)</option>
+                                        <option value="none">No AI (Website Metadata Only — 0 Tokens)</option>
                                         <option value="fake">Fake (Local Mock)</option>
                                     </select>
                                 </div>

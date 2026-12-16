@@ -58,6 +58,63 @@ class SubmissionController extends Controller
         return redirect()->route('submissions.progress', $submission);
     }
 
+    /** Create a submission directly in Ready state for manual entry (skips AI & scraping). */
+    public function storeManual(
+        SubmitUrlRequest $request,
+        UrlNormalizer $normalizer,
+        DuplicateDetector $duplicates,
+    ): JsonResponse|RedirectResponse {
+        try {
+            $normalized = $normalizer->normalize($request->validated('url'));
+        } catch (UnsafeUrlException $e) {
+            throw ValidationException::withMessages(['url' => $e->publicMessage()]);
+        }
+
+        if ($existing = $duplicates->find($normalized)) {
+            $dup = new DuplicateListing($existing);
+            if ($request->wantsJson()) {
+                return response()->json(['duplicate' => $dup->payload()], 409);
+            }
+
+            return redirect()->route('submit.create')->with('duplicate', $dup->payload());
+        }
+
+        $submission = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $normalized) {
+            $submission = Submission::create([
+                'user_id' => $request->user()->id,
+                'submitted_url' => $request->validated('url'),
+                'normalized_url' => $normalized->canonical,
+                'domain' => $normalized->domain,
+                'status' => SubmissionStatus::Ready,
+                'attempts' => 0,
+            ]);
+
+            \App\Domain\Extraction\Models\ExtractionResult::create([
+                'submission_id' => $submission->id,
+                'data' => [
+                    'listing' => [
+                        'name' => ucfirst(explode('.', $normalized->domain)[0] ?? $normalized->domain),
+                        'tagline' => '',
+                        'short_description' => '',
+                        'long_description' => '',
+                        'tags' => [],
+                        'features' => [],
+                        'pricing_model' => 'unknown',
+                    ],
+                    'metadata' => ['social_links' => []],
+                    'categories' => ['primary_slug' => null, 'secondary_slugs' => [], 'unmatched' => []],
+                ],
+                'confidence' => [],
+                'sources' => [],
+                'assets' => ['screenshots' => [], 'images' => [], 'chosen_logo' => null, 'skipped' => []],
+            ]);
+
+            return $submission;
+        });
+
+        return redirect()->route('submissions.preview', $submission);
+    }
+
     /**
      * Guest preview: normalization + duplicate lookup only. No fetch, no DB write, no queue. Only PUBLISHED listings
      * are revealed; pending products and other users' submissions look exactly like a free URL.
@@ -171,6 +228,47 @@ class SubmissionController extends Controller
         $fresh = $cancel->handle($submission);
 
         return $this->done($request, $fresh, 'Submission cancelled.');
+    }
+
+    /** Switch a failed (or stuck) submission to manual editing on the preview page without losing captured assets. */
+    public function manual(Request $request, Submission $submission): RedirectResponse
+    {
+        $this->owned($request, $submission);
+
+        if (! in_array($submission->status, [SubmissionStatus::Failed, SubmissionStatus::Queued, SubmissionStatus::Processing, SubmissionStatus::Ready], true)) {
+            return redirect()->route('submissions.progress', $submission);
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($submission) {
+            $submission->forceFill([
+                'status' => SubmissionStatus::Ready,
+                'failure_reason' => null,
+            ])->save();
+
+            \App\Domain\Extraction\Models\ExtractionResult::firstOrCreate(
+                ['submission_id' => $submission->id],
+                [
+                    'data' => [
+                        'listing' => [
+                            'name' => ucfirst(explode('.', $submission->domain)[0] ?? $submission->domain),
+                            'tagline' => '',
+                            'short_description' => '',
+                            'long_description' => '',
+                            'tags' => [],
+                            'features' => [],
+                            'pricing_model' => 'unknown',
+                        ],
+                        'metadata' => ['social_links' => []],
+                        'categories' => ['primary_slug' => null, 'secondary_slugs' => [], 'unmatched' => []],
+                    ],
+                    'confidence' => [],
+                    'sources' => [],
+                    'assets' => ['screenshots' => [], 'images' => [], 'chosen_logo' => null, 'skipped' => []],
+                ],
+            );
+        });
+
+        return redirect()->route('submissions.preview', $submission);
     }
 
     /** Owner-only (super admins included: Gate::before would let them through every ability). */

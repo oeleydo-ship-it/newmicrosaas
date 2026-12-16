@@ -120,7 +120,7 @@ class SettingsController extends Controller
             'monetization_currency' => ['sometimes', 'string', Rule::in(['usd', 'eur', 'gbp', 'cad', 'aud'])],
 
             // AI & Screenshot API Configuration (Super Admin only)
-            'ai_driver' => ['sometimes', 'string', Rule::in(['openai', 'fake'])],
+            'ai_driver' => ['sometimes', 'string', Rule::in(['openai', 'none', 'fake'])],
             'ai_model' => ['sometimes', 'string', 'min:2', 'max:100'],
             'openai_api_key' => ['sometimes', 'nullable', 'string', 'max:255'],
             'openai_base_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],

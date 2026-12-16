@@ -58,3 +58,40 @@ it('requires authenticated and verified email before accessing /submit and serve
     $verified = User::factory()->create(['email_verified_at' => now()]);
     $this->actingAs($verified)->get('/submit')->assertOk();
 });
+
+it('supports direct manual submission (skip AI), switching a failed submission to manual, and No-AI metadata mode', function () {
+    $user = roleUser('user');
+
+    // Direct manual submission skips AI and lands straight on preview
+    $res = $this->actingAs($user)
+        ->post('/submit/manual', ['url' => 'https://manual-app.example.com'])
+        ->assertRedirect();
+
+    $submission = \App\Domain\Submission\Models\Submission::where('user_id', $user->id)->latest('id')->firstOrFail();
+    expect($submission->status)->toBe(\App\Domain\Submission\Enums\SubmissionStatus::Ready);
+    $res->assertRedirect("/submissions/{$submission->id}/preview");
+    $this->actingAs($user)->get("/submissions/{$submission->id}/preview")->assertOk();
+
+    // Failed submission can be switched to manual entry
+    $failed = \App\Domain\Submission\Models\Submission::create([
+        'user_id' => $user->id,
+        'submitted_url' => 'https://failed-site.example.com',
+        'normalized_url' => 'https://failed-site.example.com/',
+        'domain' => 'failed-site.example.com',
+        'status' => \App\Domain\Submission\Enums\SubmissionStatus::Failed,
+        'failure_reason' => 'invalid_ai_output',
+        'attempts' => 1,
+    ]);
+
+    $this->actingAs($user)
+        ->post("/submissions/{$failed->id}/manual")
+        ->assertRedirect("/submissions/{$failed->id}/preview");
+
+    $failed->refresh();
+    expect($failed->status)->toBe(\App\Domain\Submission\Enums\SubmissionStatus::Ready);
+
+    // No-AI mode resolves MetadataOnlyAiClient with 0 tokens
+    config(['ai.driver' => 'none']);
+    $client = app(\App\Contracts\AiClient::class);
+    expect($client)->toBeInstanceOf(\App\Infrastructure\MetadataOnlyAiClient::class);
+});

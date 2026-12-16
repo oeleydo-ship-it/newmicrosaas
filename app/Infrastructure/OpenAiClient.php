@@ -47,10 +47,11 @@ class OpenAiClient implements AiClient
         $key = (string) config('ai.openai.api_key');
 
         $categories = Category::query()->orderBy('name')->pluck('name')->all();
-        $maxOut = (int) config('ai.max_output_tokens');
-        $ceiling = (int) config('ai.max_tokens_per_submission');
-        // ~4 characters per token; leave room for the system prompt, schema and the output.
-        $textBudget = max(500, ($ceiling - $maxOut - 1500) * 4);
+        $maxOut = (int) config('ai.max_output_tokens', 550);
+        $ceiling = (int) config('ai.max_tokens_per_submission', 20000);
+        // Keep input text tight (default 2,500 chars ≈ 625 tokens) to minimize API token usage.
+        $maxInputChars = (int) config('ai.max_input_chars', 2500);
+        $textBudget = min($maxInputChars, max(500, ($ceiling - $maxOut - 1500) * 4));
 
         $system = $this->prompts->systemPrompt($categories);
         $user = $this->prompts->userMessage($content, $meta, $textBudget);
@@ -114,7 +115,94 @@ class OpenAiClient implements AiClient
             throw new InvalidAiOutputException('Model output was not a JSON object.');
         }
 
-        return new AiResult($data, $tokensIn, $tokensOut);
+        return new AiResult($this->normalizeOutput($data, $categories, $meta), $tokensIn, $tokensOut);
+    }
+
+    /**
+     * Safely clamps minor over-length strings/lists and matches categories case-insensitively
+     * so third-party OpenAI-compatible models (DeepSeek, Qwen, GLM, Mistral) don't fail submissions
+     * over a 72-char seo_title or an extra tag.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<string>  $categories
+     * @return array<string, mixed>
+     */
+    private function normalizeOutput(array $data, array $categories, ExtractedMetadata $meta): array
+    {
+        $catLookup = [];
+        foreach ($categories as $name) {
+            $catLookup[mb_strtolower($name)] = $name;
+        }
+
+        foreach (ListingSchema::TEXT as $key => [$max, $multiline]) {
+            if (! isset($data[$key]) || ! is_string($data[$key])) {
+                continue;
+            }
+            $s = trim(strip_tags($data[$key]));
+            if (mb_strlen($s) > $max) {
+                $s = rtrim(mb_substr($s, 0, $max));
+            }
+            $data[$key] = $s === '' ? null : $s;
+        }
+
+        if (empty($data['name'])) {
+            $fallback = $meta->name->value ?? $meta->ogTitle->value ?? $meta->title->value ?? 'Untitled Website';
+            $data['name'] = rtrim(mb_substr(trim(strip_tags((string) $fallback)), 0, ListingSchema::TEXT['name'][0])) ?: 'Untitled Website';
+        }
+
+        // Match primary_category case-insensitively against allowed categories; null if unmatched.
+        if (isset($data['primary_category']) && is_string($data['primary_category'])) {
+            $key = mb_strtolower(trim($data['primary_category']));
+            $data['primary_category'] = $catLookup[$key] ?? null;
+        } else {
+            $data['primary_category'] = null;
+        }
+
+        foreach (ListingSchema::LISTS as $key => [$maxItems, $maxLen, $lower]) {
+            if (! isset($data[$key]) || ! is_array($data[$key])) {
+                $data[$key] = [];
+                continue;
+            }
+            $items = [];
+            foreach ($data[$key] as $item) {
+                if (! is_string($item)) {
+                    continue;
+                }
+                $s = trim(strip_tags($item));
+                if ($s === '') {
+                    continue;
+                }
+                if ($key === 'secondary_categories') {
+                    $matched = $catLookup[mb_strtolower($s)] ?? null;
+                    if ($matched === null || $matched === $data['primary_category']) {
+                        continue;
+                    }
+                    $s = $matched;
+                } else {
+                    if (mb_strlen($s) > $maxLen) {
+                        $s = rtrim(mb_substr($s, 0, $maxLen));
+                    }
+                    if ($lower) {
+                        $s = mb_strtolower($s);
+                    }
+                }
+                if (! in_array($s, $items, true)) {
+                    $items[] = $s;
+                }
+                if (count($items) >= $maxItems) {
+                    break;
+                }
+            }
+            $data[$key] = $items;
+        }
+
+        $type = is_string($data['product_type'] ?? null) ? strtolower(trim($data['product_type'])) : 'unknown';
+        $data['product_type'] = in_array($type, ListingSchema::PRODUCT_TYPES, true) ? $type : 'unknown';
+
+        $pricing = is_string($data['pricing_model'] ?? null) ? strtolower(trim($data['pricing_model'])) : 'unknown';
+        $data['pricing_model'] = in_array($pricing, ListingSchema::PRICING_MODELS, true) ? $pricing : 'unknown';
+
+        return $data;
     }
 
     private function makeClient(string $key): ClientContract
