@@ -2,35 +2,29 @@
 
 namespace App\Providers;
 
+use App\Domain\Identity\Models\Role;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\Horizon;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
 
 class HorizonServiceProvider extends HorizonApplicationServiceProvider
 {
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         parent::boot();
 
-        // Horizon::routeSmsNotificationsTo('15556667777');
-        // Horizon::routeMailNotificationsTo('example@example.com');
-        // Horizon::routeSlackNotificationsTo('slack-webhook-url', '#channel');
+        // Enforce admin-only access in all environments (including local).
+        Horizon::auth(function ($request) {
+            $user = $request->user();
+
+            return $user !== null && $user->hasAnyRole([Role::ADMIN, Role::SUPER_ADMIN]);
+        });
     }
 
-    /**
-     * Register the Horizon gate.
-     *
-     * This gate determines who can access Horizon in non-local environments.
-     */
     protected function gate(): void
     {
         Gate::define('viewHorizon', function ($user = null) {
-            return in_array(optional($user)->email, [
-                //
-            ]);
+            return $user !== null && $user->hasAnyRole([Role::ADMIN, Role::SUPER_ADMIN]);
         });
     }
 }

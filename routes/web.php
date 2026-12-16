@@ -182,6 +182,12 @@ Route::middleware('auth')->prefix('submissions/{submission}')->name('submissions
 Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::get('/settings', Admin\SettingsController::class)->name('settings');
+    Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
+    Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
+    Route::get('/extraction-jobs', [Admin\ExtractionJobController::class, 'index'])->name('extraction-jobs.index');
+    Route::post('/extraction-jobs/{job}/retry', [Admin\ExtractionJobController::class, 'retry'])->name('extraction-jobs.retry');
+    Route::get('/analytics', [Admin\AnalyticsController::class, 'index'])->name('analytics');
+    Route::get('/audit-logs', [Admin\AuditLogController::class, 'index'])->name('audit-logs');
 
     // Admin-only product operations (Moderators get 403: see docs/ADMIN.md).
     Route::get('/products/lookup', [Admin\ProductController::class, 'lookup'])->name('products.lookup');
@@ -221,6 +227,10 @@ Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->pre
     Route::post('/products/{product}/unsuspend', [Admin\ProductController::class, 'unsuspend'])->name('products.unsuspend');
     Route::post('/reviews/{review}/hide', [Admin\ReviewController::class, 'hide'])->name('reviews.hide');
     Route::post('/reviews/{review}/unhide', [Admin\ReviewController::class, 'unhide'])->name('reviews.unhide');
+    Route::get('/reviews', [Admin\ReviewModerationController::class, 'index'])->name('reviews.index');
+    Route::get('/launches', [Admin\LaunchModerationController::class, 'index'])->name('launches.index');
+    Route::post('/launches/{launch}/approve', [Admin\LaunchModerationController::class, 'approve'])->name('launches.approve');
+    Route::post('/launches/{launch}/reject', [Admin\LaunchModerationController::class, 'reject'])->name('launches.reject');
 
     Route::get('/submissions', [Admin\SubmissionController::class, 'index'])->name('submissions.index');
     Route::get('/submissions/{submission}', [Admin\SubmissionController::class, 'show'])->name('submissions.show');
