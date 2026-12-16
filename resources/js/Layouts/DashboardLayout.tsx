@@ -1,7 +1,7 @@
 import { SidebarShell } from '@/Components/layout/SidebarShell';
 import { PageProps } from '@/types';
 import { usePage } from '@inertiajs/react';
-import { Bell, Bookmark, Inbox, LayoutDashboard, Rocket, Settings, Star, UserRound } from 'lucide-react';
+import { Bell, Bookmark, Inbox, LayoutDashboard, Rocket, Settings, Shield, Star, UserRound } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
@@ -16,6 +16,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
             <SidebarShell
                 title="Dashboard"
                 items={[
+                    ...(auth?.is_admin ? [{ label: 'Admin Panel', href: '/admin', icon: <Shield className={icon} aria-hidden="true" /> }] : []),
                     { label: 'Overview', href: '/dashboard', icon: <LayoutDashboard className={icon} aria-hidden="true" /> },
                     { label: 'My submissions', href: '/dashboard/submissions', icon: <Inbox className={icon} aria-hidden="true" /> },
                     { label: 'My launches', href: '/owner/launches', icon: <Rocket className={icon} aria-hidden="true" /> },

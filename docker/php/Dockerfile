@@ -14,7 +14,16 @@ COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
-RUN { echo 'memory_limit=512M'; echo 'upload_max_filesize=20M'; echo 'post_max_size=24M'; } > /usr/local/etc/php/conf.d/app.ini
+RUN { \
+        echo 'memory_limit=512M'; \
+        echo 'upload_max_filesize=20M'; \
+        echo 'post_max_size=24M'; \
+        echo 'opcache.enable_cli=1'; \
+        echo 'opcache.memory_consumption=256'; \
+        echo 'opcache.max_accelerated_files=20000'; \
+        echo 'opcache.validate_timestamps=1'; \
+        echo 'opcache.revalidate_freq=2'; \
+    } > /usr/local/etc/php/conf.d/app.ini
 
 WORKDIR /var/www/html
 EXPOSE 8000
