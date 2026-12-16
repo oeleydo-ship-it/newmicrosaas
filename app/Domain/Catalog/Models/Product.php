@@ -27,7 +27,7 @@ use Laravel\Scout\Searchable;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack', 'forum_thread_id', 'status_badges', 'last_activity_at'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'starting_price', 'affiliate_commission', 'last_verified_at', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack', 'indie_tags', 'alternatives_to', 'forum_thread_id', 'status_badges', 'last_activity_at'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -63,7 +63,10 @@ class Product extends Model
             'published_at' => 'datetime',
             'founders' => 'array',
             'tech_stack' => 'array',
+            'indie_tags' => 'array',
+            'alternatives_to' => 'array',
             'status_badges' => 'array',
+            'last_verified_at' => 'datetime',
             'last_activity_at' => 'datetime',
         ];
     }

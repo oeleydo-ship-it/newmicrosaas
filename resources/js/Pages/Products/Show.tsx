@@ -36,6 +36,11 @@ interface ProductDetail extends ProductCardData {
     tags: { name: string; slug: string }[];
     founders?: string[];
     tech_stack?: string[];
+    indie_tags?: string[];
+    alternatives_to?: string[];
+    starting_price?: string | null;
+    affiliate_commission?: string | null;
+    last_verified_at?: string | null;
     status_badges?: string[];
     features: { id: number; title: string; description: string | null }[];
     images: { id: number; url: string | null; alt: string | null }[];
@@ -310,7 +315,57 @@ export default function Show({
 
                                 {/* Pricing & Launch Tags Strip */}
                                 <div className="space-y-2 text-xs text-muted-foreground">
-                                    <p className="font-medium text-foreground/80">{pricing} Options</p>
+                                    <div className="flex flex-wrap items-center gap-2.5">
+                                        <span className="rounded-md bg-muted px-2.5 py-1 font-semibold text-foreground">
+                                            {pricing}
+                                            {product.starting_price ? ` · From ${product.starting_price}` : ''}
+                                        </span>
+                                        {product.affiliate_commission && (
+                                            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-700 dark:text-emerald-300">
+                                                Affiliate: {product.affiliate_commission}
+                                            </span>
+                                        )}
+                                        {product.last_verified_at && (
+                                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                Verified active{' '}
+                                                {new Date(product.last_verified_at).toLocaleDateString('en-US', {
+                                                    month: 'short',
+                                                    year: 'numeric',
+                                                })}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {(product.alternatives_to?.length ?? 0) > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-medium text-foreground/75">Alternative to:</span>
+                                            {(product.alternatives_to ?? []).map((tool) => {
+                                                const toolSlug = tool.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                                                return (
+                                                    <Link
+                                                        key={tool}
+                                                        href={`/alternatives/${toolSlug}`}
+                                                        className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-medium text-foreground hover:border-primary hover:text-primary"
+                                                    >
+                                                        {tool}
+                                                    </Link>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    {(product.indie_tags?.length ?? 0) > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-medium text-foreground/75">Indie Milestones:</span>
+                                            {(product.indie_tags ?? []).map((tag) => (
+                                                <span
+                                                    key={tag}
+                                                    className="rounded-full border border-primary/30 bg-primary-soft px-2.5 py-0.5 font-medium text-primary"
+                                                >
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
                                     {(product.tags.length > 0 || product.categories.length > 0) && (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="inline-flex items-center gap-1 font-medium text-foreground/75">

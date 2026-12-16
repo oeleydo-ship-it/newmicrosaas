@@ -62,8 +62,12 @@ class SubmissionPreviewController extends Controller
                     'tags' => $product->tags->pluck('name')->values()->all(),
                     'features' => $product->features->sortBy('sort_order')->pluck('title')->values()->all(),
                     'pricing_model' => (string) ($product->pricing_model ?? 'unknown'),
+                    'starting_price' => (string) ($product->starting_price ?? ''),
+                    'affiliate_commission' => (string) ($product->affiliate_commission ?? ''),
                     'founders' => array_values(array_filter((array) ($product->founders ?? []))),
                     'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
+                    'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),
+                    'alternatives_to' => array_values(array_filter((array) ($product->alternatives_to ?? []))),
                     'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                     'links' => $product->links->map(fn ($l) => ['label' => (string) $l->label, 'url' => (string) $l->url])->values()->all(),
                 ];

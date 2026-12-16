@@ -22,11 +22,39 @@ interface Draft {
     tags: string[];
     features: string[];
     pricing_model: string;
+    starting_price?: string;
+    affiliate_commission?: string;
     founders?: string[];
     tech_stack?: string[];
+    indie_tags?: string[];
+    alternatives_to?: string[];
     status_badges?: string[];
     links: { label: string; url: string }[];
 }
+
+const INDIE_TAG_PRESETS = [
+    'Solo-Founded',
+    'Bootstrapped',
+    'Open Revenue',
+    'Open-Source',
+    'Profitable',
+    'No-Code',
+];
+
+const ALTERNATIVE_TOOL_PRESETS = [
+    'Notion',
+    'Intercom',
+    'Mailchimp',
+    'HubSpot',
+    'Slack',
+    'Airtable',
+    'Zapier',
+    'Calendly',
+    'Linear',
+    'Jira',
+    'Salesforce',
+    'Zendesk',
+];
 
 const TECH_STACK_PRESETS = [
     'Laravel',
@@ -159,6 +187,7 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
     const serverErrors = usePage().props.errors as Record<string, string>;
     const [lastUpload, setLastUpload] = useState<'logo' | 'screenshot' | null>(null);
     const [customTech, setCustomTech] = useState('');
+    const [customAlt, setCustomAlt] = useState('');
 
     const defaults: PreviewFormValues = {
         name: draft.name,
@@ -168,10 +197,14 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         tags: draft.tags.join(', '),
         features: draft.features.map((value) => ({ value })),
         pricing_model: (L.pricingModels as readonly string[]).includes(draft.pricing_model) ? (draft.pricing_model as PreviewFormValues['pricing_model']) : 'unknown',
+        starting_price: draft.starting_price ?? '',
+        affiliate_commission: draft.affiliate_commission ?? '',
         launch_mode: 'existing',
         launch_date: '',
         founders: (draft.founders ?? []).join(', '),
         tech_stack: draft.tech_stack ?? [],
+        indie_tags: draft.indie_tags ?? [],
+        alternatives_to: draft.alternatives_to ?? [],
         status_badges: draft.status_badges ?? [],
         links: draft.links,
     };
@@ -476,6 +509,141 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                         }}
                                     />
                                     <FieldError message={errors.tech_stack?.message} />
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <Label htmlFor="starting_price" className="mb-1.5">Starting price (optional)</Label>
+                                        <Input
+                                            id="starting_price"
+                                            placeholder="e.g. $9/mo or $49 lifetime"
+                                            maxLength={40}
+                                            {...register('starting_price')}
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="affiliate_commission" className="mb-1.5">Affiliate commission (optional)</Label>
+                                        <Input
+                                            id="affiliate_commission"
+                                            placeholder="e.g. 30% recurring"
+                                            maxLength={60}
+                                            {...register('affiliate_commission')}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <Label className="mb-1.5">Indie milestones (optional)</Label>
+                                    <Controller
+                                        control={control}
+                                        name="indie_tags"
+                                        render={({ field }) => {
+                                            const selected = field.value ?? [];
+                                            const toggle = (tag: string) =>
+                                                field.onChange(selected.includes(tag) ? selected.filter((x) => x !== tag) : [...selected, tag]);
+                                            return (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {INDIE_TAG_PRESETS.map((tag) => {
+                                                        const active = selected.includes(tag);
+                                                        return (
+                                                            <button
+                                                                key={tag}
+                                                                type="button"
+                                                                onClick={() => toggle(tag)}
+                                                                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                                                    active
+                                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                                        : 'border-border bg-surface text-foreground hover:bg-muted'
+                                                                }`}
+                                                            >
+                                                                {active ? `✓ ${tag}` : tag}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            );
+                                        }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <Label className="mb-1.5">Alternative to (pick up to 3 established tools)</Label>
+                                    <Controller
+                                        control={control}
+                                        name="alternatives_to"
+                                        render={({ field }) => {
+                                            const selected = field.value ?? [];
+                                            const toggle = (tool: string) => {
+                                                if (selected.includes(tool)) {
+                                                    field.onChange(selected.filter((x) => x !== tool));
+                                                } else if (selected.length < 3) {
+                                                    field.onChange([...selected, tool]);
+                                                }
+                                            };
+                                            const addCustom = () => {
+                                                const clean = customAlt.trim();
+                                                if (!clean || selected.length >= 3) return;
+                                                if (!selected.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+                                                    field.onChange([...selected, clean]);
+                                                }
+                                                setCustomAlt('');
+                                            };
+                                            const customSelected = selected.filter((s) => !ALTERNATIVE_TOOL_PRESETS.includes(s));
+                                            return (
+                                                <div className="space-y-2.5">
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {ALTERNATIVE_TOOL_PRESETS.map((tool) => {
+                                                            const active = selected.includes(tool);
+                                                            return (
+                                                                <button
+                                                                    key={tool}
+                                                                    type="button"
+                                                                    disabled={!active && selected.length >= 3}
+                                                                    onClick={() => toggle(tool)}
+                                                                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-40 ${
+                                                                        active
+                                                                            ? 'border-primary bg-primary text-primary-foreground'
+                                                                            : 'border-border bg-surface text-foreground hover:bg-muted'
+                                                                    }`}
+                                                                >
+                                                                    {active ? `✓ ${tool}` : tool}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                        {customSelected.map((tool) => (
+                                                            <button
+                                                                key={tool}
+                                                                type="button"
+                                                                onClick={() => toggle(tool)}
+                                                                className="rounded-full border border-primary bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+                                                            >
+                                                                ✓ {tool} ×
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <Input
+                                                            value={customAlt}
+                                                            onChange={(e) => setCustomAlt(e.target.value)}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter') {
+                                                                    e.preventDefault();
+                                                                    addCustom();
+                                                                }
+                                                            }}
+                                                            placeholder="Other tool (e.g. Typeform, Loom)..."
+                                                            className="max-w-xs"
+                                                        />
+                                                        <Button type="button" variant="secondary" size="sm" disabled={selected.length >= 3} onClick={addCustom}>
+                                                            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                                                            Add
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        }}
+                                    />
+                                    <FieldError message={errors.alternatives_to?.message} />
                                 </div>
 
                                 <div>

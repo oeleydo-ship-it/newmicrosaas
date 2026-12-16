@@ -22,6 +22,10 @@ class ApproveProduct
 
         $published = $this->transition($actor, $product, 'product.approved', self::FROM, ProductStatus::Published);
 
+        if ($published->last_verified_at === null) {
+            $published->forceFill(['last_verified_at' => now()])->saveQuietly();
+        }
+
         app(\App\Domain\Forum\Actions\EnsureLaunchForumThread::class)->handle($published, $actor);
 
         return $published;

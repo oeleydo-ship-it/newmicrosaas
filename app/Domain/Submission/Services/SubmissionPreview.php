@@ -64,8 +64,12 @@ class SubmissionPreview
             'tags' => array_values((array) ($listing['tags'] ?? [])),
             'features' => array_values((array) ($listing['features'] ?? [])),
             'pricing_model' => (string) ($listing['pricing_model'] ?? 'unknown'),
+            'starting_price' => '',
+            'affiliate_commission' => '',
             'founders' => [],
             'tech_stack' => [],
+            'indie_tags' => [],
+            'alternatives_to' => [],
             'status_badges' => [],
             'links' => $links,
         ];

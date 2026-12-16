@@ -75,8 +75,12 @@ class SubmitForReview
                     'tagline' => $listing['tagline'],
                     'description' => $listing['description'],
                     'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
+                    'starting_price' => trim(strip_tags((string) ($edited['starting_price'] ?? ''))) ?: null,
+                    'affiliate_commission' => trim(strip_tags((string) ($edited['affiliate_commission'] ?? ''))) ?: null,
                     'founders' => $cleanList((array) ($edited['founders'] ?? []), 10, 80),
                     'tech_stack' => $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50),
+                    'indie_tags' => $cleanList((array) ($edited['indie_tags'] ?? []), 10, 40),
+                    'alternatives_to' => $cleanList((array) ($edited['alternatives_to'] ?? []), 3, 60),
                     'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($edited['status_badges'] ?? [])),
                     'status' => ProductStatus::Pending,
                 ])->save();
@@ -151,9 +155,13 @@ class SubmitForReview
             );
             $founders = $cleanList((array) ($edited['founders'] ?? []), 10, 80);
             $techStack = $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50);
+            $indieTags = $cleanList((array) ($edited['indie_tags'] ?? []), 10, 40);
+            $alternativesTo = $cleanList((array) ($edited['alternatives_to'] ?? []), 3, 60);
+            $startingPrice = trim(strip_tags((string) ($edited['starting_price'] ?? ''))) ?: null;
+            $affiliateCommission = trim(strip_tags((string) ($edited['affiliate_commission'] ?? ''))) ?: null;
             $statusBadges = \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($edited['status_badges'] ?? []));
 
-            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack, $statusBadges) {
+            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack, $indieTags, $alternativesTo, $startingPrice, $affiliateCommission, $statusBadges) {
                 return Product::create([
                     'name' => $listing['name'],
                     'slug' => null, // regenerated on every attempt by HasUniqueSlug
@@ -161,9 +169,13 @@ class SubmitForReview
                     'description' => $listing['description'],
                     'website_url' => $normalized->canonical,
                     'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
+                    'starting_price' => $startingPrice,
+                    'affiliate_commission' => $affiliateCommission,
                     'product_type' => $type,
                     'founders' => $founders,
                     'tech_stack' => $techStack,
+                    'indie_tags' => $indieTags,
+                    'alternatives_to' => $alternativesTo,
                     'status_badges' => $statusBadges,
                     'status' => ProductStatus::Pending,
                     'submitted_by' => $locked->user_id,

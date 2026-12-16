@@ -56,6 +56,7 @@ Route::get('/products/{slug}', [ProductController::class, 'show'])->name('produc
 Route::get('/go/{slug}', [OutboundController::class, 'show'])->middleware('throttle:vote')->name('products.outbound');
 Route::get('/products/{slug}/alternatives', [AlternativesController::class, 'show'])->name('products.alternatives');
 Route::get('/alternatives', [AlternativesController::class, 'index'])->name('alternatives.index');
+Route::get('/alternatives/{toolSlug}', [AlternativesController::class, 'byTool'])->where('toolSlug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('alternatives.tool');
 Route::get('/compare', [ComparisonController::class, 'index'])->name('compare.index');
 Route::get('/compare/{slugs}', [ComparisonController::class, 'show'])->where('slugs', '.+-vs-.+')->name('compare.show');
 

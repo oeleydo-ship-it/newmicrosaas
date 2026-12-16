@@ -4,7 +4,7 @@ import { Highlight, HighlightRange } from '@/Components/domain/Highlight';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import { Link } from '@inertiajs/react';
-import { ExternalLink, Star } from 'lucide-react';
+import { BadgeCheck, ExternalLink, Star } from 'lucide-react';
 
 export interface ProductCardData {
     id: number;
@@ -13,15 +13,35 @@ export interface ProductCardData {
     tagline: string | null;
     logo_url: string | null;
     pricing_model: string | null;
+    starting_price?: string | null;
+    affiliate_commission?: string | null;
+    last_verified_at?: string | null;
     votes_count: number;
     viewer_voted?: boolean;
     viewer_bookmarked?: boolean;
     rating_avg: number | null;
     reviews_count: number;
     is_featured: boolean;
+    status_badges?: string[];
+    indie_tags?: string[];
+    alternatives_to?: string[];
     category: { name: string; slug: string } | null;
     website_url?: string | null;
     tags?: { name: string; slug: string }[];
+}
+
+function formatVerifiedMonth(iso?: string | null): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+function pricingBadgeLabel(model?: string | null, startingPrice?: string | null): string | null {
+    if (startingPrice) return startingPrice;
+    if (!model || model === 'unknown') return null;
+    if (model === 'lifetime_deal') return 'Lifetime Deal';
+    return model.charAt(0).toUpperCase() + model.slice(1);
 }
 
 export function ProductCard({ product, highlight }: { product: ProductCardData; highlight?: { name?: HighlightRange[]; tagline?: HighlightRange[] } }) {
@@ -60,6 +80,15 @@ export function ProductCard({ product, highlight }: { product: ProductCardData; 
             )}
             <div className="mt-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {product.category && <Badge variant="primary">{product.category.name}</Badge>}
+                {pricingBadgeLabel(product.pricing_model, product.starting_price) && (
+                    <Badge variant="default">{pricingBadgeLabel(product.pricing_model, product.starting_price)}</Badge>
+                )}
+                {formatVerifiedMonth(product.last_verified_at) && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Verified active {formatVerifiedMonth(product.last_verified_at)}
+                    </span>
+                )}
                 {product.is_featured && <Badge variant="warning">Featured</Badge>}
                 <span className="ml-auto inline-flex items-center gap-3">
                     {product.rating_avg !== null && (

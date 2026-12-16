@@ -32,10 +32,14 @@ export const previewSchema = z.object({
         .array(z.object({ value: z.string().max(L.features.maxLength, `Max ${L.features.maxLength} characters.`) }))
         .max(L.features.maxItems, `Max ${L.features.maxItems} features.`),
     pricing_model: z.enum(L.pricingModels),
+    starting_price: z.string().max(40, 'Max 40 characters.'),
+    affiliate_commission: z.string().max(60, 'Max 60 characters.'),
     launch_mode: z.enum(['existing', 'scheduled']),
     launch_date: z.string(),
     founders: z.string(),
     tech_stack: z.array(z.string().max(50)).max(20, 'Select at most 20 technologies.'),
+    indie_tags: z.array(z.string().max(40)).max(10),
+    alternatives_to: z.array(z.string().max(60)).max(3, 'Select at most 3 tools.'),
     status_badges: z.array(z.string()).max(4),
     links: z
         .array(
@@ -67,10 +71,14 @@ export function toPayload(v: PreviewFormValues) {
         tags: parseTags(v.tags),
         features: v.features.map((f) => f.value.trim()).filter(Boolean),
         pricing_model: v.pricing_model,
+        starting_price: v.starting_price.trim() || null,
+        affiliate_commission: v.affiliate_commission.trim() || null,
         launch_mode: v.launch_mode,
         launch_date: v.launch_mode === 'scheduled' ? v.launch_date : null,
         founders: Array.from(new Set(v.founders.split(',').map((s) => s.trim()).filter(Boolean))).slice(0, 10),
         tech_stack: Array.from(new Set(v.tech_stack.map((s) => s.trim()).filter(Boolean))).slice(0, 20),
+        indie_tags: Array.from(new Set(v.indie_tags.map((s) => s.trim()).filter(Boolean))).slice(0, 10),
+        alternatives_to: Array.from(new Set(v.alternatives_to.map((s) => s.trim()).filter(Boolean))).slice(0, 3),
         status_badges: v.status_badges,
         links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
     };

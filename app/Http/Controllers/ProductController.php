@@ -226,6 +226,11 @@ class ProductController extends Controller
                 'tags' => $product->tags->map->only(['name', 'slug'])->values()->all(),
                 'founders' => array_values(array_filter((array) ($product->founders ?? []))),
                 'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
+                'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),
+                'alternatives_to' => array_values(array_filter((array) ($product->alternatives_to ?? []))),
+                'starting_price' => $product->starting_price,
+                'affiliate_commission' => $product->affiliate_commission,
+                'last_verified_at' => $product->last_verified_at?->toIso8601String(),
                 'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
                 'images' => $product->images->map(fn ($i) => [

@@ -75,6 +75,100 @@ class AlternativesController extends Controller
         ]);
     }
 
+    /**
+     * Programmatic SEO route: /alternatives/{toolSlug} (e.g. /alternatives/notion, /alternatives/intercom).
+     * Lists all published micro-SaaS alternatives tagged as replacing that tool with SoftwareApplication/ItemList JSON-LD.
+     */
+    public function byTool(Request $request, string $toolSlug): Response
+    {
+        $slug = strtolower(trim($toolSlug));
+        $allTagged = Product::query()
+            ->where('status', ProductStatus::Published->value)
+            ->whereNotNull('alternatives_to')
+            ->with(['categories:id,name,slug', 'tags:id,name,slug'])
+            ->orderByDesc('votes_count')
+            ->orderByDesc('id')
+            ->get();
+
+        $matched = collect();
+        $displayTool = \Illuminate\Support\Str::title(str_replace('-', ' ', $slug));
+
+        foreach ($allTagged as $p) {
+            foreach ((array) ($p->alternatives_to ?? []) as $tool) {
+                $tName = trim((string) $tool);
+                if ($tName !== '' && \Illuminate\Support\Str::slug($tName) === $slug) {
+                    $displayTool = $tName;
+                    $matched->push($p);
+                    break;
+                }
+            }
+        }
+
+        // Also match if there's an actual published product with that slug via AlternativesFinder.
+        if ($matched->isEmpty()) {
+            $source = Product::query()
+                ->where('slug', $slug)
+                ->where('status', ProductStatus::Published->value)
+                ->first();
+            if ($source !== null) {
+                $displayTool = $source->name;
+                $matched = app(AlternativesFinder::class)->for($source, 12);
+            }
+        }
+
+        $cards = ViewerVotes::mark(
+            $matched->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(),
+            $request->user(),
+        );
+
+        $canonical = url("/alternatives/{$slug}");
+        $title = "Best {$displayTool} Alternatives (".now()->year.") — Micro-SaaS Directory";
+        $description = "Compare ".count($cards)." indie and micro-SaaS alternatives to {$displayTool}. Explore pricing, free tiers, tech stacks, and real user reviews.";
+
+        $jsonLd = [
+            '@context' => 'https://schema.org',
+            '@type' => 'ItemList',
+            'name' => $title,
+            'description' => $description,
+            'url' => $canonical,
+            'numberOfItems' => count($cards),
+            'itemListElement' => array_values(array_map(function (array $c, int $idx) {
+                $item = [
+                    '@type' => 'SoftwareApplication',
+                    'name' => $c['name'],
+                    'applicationCategory' => $c['category']['name'] ?? 'BusinessApplication',
+                    'operatingSystem' => 'Web',
+                    'url' => url("/products/{$c['slug']}"),
+                    'description' => $c['tagline'] ?? '',
+                ];
+                if (! empty($c['starting_price'])) {
+                    $item['offers'] = [
+                        '@type' => 'Offer',
+                        'price' => preg_replace('/[^0-9.]/', '', (string) $c['starting_price']) ?: '0',
+                        'priceCurrency' => 'USD',
+                    ];
+                }
+
+                return [
+                    '@type' => 'ListItem',
+                    'position' => $idx + 1,
+                    'item' => $item,
+                ];
+            }, $cards, array_keys($cards))),
+        ];
+
+        return Inertia::render('Products/AlternativeToTool', [
+            'tool' => ['name' => $displayTool, 'slug' => $slug],
+            'alternatives' => $cards,
+            'seo' => [
+                'title' => $title,
+                'description' => $description,
+                'canonical' => $canonical,
+                'json_ld' => $jsonLd,
+            ],
+        ]);
+    }
+
     public function pin(Request $request, Product $product): RedirectResponse
     {
         $validated = $request->validate([

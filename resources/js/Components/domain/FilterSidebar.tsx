@@ -23,6 +23,7 @@ const labels: Record<string, string> = {
     free: 'Free',
     freemium: 'Freemium',
     paid: 'Paid',
+    lifetime_deal: 'Lifetime deal',
     contact: 'Contact for pricing',
     unknown: 'Unknown',
     saas: 'SaaS',
