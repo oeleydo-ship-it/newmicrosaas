@@ -169,6 +169,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/products/{slug}/claim', [Owner\ClaimController::class, 'store'])->name('owner.claim.store');
         Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
         Route::put('/owner/products/{product}', [Owner\DashboardController::class, 'updateProduct'])->name('owner.products.update');
+        Route::post('/owner/products/{product}/assets/{slot}', [Owner\DashboardController::class, 'uploadAsset'])
+            ->whereIn('slot', ['logo', 'screenshot'])
+            ->name('owner.products.assets.upload');
         Route::post('/owner/products/{product}/updates', [Owner\DashboardController::class, 'storeUpdate'])->name('owner.updates.store');
         Route::delete('/owner/updates/{update}', [Owner\DashboardController::class, 'destroyUpdate'])->name('owner.updates.destroy');
     });
@@ -249,6 +252,9 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/products', [Admin\ProductController::class, 'store'])->name('products.store');
     Route::get('/products/{product}/edit', [Admin\ProductController::class, 'edit'])->name('products.edit');
     Route::put('/products/{product}', [Admin\ProductController::class, 'update'])->name('products.update');
+    Route::post('/products/{product}/assets/{slot}', [Admin\ProductController::class, 'uploadAsset'])
+        ->whereIn('slot', ['logo', 'screenshot'])
+        ->name('products.assets.upload');
     Route::post('/products/{product}/feature', [Admin\ProductController::class, 'feature'])->name('products.feature');
     Route::delete('/products/{product}/feature', [Admin\ProductController::class, 'unfeature'])->name('products.unfeature');
     Route::post('/products/{product}/merge', [Admin\ProductController::class, 'merge'])->name('products.merge');

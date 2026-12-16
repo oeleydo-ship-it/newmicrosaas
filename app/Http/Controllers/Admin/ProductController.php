@@ -97,7 +97,8 @@ class ProductController extends AdminController
     public function edit(Product $product): Response
     {
         $this->authorize('update', $product);
-        $product->load(['categories:id', 'tags:id', 'features']);
+        $product->load(['categories:id', 'tags:id', 'features', 'images']);
+        $firstImage = $product->images->sortBy('sort_order')->first();
 
         return Inertia::render('Admin/Products/Edit', $this->formOptions() + [
             'product' => [
@@ -111,11 +112,32 @@ class ProductController extends AdminController
                 'product_type' => $product->product_type,
                 'status' => $product->status->value,
                 'is_featured' => $product->is_featured,
+                'logo_url' => \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($product->logo_path),
+                'screenshot_url' => \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($firstImage?->path),
                 'categories' => $product->categories->pluck('id')->all(),
                 'tags' => $product->tags->pluck('id')->all(),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
             ],
         ]);
+    }
+
+    public function uploadAsset(
+        \App\Http\Requests\Submission\UploadAssetRequest $request,
+        Product $product,
+        string $slot,
+        \App\Domain\Catalog\Actions\UploadProductAsset $upload,
+    ): JsonResponse|RedirectResponse {
+        $this->authorize('update', $product);
+        $stored = $upload->handle($request->user(), $product, $slot, $request->file('file'));
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'url' => $stored['url'],
+                'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.',
+            ]);
+        }
+
+        return $this->toast(redirect()->route('admin.products.edit', $product), ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.');
     }
 
     public function update(ProductRequest $request, Product $product, UpdateProduct $update): RedirectResponse

@@ -197,3 +197,38 @@ it('lets a submitter edit an approved submission, resubmit it for moderation, an
     expect($submission->status)->toBe(\App\Domain\Submission\Enums\SubmissionStatus::Approved);
     expect($product->status)->toBe(\App\Domain\Catalog\Enums\ProductStatus::Published);
 });
+
+it('allows super_admin and product owner to replace product logo and screenshot via AJAX', function () {
+    \Illuminate\Support\Facades\Storage::fake((string) config('screenshots.disk'));
+
+    $super = roleUser('super_admin');
+    $owner = User::factory()->create(['email_verified_at' => now()]);
+    $stranger = User::factory()->create(['email_verified_at' => now()]);
+
+    $product = \App\Domain\Catalog\Models\Product::factory()->published()->create(['owner_id' => $owner->id]);
+
+    $pngLogo = \Illuminate\Http\UploadedFile::fake()->image('icon.png', 128, 128);
+    $pngShot = \Illuminate\Http\UploadedFile::fake()->image('shot.png', 800, 500);
+
+    // Super Admin replaces logo via /admin/products/{id}/assets/logo
+    $this->actingAs($super)
+        ->postJson("/admin/products/{$product->id}/assets/logo", ['file' => $pngLogo])
+        ->assertOk()
+        ->assertJsonStructure(['url', 'message']);
+
+    $product->refresh();
+    expect($product->logo_path)->toContain("products/{$product->id}/logo-");
+
+    // Owner replaces screenshot via /owner/products/{id}/assets/screenshot
+    $this->actingAs($owner)
+        ->postJson("/owner/products/{$product->id}/assets/screenshot", ['file' => $pngShot])
+        ->assertOk()
+        ->assertJsonStructure(['url', 'message']);
+
+    expect($product->images()->count())->toBe(1);
+
+    // Stranger cannot upload to someone else's product
+    $this->actingAs($stranger)
+        ->postJson("/owner/products/{$product->id}/assets/logo", ['file' => $pngLogo])
+        ->assertForbidden();
+});

@@ -45,10 +45,13 @@ class SubmissionPreviewController extends Controller
         $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
         $draft = SubmissionPreview::draft($result);
 
+        $logoUrl = SubmissionAssets::url($submission, $result, 'logo');
+        $screenshotUrl = SubmissionAssets::url($submission, $result, 'screenshot');
+
         // When editing an already-submitted, approved, or rejected submission, pre-fill from the latest product record.
         if ($submission->product_id !== null) {
             $product = \App\Domain\Catalog\Models\Product::withTrashed()
-                ->with(['categories:id', 'tags:id,name', 'features', 'links'])
+                ->with(['categories:id', 'tags:id,name', 'features', 'links', 'images'])
                 ->find($submission->product_id);
             if ($product !== null) {
                 $draft = [
@@ -61,6 +64,9 @@ class SubmissionPreviewController extends Controller
                     'pricing_model' => (string) ($product->pricing_model ?? 'unknown'),
                     'links' => $product->links->map(fn ($l) => ['label' => (string) $l->label, 'url' => (string) $l->url])->values()->all(),
                 ];
+                $logoUrl ??= \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($product->logo_path);
+                $firstImg = $product->images->sortBy('sort_order')->first();
+                $screenshotUrl ??= \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($firstImg?->path);
             }
         }
 
@@ -75,8 +81,8 @@ class SubmissionPreviewController extends Controller
             'provenance' => SubmissionPreview::provenance($result),
             'unmatched_categories' => SubmissionPreview::unmatchedCategories($result),
             'assets' => [
-                'logo_url' => SubmissionAssets::url($submission, $result, 'logo'),
-                'screenshot_url' => SubmissionAssets::url($submission, $result, 'screenshot'),
+                'logo_url' => $logoUrl,
+                'screenshot_url' => $screenshotUrl,
             ],
             'options' => [
                 'categories' => Category::query()->orderBy('name')->get(['id', 'name']),

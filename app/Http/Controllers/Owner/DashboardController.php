@@ -78,26 +78,32 @@ class DashboardController extends Controller
 
         $products = Product::query()
             ->whereIn('id', $ids)
+            ->with('images')
             ->orderBy('name')
             ->get()
-            ->map(fn (Product $p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'slug' => $p->slug,
-                'tagline' => $p->tagline ?? '',
-                'description' => $p->description ?? '',
-                'website_url' => $p->website_url ?? '',
-                'pricing_model' => $p->pricing_model,
-                'product_type' => $p->product_type,
-                'status' => $p->status->value,
-                'logo_url' => ProductCardPresenter::logoUrl($p->logo_path),
-                'pending_edits' => ProductEditRequest::query()
-                    ->where('product_id', $p->id)
-                    ->where('status', 'pending')
-                    ->latest('id')
-                    ->get(['id', 'proposed_changes', 'created_at'])
-                    ->all(),
-            ])
+            ->map(function (Product $p) {
+                $firstImage = $p->images->sortBy('sort_order')->first();
+
+                return [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'slug' => $p->slug,
+                    'tagline' => $p->tagline ?? '',
+                    'description' => $p->description ?? '',
+                    'website_url' => $p->website_url ?? '',
+                    'pricing_model' => $p->pricing_model,
+                    'product_type' => $p->product_type,
+                    'status' => $p->status->value,
+                    'logo_url' => ProductCardPresenter::logoUrl($p->logo_path),
+                    'screenshot_url' => ProductCardPresenter::logoUrl($firstImage?->path),
+                    'pending_edits' => ProductEditRequest::query()
+                        ->where('product_id', $p->id)
+                        ->where('status', 'pending')
+                        ->latest('id')
+                        ->get(['id', 'proposed_changes', 'created_at'])
+                        ->all(),
+                ];
+            })
             ->values()
             ->all();
 
@@ -133,6 +139,25 @@ class DashboardController extends Controller
         };
 
         return back()->with('toast', ['id' => uniqid('t', true), 'message' => $message, 'variant' => 'success']);
+    }
+
+    public function uploadAsset(
+        \App\Http\Requests\Submission\UploadAssetRequest $request,
+        Product $product,
+        string $slot,
+        \App\Domain\Catalog\Actions\UploadProductAsset $upload,
+    ): \Illuminate\Http\JsonResponse|RedirectResponse {
+        $this->assertOwns($request->user(), $product);
+        $stored = $upload->handle($request->user(), $product, $slot, $request->file('file'));
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'url' => $stored['url'],
+                'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.',
+            ]);
+        }
+
+        return back()->with('toast', ['id' => uniqid('t', true), 'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.', 'variant' => 'success']);
     }
 
     public function analytics(Request $request): Response

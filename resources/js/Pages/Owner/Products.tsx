@@ -1,4 +1,5 @@
 import { AdminFlash } from '@/Components/admin/AdminFlash';
+import { ProductAssetUploader } from '@/Components/domain/ProductAssetUploader';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -19,6 +20,8 @@ interface OwnedProduct {
     pricing_model: string;
     product_type: string;
     status: string;
+    logo_url?: string | null;
+    screenshot_url?: string | null;
     pending_edits: { id: number; proposed_changes: Record<string, string>; created_at: string }[];
 }
 
@@ -61,6 +64,14 @@ function ProductEditor({ product, options }: { product: OwnedProduct; options: P
                     Pending moderator review for name/URL changes ({product.pending_edits.length} request).
                 </div>
             )}
+
+            <ProductAssetUploader
+                productName={product.name}
+                logoUrl={product.logo_url ?? null}
+                screenshotUrl={product.screenshot_url ?? null}
+                logoUploadUrl={`/owner/products/${product.id}/assets/logo`}
+                screenshotUploadUrl={`/owner/products/${product.id}/assets/screenshot`}
+            />
 
             <form onSubmit={submit} className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
