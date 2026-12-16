@@ -14,21 +14,17 @@ class RuntimeConfig
 {
     public function apply(?Settings $settings = null): void
     {
-        try {
-            if (! Schema::hasTable('platform_settings')) {
-                return;
-            }
-        } catch (Throwable) {
-            return;
-        }
-
         $settings ??= app(Settings::class);
 
-        $this->applyGeneral($settings);
-        $this->applyMail($settings);
-        $this->applyPayments($settings);
-        $this->applyAi($settings);
-        $this->applyScreenshots($settings);
+        try {
+            $this->applyGeneral($settings);
+            $this->applyMail($settings);
+            $this->applyPayments($settings);
+            $this->applyAi($settings);
+            $this->applyScreenshots($settings);
+        } catch (Throwable) {
+            // Safe during migrations / early CLI commands before platform_settings exists.
+        }
     }
 
     private function applyGeneral(Settings $settings): void

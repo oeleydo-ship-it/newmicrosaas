@@ -224,6 +224,7 @@ class SettingsController extends Controller
         }
 
         PlatformSetting::query()->whereIn('key', ['app_logo_path', 'app_logo_url'])->delete();
+        $settings->clearCache();
 
         AuditLog::record($request->user(), 'settings.logo_removed', $request->user());
 

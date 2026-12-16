@@ -20,48 +20,60 @@ class HomeController extends Controller
     {
         $feed = self::withViewerVotes(HomeFeed::build(), $request);
 
-        $totalProducts = Product::query()
-            ->where('status', ProductStatus::Published->value)
-            ->count();
+        $meta = \Illuminate\Support\Facades\Cache::remember('home:meta:v1', 30, function () use ($feed) {
+            $totalProducts = Product::query()
+                ->where('status', ProductStatus::Published->value)
+                ->count();
 
-        $todayLaunchesCount = Launch::query()
-            ->where('status', LaunchStatus::Live->value)
-            ->count();
+            $todayLaunchesCount = Launch::query()
+                ->where('status', LaunchStatus::Live->value)
+                ->count();
 
-        if ($todayLaunchesCount === 0) {
-            $todayLaunchesCount = count($feed['featured']) ?: count($feed['recent']);
-        }
+            if ($todayLaunchesCount === 0) {
+                $todayLaunchesCount = count($feed['featured']) ?: count($feed['recent']);
+            }
 
-        $upcoming = Launch::query()
-            ->where('status', LaunchStatus::Scheduled->value)
-            ->whereHas('product', fn ($q) => $q->where('status', ProductStatus::Published->value))
-            ->with('product:id,name,slug,logo_path')
-            ->orderBy('launch_date')
-            ->limit(3)
-            ->get()
-            ->map(fn (Launch $l) => [
-                'id' => $l->id,
-                'slug' => $l->slug,
-                'name' => $l->product?->name ?? $l->title,
-                'logo_url' => $l->product?->logo_url,
-                'date_label' => $l->launch_date?->format('M j') ?? 'Soon',
-                'href' => "/launches/{$l->slug}",
-            ])
-            ->values()
-            ->all();
+            $upcoming = Launch::query()
+                ->where('status', LaunchStatus::Scheduled->value)
+                ->whereHas('product', fn ($q) => $q->where('status', ProductStatus::Published->value))
+                ->with('product:id,name,slug,logo_path')
+                ->orderBy('launch_date')
+                ->limit(3)
+                ->get()
+                ->map(fn (Launch $l) => [
+                    'id' => $l->id,
+                    'slug' => $l->slug,
+                    'name' => $l->product?->name ?? $l->title,
+                    'logo_url' => $l->product?->logo_url,
+                    'date_label' => $l->launch_date?->format('M j') ?? 'Soon',
+                    'href' => "/launches/{$l->slug}",
+                ])
+                ->values()
+                ->all();
 
-        // Fallback to top-rated / recent products if no scheduled launches exist yet so the sidebar stays lively.
-        if (count($upcoming) === 0) {
-            $fallbackSource = array_slice($feed['recent'], 0, 3);
-            $upcoming = array_values(array_map(fn (array $p, int $idx) => [
-                'id' => $p['id'],
-                'slug' => $p['slug'],
-                'name' => $p['name'],
-                'logo_url' => $p['logo_url'] ?? null,
-                'date_label' => now()->addDays($idx + 2)->format('M j'),
-                'href' => "/products/{$p['slug']}",
-            ], $fallbackSource, array_keys($fallbackSource)));
-        }
+            // Fallback to top-rated / recent products if no scheduled launches exist yet so the sidebar stays lively.
+            if (count($upcoming) === 0) {
+                $fallbackSource = array_slice($feed['recent'], 0, 3);
+                $upcoming = array_values(array_map(fn (array $p, int $idx) => [
+                    'id' => $p['id'],
+                    'slug' => $p['slug'],
+                    'name' => $p['name'],
+                    'logo_url' => $p['logo_url'] ?? null,
+                    'date_label' => now()->addDays($idx + 2)->format('M j'),
+                    'href' => "/products/{$p['slug']}",
+                ], $fallbackSource, array_keys($fallbackSource)));
+            }
+
+            return [
+                'totalProducts' => $totalProducts,
+                'todayLaunchesCount' => $todayLaunchesCount,
+                'upcoming' => $upcoming,
+            ];
+        });
+
+        $totalProducts = $meta['totalProducts'];
+        $todayLaunchesCount = $meta['todayLaunchesCount'];
+        $upcoming = $meta['upcoming'];
 
         return Inertia::render('Home', [
             'feed' => $feed,
