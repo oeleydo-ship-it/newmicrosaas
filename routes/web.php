@@ -103,6 +103,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
+Route::get('/media/blog/{file}', [App\Http\Controllers\MediaController::class, 'blog'])->name('media.blog');
 Route::get('/media/branding/{file}', [App\Http\Controllers\MediaController::class, 'branding'])->name('media.branding');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
@@ -295,6 +296,7 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/blog/create', [Admin\BlogController::class, 'create'])->name('blog.create');
     Route::post('/blog', [Admin\BlogController::class, 'store'])->name('blog.store');
     Route::post('/blog/generate-ai', [Admin\BlogController::class, 'generateAi'])->name('blog.generate-ai');
+    Route::post('/blog/upload-image', [Admin\BlogController::class, 'uploadImage'])->name('blog.upload-image');
     Route::put('/blog/autoblog', [Admin\BlogController::class, 'updateAutoBlog'])->name('blog.autoblog');
     Route::get('/blog/{post}/edit', [Admin\BlogController::class, 'edit'])->name('blog.edit');
     Route::put('/blog/{post}', [Admin\BlogController::class, 'update'])->name('blog.update');

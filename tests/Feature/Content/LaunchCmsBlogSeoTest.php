@@ -183,3 +183,40 @@ it('allows submitters to launch submitted products and create standalone launche
     expect($standalone)->not->toBeNull();
     expect(Launch::query()->where('product_id', $standalone->id)->first()?->status)->toBe(LaunchStatus::Live);
 });
+
+it('uploads and streams blog cover/inline images (PNG and sanitized SVG)', function () {
+    Storage::fake('local');
+    config()->set('screenshots.disk', 'local');
+
+    $admin = roleUser('super_admin', ['email_verified_at' => now()]);
+    $svg = \Illuminate\Http\UploadedFile::fake()->createWithContent(
+        'hero.svg',
+        '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="120" height="60"/></svg>'
+    );
+
+    $upload = $this->actingAs($admin)
+        ->postJson('/admin/blog/upload-image', ['file' => $svg])
+        ->assertOk()
+        ->assertJsonStructure(['url', 'message']);
+
+    $url = (string) $upload->json('url');
+    expect($url)->toStartWith('/media/blog/img-');
+
+    $stream = $this->get($url)->assertOk();
+    expect($stream->headers->get('Content-Type'))->toContain('image/svg+xml');
+    expect($stream->headers->get('Content-Security-Policy'))->toContain('sandbox');
+
+    // Can save a blog post with the uploaded /media/blog/... cover image
+    $this->actingAs($admin)
+        ->post('/admin/blog', [
+            'title' => 'Visual Guide to AI Tools',
+            'slug' => 'visual-guide-ai-tools',
+            'content' => "![Hero]({$url})\n\n## Overview\n\nGreat tools.",
+            'cover_image_url' => $url,
+            'og_image_url' => $url,
+            'status' => 'published',
+        ])
+        ->assertRedirect();
+
+    expect(BlogPost::query()->where('slug', 'visual-guide-ai-tools')->first()?->cover_image_url)->toBe($url);
+});

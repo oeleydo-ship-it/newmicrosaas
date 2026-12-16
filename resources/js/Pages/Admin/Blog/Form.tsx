@@ -4,8 +4,9 @@ import { Card } from '@/Components/ui/Card';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, Circle, Eye, Globe, Plus, Trash2 } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import axios from 'axios';
+import { CheckCircle2, Circle, Eye, Globe, ImagePlus, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ChangeEvent, FormEvent, useMemo, useRef, useState } from 'react';
 
 interface FaqItem {
     question: string;
@@ -50,6 +51,11 @@ function slugify(input: string): string {
 export default function Form({ post, categories }: Props) {
     const isEdit = post !== null;
     const [preview, setPreview] = useState(false);
+    const [uploadingCover, setUploadingCover] = useState(false);
+    const [uploadingBody, setUploadingBody] = useState(false);
+    const [uploadError, setUploadError] = useState<string | null>(null);
+    const coverInputRef = useRef<HTMLInputElement>(null);
+    const bodyInputRef = useRef<HTMLInputElement>(null);
 
     const form = useForm({
         title: post?.title ?? '',
@@ -114,6 +120,57 @@ export default function Form({ post, categories }: Props) {
 
     const removeFaq = (idx: number) => {
         form.setData('faq_schema', form.data.faq_schema.filter((_, i) => i !== idx));
+    };
+
+    const uploadBlogImage = async (file: File, target: 'cover' | 'body') => {
+        setUploadError(null);
+        if (target === 'cover') setUploadingCover(true);
+        else setUploadingBody(true);
+
+        const fd = new FormData();
+        fd.append('file', file);
+
+        try {
+            const res = await axios.post<{ url: string }>('/admin/blog/upload-image', fd, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            const url = res.data.url;
+            if (target === 'cover') {
+                form.setData((prev) => ({
+                    ...prev,
+                    cover_image_url: url,
+                    og_image_url: prev.og_image_url || url,
+                }));
+            } else {
+                const alt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Article image';
+                const snippet = `\n\n![${alt}](${url})\n\n`;
+                form.setData('content', (form.data.content || '').trimEnd() + snippet);
+            }
+        } catch (err: unknown) {
+            const msg =
+                (err as { response?: { data?: { message?: string; errors?: { file?: string[] } } } })?.response?.data?.errors?.file?.[0] ||
+                (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                'Image upload failed. Try a PNG, JPEG, WebP, GIF, or SVG file.';
+            setUploadError(msg);
+        } finally {
+            if (target === 'cover') {
+                setUploadingCover(false);
+                if (coverInputRef.current) coverInputRef.current.value = '';
+            } else {
+                setUploadingBody(false);
+                if (bodyInputRef.current) bodyInputRef.current.value = '';
+            }
+        }
+    };
+
+    const onCoverFile = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) void uploadBlogImage(file, 'cover');
+    };
+
+    const onBodyFile = (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) void uploadBlogImage(file, 'body');
     };
 
     const submit = (e: FormEvent) => {
@@ -190,18 +247,36 @@ export default function Form({ post, categories }: Props) {
                         </div>
 
                         <div>
-                            <div className="mb-1.5 flex items-center justify-between">
+                            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                                 <Label htmlFor="content" className="mb-0">
                                     Article body (Markdown) · {seo.words} words
                                 </Label>
-                                <button
-                                    type="button"
-                                    onClick={() => setPreview((v) => !v)}
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                                >
-                                    <Eye className="h-3.5 w-3.5" />
-                                    {preview ? 'Edit Markdown' : 'Preview'}
-                                </button>
+                                <div className="flex items-center gap-3">
+                                    <input
+                                        ref={bodyInputRef}
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
+                                        className="hidden"
+                                        onChange={onBodyFile}
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={uploadingBody}
+                                        onClick={() => bodyInputRef.current?.click()}
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
+                                    >
+                                        {uploadingBody ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+                                        {uploadingBody ? 'Uploading image...' : 'Insert image'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreview((v) => !v)}
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                    >
+                                        <Eye className="h-3.5 w-3.5" />
+                                        {preview ? 'Edit Markdown' : 'Preview'}
+                                    </button>
+                                </div>
                             </div>
                             {preview ? (
                                 <div className="min-h-[360px] rounded-lg border border-border bg-background p-5">
@@ -219,25 +294,92 @@ export default function Form({ post, categories }: Props) {
                             <FieldError message={form.errors.content} />
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
-                                <Label htmlFor="cover_image_url">Cover image URL (optional)</Label>
-                                <Input
-                                    id="cover_image_url"
-                                    type="url"
-                                    value={form.data.cover_image_url}
-                                    onChange={(e) => form.setData('cover_image_url', e.target.value)}
-                                    placeholder="https://..."
-                                />
+                        <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <Label htmlFor="cover_image_url" className="mb-0">
+                                        Cover / Featured image
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Upload PNG, JPEG, WebP, GIF, or SVG (up to 20 MB), or paste an image URL below.
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        ref={coverInputRef}
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
+                                        className="hidden"
+                                        onChange={onCoverFile}
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={uploadingCover}
+                                        onClick={() => coverInputRef.current?.click()}
+                                    >
+                                        {uploadingCover ? (
+                                            <>
+                                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                                                Uploading image...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                                                {form.data.cover_image_url ? 'Replace image' : 'Upload image'}
+                                            </>
+                                        )}
+                                    </Button>
+                                    {form.data.cover_image_url && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => form.setData('cover_image_url', '')}
+                                            aria-label="Remove cover image"
+                                        >
+                                            <X className="h-4 w-4 text-muted-foreground" />
+                                        </Button>
+                                    )}
+                                </div>
                             </div>
-                            <div>
-                                <Label htmlFor="tags">Tags (comma-separated)</Label>
-                                <Input
-                                    id="tags"
-                                    value={form.data.tags}
-                                    onChange={(e) => form.setData('tags', e.target.value)}
-                                    placeholder="ai, saas, productivity"
+
+                            {uploadError && <p className="text-xs font-medium text-destructive">{uploadError}</p>}
+
+                            {form.data.cover_image_url && (
+                                <img
+                                    src={form.data.cover_image_url}
+                                    alt="Cover preview"
+                                    className="max-h-56 w-full rounded-lg border border-border bg-surface object-cover"
                                 />
+                            )}
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="cover_image_url" className="text-xs text-muted-foreground">
+                                        Image URL (auto-filled on upload)
+                                    </Label>
+                                    <Input
+                                        id="cover_image_url"
+                                        type="text"
+                                        value={form.data.cover_image_url}
+                                        onChange={(e) => form.setData('cover_image_url', e.target.value)}
+                                        placeholder="/media/blog/... or https://..."
+                                    />
+                                    <FieldError message={form.errors.cover_image_url} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="tags" className="text-xs text-muted-foreground">
+                                        Tags (comma-separated)
+                                    </Label>
+                                    <Input
+                                        id="tags"
+                                        value={form.data.tags}
+                                        onChange={(e) => form.setData('tags', e.target.value)}
+                                        placeholder="ai, saas, productivity"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </Card>
@@ -319,9 +461,10 @@ export default function Form({ post, categories }: Props) {
                                 <Label htmlFor="og_image_url">OG Image URL (optional)</Label>
                                 <Input
                                     id="og_image_url"
-                                    type="url"
+                                    type="text"
                                     value={form.data.og_image_url}
                                     onChange={(e) => form.setData('og_image_url', e.target.value)}
+                                    placeholder="/media/blog/... or https://..."
                                 />
                             </div>
                         </div>

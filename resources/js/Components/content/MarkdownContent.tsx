@@ -122,6 +122,24 @@ export function MarkdownContent({ content }: { content: string }) {
                     );
                 }
 
+                const imgMatch = block.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+                if (imgMatch) {
+                    const alt = imgMatch[1].trim();
+                    const src = imgMatch[2].trim();
+                    if (src.startsWith('/') || /^https?:\/\//i.test(src)) {
+                        return (
+                            <figure key={idx} className="my-6">
+                                <img
+                                    src={src}
+                                    alt={alt}
+                                    className="max-h-[480px] w-full rounded-xl border border-border bg-surface object-contain"
+                                />
+                                {alt && <figcaption className="mt-2 text-center text-xs text-muted-foreground">{alt}</figcaption>}
+                            </figure>
+                        );
+                    }
+                }
+
                 return <p key={idx}>{renderInline(block.replace(/\n/g, ' '))}</p>;
             })}
         </div>

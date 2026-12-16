@@ -8,9 +8,13 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Services\AutoBlogGenerator;
 use App\Domain\Content\Services\SeoAnalyzer;
+use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Http\Controllers\Controller;
+use App\Support\Security\SvgSanitizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -172,6 +176,72 @@ class BlogController extends Controller
             ]);
     }
 
+    /** Inline AJAX image uploader for blog cover images and article body images (PNG/JPG/WebP/GIF/SVG up to 20 MB). */
+    public function uploadImage(Request $request, ImageOptimizer $optimizer): JsonResponse
+    {
+        $maxKb = (int) config('submission.screenshot_max_kb', 20480);
+        $request->validate([
+            'file' => [
+                'required',
+                'file',
+                'max:'.$maxKb,
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! $value instanceof \Illuminate\Http\UploadedFile) {
+                        $fail('Please upload a valid image file.');
+
+                        return;
+                    }
+                    $ext = strtolower((string) $value->getClientOriginalExtension());
+                    if (in_array($ext, ['php', 'phtml', 'phar', 'html', 'htm', 'js', 'mjs', 'sh', 'exe'], true)) {
+                        $fail('Executable files are not allowed.');
+
+                        return;
+                    }
+                    $mime = strtolower((string) $value->getMimeType());
+                    $allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml', 'image/svg', 'text/xml', 'application/xml', 'text/plain'];
+                    if (! in_array($mime, $allowed, true) && $ext !== 'svg') {
+                        $fail('Only PNG, JPEG, WebP, GIF, or SVG images are allowed.');
+                    }
+                },
+            ],
+        ]);
+
+        $file = $request->file('file');
+        $bytes = file_get_contents($file->getRealPath());
+        if ($bytes === false || $bytes === '') {
+            return response()->json(['message' => 'Could not read uploaded image.'], 422);
+        }
+
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $isSvg = $ext === 'svg' || SvgSanitizer::isSvg($bytes);
+
+        if ($isSvg) {
+            $clean = SvgSanitizer::sanitize($bytes);
+            if ($clean === null) {
+                return response()->json(['message' => 'Invalid or unsafe SVG file.'], 422);
+            }
+            $outBytes = $clean;
+            $outExt = 'svg';
+        } else {
+            try {
+                $opt = $optimizer->optimize($bytes, 'screenshot');
+                $outBytes = $opt['bytes'];
+                $outExt = 'webp';
+            } catch (\Throwable) {
+                return response()->json(['message' => 'Image could not be processed. Try a PNG, JPEG, WebP, or SVG file.'], 422);
+            }
+        }
+
+        $filename = 'img-'.bin2hex(random_bytes(8)).'.'.$outExt;
+        $disk = Storage::disk((string) config('screenshots.disk', 'local'));
+        $disk->put("blog/{$filename}", $outBytes);
+
+        return response()->json([
+            'url' => "/media/blog/{$filename}",
+            'message' => 'Image uploaded.',
+        ]);
+    }
+
     /** Save Auto-Blog scheduler settings. */
     public function updateAutoBlog(Request $request, Settings $settings): RedirectResponse
     {
@@ -212,7 +282,7 @@ class BlogController extends Controller
             ],
             'excerpt' => ['nullable', 'string', 'max:600'],
             'content' => ['required', 'string', 'max:250000'],
-            'cover_image_url' => ['nullable', 'url', 'max:500'],
+            'cover_image_url' => ['nullable', 'string', 'max:500', 'regex:/^(https?:\/\/|\/media\/)/i'],
             'category' => ['nullable', 'string', 'max:80'],
             'tags' => ['nullable', 'string', 'max:500'],
             'status' => ['required', Rule::in(['draft', 'scheduled', 'published'])],
@@ -223,7 +293,7 @@ class BlogController extends Controller
             'focus_keyword' => ['nullable', 'string', 'max:120'],
             'secondary_keywords' => ['nullable', 'string', 'max:500'],
             'canonical_url' => ['nullable', 'url', 'max:500'],
-            'og_image_url' => ['nullable', 'url', 'max:500'],
+            'og_image_url' => ['nullable', 'string', 'max:500', 'regex:/^(https?:\/\/|\/media\/)/i'],
             'noindex' => ['sometimes', 'boolean'],
             'faq_schema' => ['nullable', 'array', 'max:15'],
             'faq_schema.*.question' => ['required_with:faq_schema', 'string', 'max:300'],
