@@ -105,3 +105,45 @@ it('authenticates users via Google and GitHub OAuth callbacks with CSRF state ve
     expect($ghUser->github_id)->toBe('98765');
     expect($ghUser->email_verified_at)->not->toBeNull();
 });
+
+it('allows super_admin to approve their own submitted product while blocking regular moderators', function () {
+    $super = roleUser('super_admin');
+    $mod = roleUser('moderator');
+
+    $product = \App\Domain\Catalog\Models\Product::factory()->create([
+        'status' => \App\Domain\Catalog\Enums\ProductStatus::Pending,
+        'submitted_by' => $super->id,
+    ]);
+    $submission = \App\Domain\Submission\Models\Submission::create([
+        'user_id' => $super->id,
+        'product_id' => $product->id,
+        'submitted_url' => 'https://own-super.example.com',
+        'normalized_url' => 'https://own-super.example.com/',
+        'domain' => 'own-super.example.com',
+        'status' => \App\Domain\Submission\Enums\SubmissionStatus::Submitted,
+        'submitted_at' => now(),
+    ]);
+
+    // Super admin can view /admin/products and approve their own submission
+    $this->actingAs($super)->get('/admin/products')->assertOk();
+    $this->actingAs($super)->post("/admin/submissions/{$submission->id}/approve")->assertRedirect();
+
+    $product->refresh();
+    expect($product->status)->toBe(\App\Domain\Catalog\Enums\ProductStatus::Published);
+
+    // Regular moderator still cannot approve their own submission
+    $modProduct = \App\Domain\Catalog\Models\Product::factory()->create([
+        'status' => \App\Domain\Catalog\Enums\ProductStatus::Pending,
+        'submitted_by' => $mod->id,
+    ]);
+    $modSub = \App\Domain\Submission\Models\Submission::create([
+        'user_id' => $mod->id,
+        'product_id' => $modProduct->id,
+        'submitted_url' => 'https://own-mod.example.com',
+        'normalized_url' => 'https://own-mod.example.com/',
+        'domain' => 'own-mod.example.com',
+        'status' => \App\Domain\Submission\Enums\SubmissionStatus::Submitted,
+        'submitted_at' => now(),
+    ]);
+    $this->actingAs($mod)->post("/admin/submissions/{$modSub->id}/approve")->assertForbidden();
+});

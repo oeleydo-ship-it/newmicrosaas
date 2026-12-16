@@ -51,7 +51,7 @@ class SubmissionController extends AdminController
             'domain' => $s->domain,
             'submitter' => $s->user?->name,
             'submitted_at' => $s->submitted_at?->toIso8601String(),
-            'is_own' => $s->user_id === $request->user()->id,
+            'is_own' => $s->user_id === $request->user()->id && ! $request->user()->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN),
             'flags' => $this->flags($s, $results->get($s->id)),
         ]);
 
@@ -84,7 +84,7 @@ class SubmissionController extends AdminController
                 'reviewed_at' => $submission->reviewed_at?->toIso8601String(),
                 'reviewed_by' => $submission->reviewer?->name,
                 'rejection_reason' => $submission->rejection_reason,
-                'is_own' => $submission->user_id === $request->user()->id,
+                'is_own' => $submission->user_id === $request->user()->id && ! $request->user()->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN),
             ],
             'product' => [
                 'id' => $product->id,
@@ -113,7 +113,7 @@ class SubmissionController extends AdminController
             ],
             'history' => $this->history($submission, $product),
             'presets' => config('submission.rejection_presets'),
-            'can' => ['moderate' => $submission->status === SubmissionStatus::Submitted && $submission->user_id !== $request->user()->id],
+            'can' => ['moderate' => $submission->status === SubmissionStatus::Submitted && ($submission->user_id !== $request->user()->id || $request->user()->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN))],
         ]);
     }
 

@@ -57,7 +57,7 @@ class ProductController extends AdminController
                 'status' => $p->status->value,
                 'is_featured' => $p->is_featured,
                 // Nobody decides on their own submission (403 server side); the UI hides the actions to match.
-                'is_own_submission' => $p->submitted_by !== null && $p->submitted_by === $request->user()->id,
+                'is_own_submission' => $p->submitted_by !== null && $p->submitted_by === $request->user()->id && ! $request->user()->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN),
                 'published_at' => $p->published_at?->toIso8601String(),
                 'updated_at' => $p->updated_at?->toIso8601String(),
             ]);

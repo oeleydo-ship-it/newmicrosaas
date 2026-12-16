@@ -17,7 +17,9 @@ const ToastContext = createContext<{ toast: (options: ToastOptions) => void } | 
 
 export function useToast() {
     const ctx = useContext(ToastContext);
-    if (!ctx) throw new Error('useToast must be used within <ToastProvider>');
+    if (!ctx) {
+        return { toast: () => {} };
+    }
     return ctx;
 }
 

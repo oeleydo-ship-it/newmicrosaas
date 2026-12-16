@@ -1,6 +1,7 @@
 import '../css/app.css';
 
 
+import { ToastProvider } from '@/Components/ui/Toast';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -15,14 +16,19 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.tsx'),
         ),
     setup({ el, App, props }) {
+        const tree = (
+            <ToastProvider>
+                <App {...props} />
+            </ToastProvider>
+        );
         if (import.meta.env.SSR) {
-            hydrateRoot(el, <App {...props} />);
+            hydrateRoot(el, tree);
             return;
         }
 
-        createRoot(el).render(<App {...props} />);
+        createRoot(el).render(tree);
     },
     progress: {
-        color: '#4F46E5',
+        color: '#F15A29',
     },
 });

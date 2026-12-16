@@ -16,7 +16,7 @@ class ApproveProduct
 
     public function handle(User $actor, Product $product): Product
     {
-        if ($product->submitted_by !== null && $product->submitted_by === $actor->id) {
+        if ($product->submitted_by !== null && $product->submitted_by === $actor->id && ! $actor->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN)) {
             throw new AuthorizationException("You can't moderate your own submission.");
         }
 

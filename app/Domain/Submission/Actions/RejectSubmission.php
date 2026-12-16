@@ -24,7 +24,7 @@ class RejectSubmission
     {
         return DB::transaction(function () use ($actor, $submission, $reason) {
             $locked = Submission::query()->lockForUpdate()->findOrFail($submission->id);
-            if ($locked->user_id === $actor->id) {
+            if ($locked->user_id === $actor->id && ! $actor->hasRole(\App\Domain\Identity\Models\Role::SUPER_ADMIN)) {
                 throw new AuthorizationException("You can't moderate your own submission.");
             }
 
