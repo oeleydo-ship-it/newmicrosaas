@@ -99,9 +99,15 @@ class OpenAiClient implements AiClient
 
     private function makeClient(string $key): ClientContract
     {
-        return OpenAI::factory()
+        $factory = OpenAI::factory()
             ->withApiKey($key)
-            ->withHttpClient(OpenAiHttpClientFactory::make((int) config('ai.timeout', 30)))
-            ->make();
+            ->withHttpClient(OpenAiHttpClientFactory::make((int) config('ai.timeout', 45)));
+
+        $baseUrl = trim((string) config('ai.openai.base_url', ''));
+        if ($baseUrl !== '') {
+            $factory = $factory->withBaseUri($baseUrl);
+        }
+
+        return $factory->make();
     }
 }

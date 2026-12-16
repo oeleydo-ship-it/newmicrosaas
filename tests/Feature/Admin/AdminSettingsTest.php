@@ -132,3 +132,53 @@ it('sends a test SMTP email and honors require_email_verification toggle on regi
     $user = User::where('email', 'autoverified@example.test')->firstOrFail();
     expect($user->email_verified_at)->not->toBeNull();
 });
+
+it('restricts AI and Screenshot API configuration strictly to super_admin and encrypts secrets', function () {
+    $admin = roleUser('admin');
+    $super = roleUser('super_admin');
+
+    // Regular admin cannot modify AI or Screenshot API config
+    $this->actingAs($admin)
+        ->put('/admin/settings', [
+            'ai_driver' => 'openai',
+            'openai_api_key' => 'sk-test-secret-key-123',
+        ])
+        ->assertForbidden();
+
+    // Super Admin can save AI and Screenshot API config
+    $this->actingAs($super)
+        ->put('/admin/settings', [
+            'ai_driver' => 'openai',
+            'ai_model' => 'gpt-4o',
+            'openai_api_key' => 'sk-test-secret-key-123',
+            'openai_base_url' => 'https://api.openai.com/v1',
+            'ai_temperature' => 0.3,
+            'ai_enrichment_instructions' => 'Highlight developer workflows clearly.',
+            'screenshot_enabled' => true,
+            'screenshot_service_url' => 'http://screenshot-service:3000',
+            'screenshot_service_token' => 'super-secret-ss-token-999',
+        ])
+        ->assertRedirect();
+
+    $rawKey = PlatformSetting::where('key', 'openai_api_key')->firstOrFail();
+    expect($rawKey->is_secret)->toBeTrue();
+    expect($rawKey->value)->not->toContain('sk-test-secret-key-123');
+
+    $rawToken = PlatformSetting::where('key', 'screenshot_service_token')->firstOrFail();
+    expect($rawToken->is_secret)->toBeTrue();
+    expect($rawToken->value)->not->toContain('super-secret-ss-token-999');
+
+    app(RuntimeConfig::class)->apply();
+    expect(config('ai.driver'))->toBe('openai');
+    expect(config('ai.model'))->toBe('gpt-4o');
+    expect(config('ai.openai.api_key'))->toBe('sk-test-secret-key-123');
+    expect(config('ai.openai.base_url'))->toBe('https://api.openai.com/v1');
+    expect(config('ai.enrichment_instructions'))->toBe('Highlight developer workflows clearly.');
+    expect(config('screenshots.driver'))->toBe('http');
+    expect(config('screenshots.token'))->toBe('super-secret-ss-token-999');
+
+    // Secrets are never leaked to the admin settings Inertia page
+    $page = $this->actingAs($super)->get('/admin/settings')->assertOk();
+    expect($page->getContent())->not->toContain('sk-test-secret-key-123');
+    expect($page->getContent())->not->toContain('super-secret-ss-token-999');
+});

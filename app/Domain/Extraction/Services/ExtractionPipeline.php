@@ -63,7 +63,8 @@ class ExtractionPipeline
 
         $this->stage($job, 'capturing');
         try {
-            $shots = $this->screenshots->capture($page->finalUrl);
+            $capturer = app(ScreenshotCapturer::class);
+            $shots = $capturer->capture($page->finalUrl);
         } catch (Throwable $e) {
             // A screenshot is optional: never fail the extraction over it.
             Log::notice('Screenshot capture failed; continuing without one.', ['submission_id' => $submission->id, 'error' => $e::class]);

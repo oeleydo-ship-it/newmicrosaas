@@ -4,7 +4,7 @@ import { Card } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { CreditCard, Globe, Image as ImageIcon, Mail, Send, Settings as SettingsIcon, Trash2, Upload } from 'lucide-react';
+import { Camera, CreditCard, Globe, Image as ImageIcon, Lock, Mail, Send, Settings as SettingsIcon, Sparkles, Trash2, Upload } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 
 interface SettingRow {
@@ -40,6 +40,18 @@ interface Props {
         stripe_webhook_secret_set: boolean;
         monetization_currency: string;
     };
+    ai?: {
+        ai_driver: string;
+        ai_model: string;
+        openai_api_key_set: boolean;
+        openai_base_url: string;
+        ai_temperature: number;
+        ai_enrichment_instructions: string;
+        screenshot_enabled: boolean;
+        screenshot_service_url: string;
+        screenshot_service_token_set: boolean;
+    };
+    is_super_admin?: boolean;
     flags?: {
         maintenance_mode: boolean;
         monetization_enabled: boolean;
@@ -49,9 +61,9 @@ interface Props {
     };
 }
 
-type TabKey = 'general' | 'smtp' | 'payment' | 'platform';
+type TabKey = 'general' | 'ai' | 'smtp' | 'payment' | 'platform';
 
-export default function Settings({ settings_rows = [], general, mail, payment, flags }: Props) {
+export default function Settings({ settings_rows = [], general, mail, payment, ai, is_super_admin = false, flags }: Props) {
     const [tab, setTab] = useState<TabKey>('general');
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
@@ -90,6 +102,19 @@ export default function Settings({ settings_rows = [], general, mail, payment, f
         stripe_secret: '',
         stripe_webhook_secret: '',
         monetization_currency: payment?.monetization_currency ?? 'usd',
+    });
+
+    // AI & Screenshot API form (Super Admin only)
+    const aiForm = useForm({
+        ai_driver: ai?.ai_driver ?? 'fake',
+        ai_model: ai?.ai_model ?? 'gpt-4o-mini',
+        openai_api_key: '',
+        openai_base_url: ai?.openai_base_url ?? '',
+        ai_temperature: ai?.ai_temperature ?? 0.2,
+        ai_enrichment_instructions: ai?.ai_enrichment_instructions ?? '',
+        screenshot_enabled: ai?.screenshot_enabled ?? true,
+        screenshot_service_url: ai?.screenshot_service_url ?? 'http://screenshot-service:3000',
+        screenshot_service_token: '',
     });
 
     // Platform flags form
@@ -146,6 +171,17 @@ export default function Settings({ settings_rows = [], general, mail, payment, f
         });
     };
 
+    const submitAi = (e: FormEvent) => {
+        e.preventDefault();
+        aiForm.put('/admin/settings', {
+            preserveScroll: true,
+            onSuccess: () => {
+                aiForm.setData('openai_api_key', '');
+                aiForm.setData('screenshot_service_token', '');
+            },
+        });
+    };
+
     const submitFlags = (e: FormEvent) => {
         e.preventDefault();
         flagsForm.put('/admin/settings', { preserveScroll: true });
@@ -153,6 +189,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, f
 
     const tabs: { key: TabKey; label: string; icon: JSX.Element }[] = [
         { key: 'general', label: 'General & Logo', icon: <Globe className="h-4 w-4" aria-hidden="true" /> },
+        { key: 'ai', label: 'AI & Screenshots', icon: <Sparkles className="h-4 w-4" aria-hidden="true" /> },
         { key: 'smtp', label: 'SMTP & Verification', icon: <Mail className="h-4 w-4" aria-hidden="true" /> },
         { key: 'payment', label: 'Payment Gateway', icon: <CreditCard className="h-4 w-4" aria-hidden="true" /> },
         { key: 'platform', label: 'Platform & Raw', icon: <SettingsIcon className="h-4 w-4" aria-hidden="true" /> },
@@ -290,6 +327,175 @@ export default function Settings({ settings_rows = [], general, mail, payment, f
                             <Button type="submit" disabled={logoForm.processing || !logoForm.data.logo}>
                                 <Upload className="h-4 w-4" aria-hidden="true" />
                                 Upload logo
+                            </Button>
+                        </form>
+                    </Card>
+                </div>
+            )}
+
+            {/* AI & Screenshot API Configuration (Super Admin Only) */}
+            {tab === 'ai' && (
+                <div className="max-w-3xl space-y-6">
+                    {!is_super_admin && (
+                        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+                            <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            Only Super Admins can edit AI API keys and Screenshot Service configuration.
+                        </div>
+                    )}
+
+                    <Card className="p-6">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                            <div>
+                                <h2 className="flex items-center gap-2 text-base font-semibold">
+                                    <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+                                    AI Submission Enrichment API
+                                </h2>
+                                <p className="mt-0.5 text-sm text-muted-foreground">
+                                    Automatically analyzes submitted websites to generate rich descriptions, features, use cases, target audience, tags, and SEO metadata.
+                                </p>
+                            </div>
+                            <Badge variant="default">Super Admin</Badge>
+                        </div>
+
+                        <form onSubmit={submitAi} className="space-y-5">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="ai_driver">AI Driver</Label>
+                                    <select
+                                        id="ai_driver"
+                                        disabled={!is_super_admin}
+                                        value={aiForm.data.ai_driver}
+                                        onChange={(e) => aiForm.setData('ai_driver', e.target.value)}
+                                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
+                                    >
+                                        <option value="openai">OpenAI / Compatible API (Live AI)</option>
+                                        <option value="fake">Fake (Local Mock)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <Label htmlFor="ai_model">Model</Label>
+                                    <Input
+                                        id="ai_model"
+                                        disabled={!is_super_admin}
+                                        placeholder="gpt-4o-mini"
+                                        value={aiForm.data.ai_model}
+                                        onChange={(e) => aiForm.setData('ai_model', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="openai_api_key">
+                                        OpenAI API Key{' '}
+                                        {ai?.openai_api_key_set && (
+                                            <Badge variant="default" className="ml-1">Configured</Badge>
+                                        )}
+                                    </Label>
+                                    <Input
+                                        id="openai_api_key"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        disabled={!is_super_admin}
+                                        placeholder={ai?.openai_api_key_set ? '•••••••• (leave blank to keep)' : 'sk-...'}
+                                        value={aiForm.data.openai_api_key}
+                                        onChange={(e) => aiForm.setData('openai_api_key', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <Label htmlFor="openai_base_url">Custom API Base URL (optional)</Label>
+                                    <Input
+                                        id="openai_base_url"
+                                        type="url"
+                                        disabled={!is_super_admin}
+                                        placeholder="https://api.openai.com/v1"
+                                        value={aiForm.data.openai_base_url}
+                                        onChange={(e) => aiForm.setData('openai_base_url', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="ai_temperature">Temperature ({aiForm.data.ai_temperature})</Label>
+                                <Input
+                                    id="ai_temperature"
+                                    type="number"
+                                    step="0.05"
+                                    min={0}
+                                    max={1}
+                                    disabled={!is_super_admin}
+                                    value={aiForm.data.ai_temperature}
+                                    onChange={(e) => aiForm.setData('ai_temperature', Number(e.target.value))}
+                                />
+                            </div>
+
+                            <div>
+                                <Label htmlFor="ai_enrichment_instructions">
+                                    Additional AI Enrichment Instructions (optional)
+                                </Label>
+                                <textarea
+                                    id="ai_enrichment_instructions"
+                                    rows={3}
+                                    disabled={!is_super_admin}
+                                    placeholder="e.g. Highlight key workflows, integrations, target teams, and pricing structure clearly in the description."
+                                    value={aiForm.data.ai_enrichment_instructions}
+                                    onChange={(e) => aiForm.setData('ai_enrichment_instructions', e.target.value)}
+                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                                />
+                            </div>
+
+                            <div className="border-t border-border pt-5">
+                                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                                    <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
+                                    Automatic Website Screenshot Capture
+                                </h3>
+
+                                <label className="mb-4 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
+                                    <input
+                                        type="checkbox"
+                                        disabled={!is_super_admin}
+                                        checked={aiForm.data.screenshot_enabled}
+                                        onChange={(e) => aiForm.setData('screenshot_enabled', e.target.checked)}
+                                    />
+                                    <span className="text-sm font-medium">
+                                        Capture live Playwright screenshots automatically during website submission
+                                    </span>
+                                </label>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <Label htmlFor="screenshot_service_url">Screenshot Service URL</Label>
+                                        <Input
+                                            id="screenshot_service_url"
+                                            type="url"
+                                            disabled={!is_super_admin}
+                                            placeholder="http://screenshot-service:3000"
+                                            value={aiForm.data.screenshot_service_url}
+                                            onChange={(e) => aiForm.setData('screenshot_service_url', e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="screenshot_service_token">
+                                            Screenshot Service Token{' '}
+                                            {ai?.screenshot_service_token_set && (
+                                                <Badge variant="default" className="ml-1">Configured</Badge>
+                                            )}
+                                        </Label>
+                                        <Input
+                                            id="screenshot_service_token"
+                                            type="password"
+                                            autoComplete="new-password"
+                                            disabled={!is_super_admin}
+                                            placeholder={ai?.screenshot_service_token_set ? '•••••••• (leave blank to keep)' : 'Shared secret token'}
+                                            value={aiForm.data.screenshot_service_token}
+                                            onChange={(e) => aiForm.setData('screenshot_service_token', e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <Button type="submit" disabled={!is_super_admin || aiForm.processing}>
+                                Save AI &amp; Screenshot configuration
                             </Button>
                         </form>
                     </Card>

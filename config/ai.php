@@ -13,15 +13,19 @@ return [
 
     'model' => env('AI_MODEL', 'gpt-4o-mini'),
     'temperature' => (float) env('AI_TEMPERATURE', 0.2),
-    'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 1200),
-    'timeout' => (int) env('AI_TIMEOUT', 30),
+    'max_output_tokens' => (int) env('AI_MAX_OUTPUT_TOKENS', 1500),
+    'timeout' => (int) env('AI_TIMEOUT', 45),
 
     // Hard ceiling of tokens (in + out) one submission may consume across all attempts. Also bounds the prompt size.
     'max_tokens_per_submission' => (int) env('AI_MAX_TOKENS_PER_SUBMISSION', 20000),
 
-    // Secret: read from the environment only. Never logged, never sent to the frontend.
+    // Optional extra trusted system instructions configured by Super Admin for website enrichment.
+    'enrichment_instructions' => env('AI_ENRICHMENT_INSTRUCTIONS', ''),
+
+    // Secret: read from env or encrypted platform_settings (Super Admin only). Never logged, never sent to the frontend.
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
+        'base_url' => env('OPENAI_BASE_URL'),
     ],
 
     /*

@@ -70,6 +70,18 @@ class SettingsController extends Controller
                 'stripe_webhook_secret_set' => $hasSecret('stripe_webhook_secret'),
                 'monetization_currency' => (string) $settings->get('monetization_currency', config('monetization.currency', 'usd')),
             ],
+            'ai' => [
+                'ai_driver' => (string) $settings->get('ai_driver', (string) config('ai.driver', 'fake')),
+                'ai_model' => (string) $settings->get('ai_model', (string) config('ai.model', 'gpt-4o-mini')),
+                'openai_api_key_set' => $hasSecret('openai_api_key') || trim((string) config('ai.openai.api_key', '')) !== '',
+                'openai_base_url' => (string) $settings->get('openai_base_url', (string) config('ai.openai.base_url', '')),
+                'ai_temperature' => (float) $settings->get('ai_temperature', (float) config('ai.temperature', 0.2)),
+                'ai_enrichment_instructions' => (string) $settings->get('ai_enrichment_instructions', (string) config('ai.enrichment_instructions', '')),
+                'screenshot_enabled' => (bool) $settings->get('screenshot_enabled', config('screenshots.driver') === 'http'),
+                'screenshot_service_url' => (string) $settings->get('screenshot_service_url', (string) config('screenshots.service_url', 'http://screenshot-service:3000')),
+                'screenshot_service_token_set' => $hasSecret('screenshot_service_token') || trim((string) config('screenshots.token', '')) !== '',
+            ],
+            'is_super_admin' => (bool) request()->user()?->hasRole('super_admin'),
             'flags' => [
                 'maintenance_mode' => (bool) $settings->get('maintenance_mode', false),
                 'monetization_enabled' => (bool) $settings->get('monetization_enabled', config('monetization.enabled', false)),
@@ -106,6 +118,17 @@ class SettingsController extends Controller
             'stripe_webhook_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
             'monetization_currency' => ['sometimes', 'string', Rule::in(['usd', 'eur', 'gbp', 'cad', 'aud'])],
 
+            // AI & Screenshot API Configuration (Super Admin only)
+            'ai_driver' => ['sometimes', 'string', Rule::in(['openai', 'fake'])],
+            'ai_model' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'openai_api_key' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'openai_base_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],
+            'ai_temperature' => ['sometimes', 'numeric', 'min:0', 'max:1'],
+            'ai_enrichment_instructions' => ['sometimes', 'nullable', 'string', 'max:1500'],
+            'screenshot_enabled' => ['sometimes', 'boolean'],
+            'screenshot_service_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],
+            'screenshot_service_token' => ['sometimes', 'nullable', 'string', 'max:255'],
+
             // Platform flags
             'maintenance_mode' => ['sometimes', 'boolean'],
             'ai_search_enabled' => ['sometimes', 'boolean'],
@@ -113,8 +136,24 @@ class SettingsController extends Controller
             'analytics_retention_days' => ['sometimes', 'integer', 'min:7', 'max:730'],
         ]);
 
+        $superAdminOnlyKeys = [
+            'ai_driver',
+            'ai_model',
+            'openai_api_key',
+            'openai_base_url',
+            'ai_temperature',
+            'ai_enrichment_instructions',
+            'screenshot_enabled',
+            'screenshot_service_url',
+            'screenshot_service_token',
+        ];
+
+        if (array_intersect(array_keys($validated), $superAdminOnlyKeys) !== [] && ! $request->user()->hasRole('super_admin')) {
+            abort(403, 'Only Super Admins can update AI and Screenshot API configuration.');
+        }
+
         $publicKeys = ['app_name', 'app_tagline', 'app_description'];
-        $secretKeys = ['smtp_password', 'stripe_secret', 'stripe_webhook_secret'];
+        $secretKeys = ['smtp_password', 'stripe_secret', 'stripe_webhook_secret', 'openai_api_key', 'screenshot_service_token'];
         $updatedKeys = [];
 
         foreach ($validated as $key => $value) {

@@ -74,6 +74,9 @@ class RunExtraction implements ShouldBeUnique, ShouldQueue
 
     public function handle(ExtractionConcurrency $concurrency, ExtractionPipeline $pipeline): void
     {
+        // Refresh runtime AI & Screenshot API config from Super Admin platform_settings on every job run.
+        app(\App\Domain\Admin\Services\RuntimeConfig::class)->apply();
+
         $submission = Submission::query()->find($this->submissionId);
         if ($submission === null || in_array($submission->status->value, self::SETTLED, true)) {
             return;

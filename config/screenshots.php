@@ -8,7 +8,7 @@
 | service_url is a FIXED, operator-set, compose-internal URL: never derived from user input.
 */
 return [
-    'driver' => env('SCREENSHOT_DRIVER', env('APP_ENV') === 'testing' ? 'null' : (env('SCREENSHOT_SERVICE_URL') ? 'http' : 'null')),
+    'driver' => env('SCREENSHOT_DRIVER') ?: (env('APP_ENV') === 'testing' ? 'null' : (env('SCREENSHOT_SERVICE_URL') ? 'http' : 'null')),
     'service_url' => env('SCREENSHOT_SERVICE_URL'),
     'token' => env('SCREENSHOT_SERVICE_TOKEN'),
 

@@ -37,11 +37,29 @@ class SubmissionPreview
             }
         }
 
+        $description = trim((string) ($listing['long_description'] ?? $listing['short_description'] ?? ''));
+        $audience = array_values(array_filter(array_map('strval', (array) ($listing['target_audience'] ?? []))));
+        $useCases = array_values(array_filter(array_map('strval', (array) ($listing['use_cases'] ?? []))));
+
+        $extraSections = [];
+        if ($audience !== [] && ! str_contains(mb_strtolower($description), 'ideal for')) {
+            $extraSections[] = 'Ideal for: '.implode(', ', $audience).'.';
+        }
+        if ($useCases !== [] && ! str_contains(mb_strtolower($description), 'key use cases')) {
+            $extraSections[] = "Key use cases:\n- ".implode("\n- ", $useCases);
+        }
+        if ($extraSections !== []) {
+            $combined = trim($description."\n\n".implode("\n\n", $extraSections));
+            if (mb_strlen($combined) <= ListingSchema::TEXT['long_description'][0]) {
+                $description = $combined;
+            }
+        }
+
         return [
             'name' => (string) ($listing['name'] ?? ''),
             'tagline' => (string) ($listing['tagline'] ?? ''),
-            // The product has one description; the long text wins, the short one is the fallback.
-            'description' => (string) ($listing['long_description'] ?? $listing['short_description'] ?? ''),
+            // The product has one description; enriched with AI target_audience & use_cases when available.
+            'description' => $description,
             'categories' => $categoryIds,
             'tags' => array_values((array) ($listing['tags'] ?? [])),
             'features' => array_values((array) ($listing['features'] ?? [])),

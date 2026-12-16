@@ -6,9 +6,9 @@ use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * Applies persisted PlatformSettings (General, SMTP, Payment Gateway) to Laravel's
- * runtime config so notifications, email verification, branding, and Stripe billing
- * reflect admin changes without restarting workers or editing .env.
+ * Applies persisted PlatformSettings (General, SMTP, Payment Gateway, AI & Screenshot API)
+ * to Laravel's runtime config so notifications, email verification, branding, Stripe billing,
+ * AI website enrichment, and screenshot capture reflect admin changes without editing .env.
  */
 class RuntimeConfig
 {
@@ -27,6 +27,8 @@ class RuntimeConfig
         $this->applyGeneral($settings);
         $this->applyMail($settings);
         $this->applyPayments($settings);
+        $this->applyAi($settings);
+        $this->applyScreenshots($settings);
     }
 
     private function applyGeneral(Settings $settings): void
@@ -105,6 +107,57 @@ class RuntimeConfig
         $webhookSecret = $settings->get('stripe_webhook_secret');
         if (is_string($webhookSecret) && trim($webhookSecret) !== '') {
             config(['monetization.stripe.webhook_secret' => trim($webhookSecret)]);
+        }
+    }
+
+    private function applyAi(Settings $settings): void
+    {
+        $driver = $settings->get('ai_driver');
+        if (is_string($driver) && in_array($driver, ['openai', 'fake'], true)) {
+            config(['ai.driver' => $driver]);
+        }
+
+        $model = $settings->get('ai_model');
+        if (is_string($model) && trim($model) !== '') {
+            config(['ai.model' => trim($model)]);
+        }
+
+        $apiKey = $settings->get('openai_api_key');
+        if (is_string($apiKey) && trim($apiKey) !== '') {
+            config(['ai.openai.api_key' => trim($apiKey)]);
+        }
+
+        $baseUrl = $settings->get('openai_base_url');
+        if (is_string($baseUrl) && trim($baseUrl) !== '') {
+            config(['ai.openai.base_url' => trim($baseUrl)]);
+        }
+
+        $temperature = $settings->get('ai_temperature');
+        if (is_numeric($temperature)) {
+            config(['ai.temperature' => max(0.0, min(1.0, (float) $temperature))]);
+        }
+
+        $instructions = $settings->get('ai_enrichment_instructions');
+        if (is_string($instructions)) {
+            config(['ai.enrichment_instructions' => trim($instructions)]);
+        }
+    }
+
+    private function applyScreenshots(Settings $settings): void
+    {
+        $enabled = $settings->get('screenshot_enabled');
+        if ($enabled !== null) {
+            config(['screenshots.driver' => $enabled ? 'http' : 'null']);
+        }
+
+        $serviceUrl = $settings->get('screenshot_service_url');
+        if (is_string($serviceUrl) && trim($serviceUrl) !== '') {
+            config(['screenshots.service_url' => trim($serviceUrl)]);
+        }
+
+        $token = $settings->get('screenshot_service_token');
+        if (is_string($token) && trim($token) !== '') {
+            config(['screenshots.token' => trim($token)]);
         }
     }
 }
