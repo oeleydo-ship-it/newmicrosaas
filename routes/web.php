@@ -224,6 +224,7 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/settings/logo', [Admin\SettingsController::class, 'uploadLogo'])->name('settings.logo.upload');
     Route::delete('/settings/logo', [Admin\SettingsController::class, 'removeLogo'])->name('settings.logo.remove');
     Route::post('/settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
+    Route::post('/settings/ai/test', [Admin\SettingsController::class, 'testAi'])->name('settings.ai.test');
     Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
     Route::get('/extraction-jobs', [Admin\ExtractionJobController::class, 'index'])->name('extraction-jobs.index');
     Route::post('/extraction-jobs/{job}/retry', [Admin\ExtractionJobController::class, 'retry'])->name('extraction-jobs.retry');

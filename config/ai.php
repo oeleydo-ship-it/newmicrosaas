@@ -29,10 +29,68 @@ return [
     ],
 
     /*
+     * Built-in OpenAI-compatible provider presets surfaced in Super Admin Settings.
+     */
+    'presets' => [
+        [
+            'id' => 'qwen3.7-flash',
+            'label' => 'Qwen3.7 Flash (Alibaba Cloud)',
+            'provider' => 'Alibaba Cloud',
+            'model' => 'qwen3.7-flash',
+            'base_url' => 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+            'pricing_label' => '~$0.030 in / $0.119 out per 1M',
+            'notes' => 'Multimodal chat, extraction, and classification.',
+        ],
+        [
+            'id' => 'glm-4.7-flashx',
+            'label' => 'GLM-4.7-FlashX (Z.ai)',
+            'provider' => 'Z.ai',
+            'model' => 'glm-4.7-flashx',
+            'base_url' => 'https://api.z.ai/api/paas/v4',
+            'pricing_label' => '~$0.070 in / $0.400 out per 1M',
+            'notes' => 'Coding, chat, translation, and structured tasks.',
+        ],
+        [
+            'id' => 'gpt-6-luna',
+            'label' => 'GPT-6 Luna (OpenAI)',
+            'provider' => 'OpenAI',
+            'model' => 'gpt-6-luna',
+            'base_url' => 'https://api.openai.com/v1',
+            'pricing_label' => '~$0.10 in / $0.50 out per 1M',
+            'notes' => 'Cached input $0.01/1M; Batch API halves standard rates.',
+        ],
+        [
+            'id' => 'deepseek-v4.1-flash',
+            'label' => 'DeepSeek Flash / V4.1-Flash',
+            'provider' => 'DeepSeek / Relay',
+            'model' => 'deepseek-v4.1-flash',
+            'base_url' => 'https://api.deepseek.com/v1',
+            'pricing_label' => '~$0.11–$0.15 in per 1M',
+            'notes' => 'Off-peak & relay pricing; customizable base URL.',
+        ],
+        [
+            'id' => 'ministral-3-3b',
+            'label' => 'Ministral 3 3B (Mistral AI)',
+            'provider' => 'Mistral AI',
+            'model' => 'ministral-3-3b-latest',
+            'base_url' => 'https://api.mistral.ai/v1',
+            'pricing_label' => '~$0.100 in / $0.100 out per 1M',
+            'notes' => 'Fast compact workloads and structured extraction.',
+        ],
+    ],
+
+    /*
      * Price per 1,000,000 tokens in integer micro-dollars (1 USD = 1,000,000). Used for extraction_jobs.ai_cost_micros.
      * An unlisted model costs 0 and a warning is logged: add its price here.
      */
     'pricing' => [
+        'qwen3.7-flash' => ['input' => 30_000, 'output' => 119_000],
+        'glm-4.7-flashx' => ['input' => 70_000, 'output' => 400_000],
+        'gpt-6-luna' => ['input' => 100_000, 'output' => 500_000],
+        'deepseek-v4.1-flash' => ['input' => 130_000, 'output' => 400_000],
+        'deepseek-flash' => ['input' => 130_000, 'output' => 400_000],
+        'ministral-3-3b-latest' => ['input' => 100_000, 'output' => 100_000],
+        'ministral-3-3b' => ['input' => 100_000, 'output' => 100_000],
         'gpt-4o-mini' => ['input' => 150_000, 'output' => 600_000],
         'gpt-4o' => ['input' => 2_500_000, 'output' => 10_000_000],
         'gpt-4.1-mini' => ['input' => 400_000, 'output' => 1_600_000],

@@ -14,6 +14,16 @@ interface SettingRow {
     is_public: boolean;
 }
 
+interface AiPreset {
+    id: string;
+    label: string;
+    provider: string;
+    model: string;
+    base_url: string;
+    pricing_label: string;
+    notes: string;
+}
+
 interface Props {
     settings_rows?: SettingRow[];
     general?: {
@@ -51,6 +61,7 @@ interface Props {
         screenshot_service_url: string;
         screenshot_service_token_set: boolean;
     };
+    ai_presets?: AiPreset[];
     is_super_admin?: boolean;
     flags?: {
         maintenance_mode: boolean;
@@ -63,7 +74,7 @@ interface Props {
 
 type TabKey = 'general' | 'ai' | 'smtp' | 'payment' | 'platform';
 
-export default function Settings({ settings_rows = [], general, mail, payment, ai, is_super_admin = false, flags }: Props) {
+export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], is_super_admin = false, flags }: Props) {
     const [tab, setTab] = useState<TabKey>('general');
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
@@ -358,6 +369,48 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                         </div>
 
                         <form onSubmit={submitAi} className="space-y-5">
+                            {ai_presets.length > 0 && (
+                                <div>
+                                    <Label>Quick Provider Presets</Label>
+                                    <p className="mb-2.5 text-xs text-muted-foreground">
+                                        Click a preset to auto-fill the model and OpenAI-compatible API endpoint, then paste your provider API key below.
+                                    </p>
+                                    <div className="grid gap-2.5 sm:grid-cols-2">
+                                        {ai_presets.map((preset) => {
+                                            const active =
+                                                aiForm.data.ai_driver === 'openai' &&
+                                                aiForm.data.ai_model === preset.model;
+                                            return (
+                                                <button
+                                                    key={preset.id}
+                                                    type="button"
+                                                    disabled={!is_super_admin}
+                                                    onClick={() => {
+                                                        aiForm.setData({
+                                                            ...aiForm.data,
+                                                            ai_driver: 'openai',
+                                                            ai_model: preset.model,
+                                                            openai_base_url: preset.base_url,
+                                                        });
+                                                    }}
+                                                    className={`rounded-lg border p-3 text-left transition-colors disabled:opacity-60 ${
+                                                        active
+                                                            ? 'border-primary bg-primary-soft'
+                                                            : 'border-border bg-background hover:border-foreground/30'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-xs font-semibold text-foreground">{preset.label}</span>
+                                                    </div>
+                                                    <p className="mt-1 font-mono text-[11px] text-primary">{preset.pricing_label}</p>
+                                                    <p className="mt-0.5 text-[11px] text-muted-foreground">{preset.notes}</p>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <Label htmlFor="ai_driver">AI Driver</Label>
@@ -494,9 +547,21 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                 </div>
                             </div>
 
-                            <Button type="submit" disabled={!is_super_admin || aiForm.processing}>
-                                Save AI &amp; Screenshot configuration
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Button type="submit" disabled={!is_super_admin || aiForm.processing}>
+                                    Save AI &amp; Screenshot configuration
+                                </Button>
+                                {is_super_admin && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => router.post('/admin/settings/ai/test', {}, { preserveScroll: true })}
+                                    >
+                                        <Send className="h-4 w-4" aria-hidden="true" />
+                                        Test AI connection
+                                    </Button>
+                                )}
+                            </div>
                         </form>
                     </Card>
                 </div>

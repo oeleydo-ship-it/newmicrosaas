@@ -81,6 +81,7 @@ class SettingsController extends Controller
                 'screenshot_service_url' => (string) $settings->get('screenshot_service_url', (string) config('screenshots.service_url', 'http://screenshot-service:3000')),
                 'screenshot_service_token_set' => $hasSecret('screenshot_service_token') || trim((string) config('screenshots.token', '')) !== '',
             ],
+            'ai_presets' => config('ai.presets', []),
             'is_super_admin' => (bool) request()->user()?->hasRole('super_admin'),
             'flags' => [
                 'maintenance_mode' => (bool) $settings->get('maintenance_mode', false),
@@ -260,6 +261,66 @@ class SettingsController extends Controller
         return back()->with('toast', [
             'id' => uniqid('t', true),
             'message' => "Test email sent to {$recipient}.",
+            'variant' => 'success',
+        ]);
+    }
+
+    public function testAi(Request $request, Settings $settings, RuntimeConfig $runtimeConfig): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('super_admin'), 403);
+
+        $runtimeConfig->apply($settings);
+
+        if (config('ai.driver') !== 'openai') {
+            return back()->with('toast', [
+                'id' => uniqid('t', true),
+                'message' => 'AI driver is set to Fake (Local Mock). Switch to OpenAI / Compatible API and save to test live connectivity.',
+                'variant' => 'error',
+            ]);
+        }
+
+        $apiKey = trim((string) config('ai.openai.api_key', ''));
+        if ($apiKey === '') {
+            return back()->with('toast', [
+                'id' => uniqid('t', true),
+                'message' => 'API key is not configured yet. Save an API key first.',
+                'variant' => 'error',
+            ]);
+        }
+
+        try {
+            $factory = \OpenAI::factory()
+                ->withApiKey($apiKey)
+                ->withHttpClient(\App\Infrastructure\OpenAiHttpClientFactory::make(15));
+
+            $baseUrl = trim((string) config('ai.openai.base_url', ''));
+            if ($baseUrl !== '') {
+                $factory = $factory->withBaseUri($baseUrl);
+            }
+
+            $client = $factory->make();
+            $model = (string) config('ai.model', 'gpt-4o-mini');
+            $res = $client->chat()->create([
+                'model' => $model,
+                'max_tokens' => 16,
+                'messages' => [
+                    ['role' => 'user', 'content' => 'Reply with OK'],
+                ],
+            ]);
+            $reply = trim((string) ($res->choices[0]->message->content ?? 'OK'));
+        } catch (Throwable $e) {
+            return back()->with('toast', [
+                'id' => uniqid('t', true),
+                'message' => 'AI connection test failed: '.$e->getMessage(),
+                'variant' => 'error',
+            ]);
+        }
+
+        AuditLog::record($request->user(), 'settings.ai_tested', $request->user(), ['model' => $model]);
+
+        return back()->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => "AI API connected ({$model}): {$reply}",
             'variant' => 'success',
         ]);
     }

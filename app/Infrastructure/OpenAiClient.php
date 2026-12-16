@@ -56,6 +56,8 @@ class OpenAiClient implements AiClient
         $user = $this->prompts->userMessage($content, $meta, $textBudget);
         $client = $this->clientFactory !== null ? ($this->clientFactory)($key) : $this->makeClient($key);
 
+        $jsonSchema = $this->schema->jsonSchema($categories);
+
         try {
             $response = $client->chat()->create([
                 'model' => config('ai.model'),
@@ -67,20 +69,38 @@ class OpenAiClient implements AiClient
                 ],
                 'response_format' => [
                     'type' => 'json_schema',
-                    'json_schema' => ['name' => 'listing', 'strict' => true, 'schema' => $this->schema->jsonSchema($categories)],
+                    'json_schema' => ['name' => 'listing', 'strict' => true, 'schema' => $jsonSchema],
                 ],
             ]);
         } catch (RateLimitException|ServerException|TransporterException $e) {
             throw new AiTransientException('AI provider unavailable: '.$e::class, $e);
         } catch (ErrorException $e) {
             $status = $e->getStatusCode();
-            if ($status === 401 || $status === 403) {
+            // Some OpenAI-compatible relays (Qwen, GLM, DeepSeek, Mistral) reject strict json_schema or max_completion_tokens;
+            // fall back cleanly to json_object + max_tokens with the schema in the system prompt.
+            if ($status === 400 && trim((string) config('ai.openai.base_url', '')) !== '') {
+                try {
+                    $fallbackSystem = $system."\n\nReturn ONLY a valid JSON object matching this exact JSON Schema:\n".json_encode($jsonSchema);
+                    $response = $client->chat()->create([
+                        'model' => config('ai.model'),
+                        'temperature' => (float) config('ai.temperature'),
+                        'max_tokens' => $maxOut,
+                        'messages' => [
+                            ['role' => 'system', 'content' => $fallbackSystem],
+                            ['role' => 'user', 'content' => $user],
+                        ],
+                        'response_format' => ['type' => 'json_object'],
+                    ]);
+                } catch (ErrorException $fallbackError) {
+                    throw new AiRequestRejectedException('AI provider rejected the request (HTTP '.$fallbackError->getStatusCode().', '.($fallbackError->getErrorCode() ?? 'n/a').').');
+                }
+            } elseif ($status === 401 || $status === 403) {
                 throw new AiNotConfiguredException('AI provider rejected the credentials (HTTP '.$status.').');
-            }
-            if ($status === 429 || $status >= 500) {
+            } elseif ($status === 429 || $status >= 500) {
                 throw new AiTransientException('AI provider error (HTTP '.$status.').', $e);
+            } else {
+                throw new AiRequestRejectedException('AI provider rejected the request (HTTP '.$status.', '.($e->getErrorCode() ?? 'n/a').').');
             }
-            throw new AiRequestRejectedException('AI provider rejected the request (HTTP '.$status.', '.($e->getErrorCode() ?? 'n/a').').');
         }
 
         $choice = $response->choices[0] ?? null;
