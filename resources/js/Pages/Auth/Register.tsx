@@ -1,3 +1,4 @@
+import { OAuthButtons } from '@/Components/auth/OAuthButtons';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -25,6 +26,8 @@ export default function Register() {
     return (
         <GuestLayout>
             <Head title="Register" />
+
+            <OAuthButtons />
 
             <form onSubmit={submit}>
                 <div>

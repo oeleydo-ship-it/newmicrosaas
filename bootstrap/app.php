@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
+            'verified' => \App\Http\Middleware\EnsureEmailVerifiedWhenRequired::class,
             'monetization' => \App\Http\Middleware\EnsureMonetizationEnabled::class,
         ]);
     })

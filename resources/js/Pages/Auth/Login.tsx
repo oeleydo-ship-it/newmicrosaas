@@ -1,3 +1,4 @@
+import { OAuthButtons } from '@/Components/auth/OAuthButtons';
 import Checkbox from '@/Components/Checkbox';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -37,6 +38,8 @@ export default function Login({
                     {status}
                 </div>
             )}
+
+            <OAuthButtons />
 
             <form onSubmit={submit}>
                 <div>

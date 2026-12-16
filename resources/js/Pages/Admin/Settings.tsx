@@ -4,7 +4,7 @@ import { Card } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Camera, CreditCard, Globe, Image as ImageIcon, Lock, Mail, Send, Settings as SettingsIcon, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Camera, CreditCard, Globe, Image as ImageIcon, KeyRound, Lock, Mail, Send, Settings as SettingsIcon, Sparkles, Trash2, Upload } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 
 interface SettingRow {
@@ -62,6 +62,16 @@ interface Props {
         screenshot_service_token_set: boolean;
     };
     ai_presets?: AiPreset[];
+    oauth?: {
+        oauth_google_enabled: boolean;
+        oauth_google_client_id: string;
+        oauth_google_client_secret_set: boolean;
+        google_callback_url: string;
+        oauth_github_enabled: boolean;
+        oauth_github_client_id: string;
+        oauth_github_client_secret_set: boolean;
+        github_callback_url: string;
+    };
     is_super_admin?: boolean;
     flags?: {
         maintenance_mode: boolean;
@@ -72,9 +82,9 @@ interface Props {
     };
 }
 
-type TabKey = 'general' | 'ai' | 'smtp' | 'payment' | 'platform';
+type TabKey = 'general' | 'ai' | 'oauth' | 'smtp' | 'payment' | 'platform';
 
-export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], is_super_admin = false, flags }: Props) {
+export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], oauth, is_super_admin = false, flags }: Props) {
     const [tab, setTab] = useState<TabKey>('general');
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
@@ -84,6 +94,17 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         app_name: general?.app_name ?? 'AI SaaS Directory',
         app_tagline: general?.app_tagline ?? '',
         app_description: general?.app_description ?? '',
+        require_email_verification: mail?.require_email_verification ?? true,
+    });
+
+    // OAuth (Google & GitHub) form
+    const oauthForm = useForm({
+        oauth_google_enabled: oauth?.oauth_google_enabled ?? false,
+        oauth_google_client_id: oauth?.oauth_google_client_id ?? '',
+        oauth_google_client_secret: '',
+        oauth_github_enabled: oauth?.oauth_github_enabled ?? false,
+        oauth_github_client_id: oauth?.oauth_github_client_id ?? '',
+        oauth_github_client_secret: '',
     });
 
     // Logo upload form
@@ -193,6 +214,17 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         });
     };
 
+    const submitOauth = (e: FormEvent) => {
+        e.preventDefault();
+        oauthForm.put('/admin/settings', {
+            preserveScroll: true,
+            onSuccess: () => {
+                oauthForm.setData('oauth_google_client_secret', '');
+                oauthForm.setData('oauth_github_client_secret', '');
+            },
+        });
+    };
+
     const submitFlags = (e: FormEvent) => {
         e.preventDefault();
         flagsForm.put('/admin/settings', { preserveScroll: true });
@@ -201,6 +233,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
     const tabs: { key: TabKey; label: string; icon: JSX.Element }[] = [
         { key: 'general', label: 'General & Logo', icon: <Globe className="h-4 w-4" aria-hidden="true" /> },
         { key: 'ai', label: 'AI & Screenshots', icon: <Sparkles className="h-4 w-4" aria-hidden="true" /> },
+        { key: 'oauth', label: 'OAuth (Google & GitHub)', icon: <KeyRound className="h-4 w-4" aria-hidden="true" /> },
         { key: 'smtp', label: 'SMTP & Verification', icon: <Mail className="h-4 w-4" aria-hidden="true" /> },
         { key: 'payment', label: 'Payment Gateway', icon: <CreditCard className="h-4 w-4" aria-hidden="true" /> },
         { key: 'platform', label: 'Platform & Raw', icon: <SettingsIcon className="h-4 w-4" aria-hidden="true" /> },
@@ -275,6 +308,17 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                     className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                                 />
                             </div>
+
+                            <label className="flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
+                                <input
+                                    type="checkbox"
+                                    checked={generalForm.data.require_email_verification}
+                                    onChange={(e) => generalForm.setData('require_email_verification', e.target.checked)}
+                                />
+                                <span className="text-sm font-medium">
+                                    Require email verification (turn off if SMTP is not configured)
+                                </span>
+                            </label>
 
                             <Button type="submit" disabled={generalForm.processing}>
                                 Save general settings
@@ -566,6 +610,113 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                         </form>
                     </Card>
                 </div>
+            )}
+
+            {/* OAuth (Google & GitHub) */}
+            {tab === 'oauth' && (
+                <Card className="max-w-3xl p-6">
+                    <h2 className="mb-1 text-base font-semibold">OAuth Social Login (Google &amp; GitHub)</h2>
+                    <p className="mb-5 text-sm text-muted-foreground">
+                        Let users sign in or register with their Google (Gmail) or GitHub accounts. Client secrets are encrypted at rest and never sent to the browser.
+                    </p>
+                    <form onSubmit={submitOauth} className="space-y-6">
+                        {/* Google */}
+                        <div className="space-y-4 rounded-lg border border-border p-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold">Google (Gmail) OAuth</h3>
+                                <label className="flex items-center gap-2 text-sm font-medium">
+                                    <input
+                                        type="checkbox"
+                                        checked={oauthForm.data.oauth_google_enabled}
+                                        onChange={(e) => oauthForm.setData('oauth_google_enabled', e.target.checked)}
+                                    />
+                                    Enable Google Login
+                                </label>
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="oauth_google_client_id">Google Client ID</Label>
+                                    <Input
+                                        id="oauth_google_client_id"
+                                        placeholder="xxxx.apps.googleusercontent.com"
+                                        value={oauthForm.data.oauth_google_client_id}
+                                        onChange={(e) => oauthForm.setData('oauth_google_client_id', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <Label htmlFor="oauth_google_client_secret">
+                                        Google Client Secret{' '}
+                                        {oauth?.oauth_google_client_secret_set && <Badge variant="default" className="ml-1">Configured</Badge>}
+                                    </Label>
+                                    <Input
+                                        id="oauth_google_client_secret"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        placeholder={oauth?.oauth_google_client_secret_set ? '•••••••• (leave blank to keep)' : 'GOCSPX-...'}
+                                        value={oauthForm.data.oauth_google_client_secret}
+                                        onChange={(e) => oauthForm.setData('oauth_google_client_secret', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            {oauth?.google_callback_url && (
+                                <p className="text-xs text-muted-foreground">
+                                    Authorized Redirect URI:{' '}
+                                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{oauth.google_callback_url}</code>
+                                </p>
+                            )}
+                        </div>
+
+                        {/* GitHub */}
+                        <div className="space-y-4 rounded-lg border border-border p-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold">GitHub OAuth</h3>
+                                <label className="flex items-center gap-2 text-sm font-medium">
+                                    <input
+                                        type="checkbox"
+                                        checked={oauthForm.data.oauth_github_enabled}
+                                        onChange={(e) => oauthForm.setData('oauth_github_enabled', e.target.checked)}
+                                    />
+                                    Enable GitHub Login
+                                </label>
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="oauth_github_client_id">GitHub Client ID</Label>
+                                    <Input
+                                        id="oauth_github_client_id"
+                                        placeholder="Ov23li..."
+                                        value={oauthForm.data.oauth_github_client_id}
+                                        onChange={(e) => oauthForm.setData('oauth_github_client_id', e.target.value)}
+                                    />
+                                </div>
+                                <div>
+                                    <Label htmlFor="oauth_github_client_secret">
+                                        GitHub Client Secret{' '}
+                                        {oauth?.oauth_github_client_secret_set && <Badge variant="default" className="ml-1">Configured</Badge>}
+                                    </Label>
+                                    <Input
+                                        id="oauth_github_client_secret"
+                                        type="password"
+                                        autoComplete="new-password"
+                                        placeholder={oauth?.oauth_github_client_secret_set ? '•••••••• (leave blank to keep)' : 'Enter GitHub Client Secret'}
+                                        value={oauthForm.data.oauth_github_client_secret}
+                                        onChange={(e) => oauthForm.setData('oauth_github_client_secret', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            {oauth?.github_callback_url && (
+                                <p className="text-xs text-muted-foreground">
+                                    Authorization Callback URL:{' '}
+                                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{oauth.github_callback_url}</code>
+                                </p>
+                            )}
+                        </div>
+
+                        <Button type="submit" disabled={oauthForm.processing}>
+                            Save OAuth settings
+                        </Button>
+                    </form>
+                </Card>
             )}
 
             {/* SMTP & Email Verification */}

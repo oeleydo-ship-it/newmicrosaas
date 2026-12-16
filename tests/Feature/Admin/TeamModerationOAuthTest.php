@@ -1,0 +1,107 @@
+<?php
+
+use App\Domain\Admin\Services\Settings;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+
+it('lets admins add team members and moderators, update roles, and use the moderation hub', function () {
+    $super = roleUser('super_admin');
+
+    // Create a moderator account
+    $this->actingAs($super)
+        ->post('/admin/users', [
+            'name' => 'Sam Moderator',
+            'email' => 'sam.mod@example.test',
+            'password' => 'StrongPass123!',
+            'role' => 'moderator',
+        ])
+        ->assertRedirect();
+
+    $mod = User::where('email', 'sam.mod@example.test')->firstOrFail();
+    expect($mod->hasRole('moderator'))->toBeTrue();
+    expect($mod->email_verified_at)->not->toBeNull();
+
+    // Moderator can open the moderation hub with live data
+    $this->actingAs($mod)->get('/moderation')->assertOk();
+
+    // Super admin promotes moderator to admin, then removes them
+    $this->actingAs($super)
+        ->put("/admin/users/{$mod->id}/role", ['role' => 'admin'])
+        ->assertRedirect();
+    $mod->refresh();
+    expect($mod->hasRole('admin'))->toBeTrue();
+
+    $this->actingAs($super)
+        ->delete("/admin/users/{$mod->id}")
+        ->assertRedirect();
+    expect(User::whereKey($mod->id)->exists())->toBeFalse();
+});
+
+it('honors require_email_verification toggle dynamically for existing unverified users', function () {
+    $unverified = User::factory()->unverified()->create();
+
+    // Enabled by default -> redirects to /verify-email
+    app(Settings::class)->set('require_email_verification', true);
+    $this->actingAs($unverified)->get('/submit')->assertRedirect('/verify-email');
+
+    // Disabled -> unverified user can access /submit immediately
+    app(Settings::class)->set('require_email_verification', false);
+    $this->actingAs($unverified)->get('/submit')->assertOk();
+});
+
+it('authenticates users via Google and GitHub OAuth callbacks with CSRF state verification', function () {
+    $settings = app(Settings::class);
+    $settings->set('oauth_google_enabled', true, secret: false, public: true);
+    $settings->set('oauth_google_client_id', 'google-cid');
+    $settings->set('oauth_google_client_secret', 'google-csec', secret: true);
+
+    $settings->set('oauth_github_enabled', true, secret: false, public: true);
+    $settings->set('oauth_github_client_id', 'github-cid');
+    $settings->set('oauth_github_client_secret', 'github-csec', secret: true);
+
+    Http::fake([
+        'https://oauth2.googleapis.com/token' => Http::response(['access_token' => 'g-token']),
+        'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
+            'sub' => 'google-sub-123',
+            'email' => 'jane@gmail.com',
+            'name' => 'Jane Google',
+            'picture' => 'https://lh3.googleusercontent.com/avatar.png',
+        ]),
+        'https://github.com/login/oauth/access_token' => Http::response(['access_token' => 'gh-token']),
+        'https://api.github.com/user' => Http::response([
+            'id' => 98765,
+            'login' => 'devgithub',
+            'name' => 'Dev GitHub',
+            'email' => null,
+            'avatar_url' => 'https://avatars.githubusercontent.com/u/98765',
+        ]),
+        'https://api.github.com/user/emails' => Http::response([
+            ['email' => 'dev@github.test', 'primary' => true, 'verified' => true],
+        ]),
+    ]);
+
+    // Google OAuth redirect + callback
+    $redirect = $this->get('/auth/google/redirect')->assertRedirect();
+    parse_str((string) parse_url($redirect->headers->get('Location'), PHP_URL_QUERY), $query);
+    expect($query['client_id'])->toBe('google-cid');
+
+    $this->get('/auth/google/callback?code=g-code&state='.$query['state'])
+        ->assertRedirect('/dashboard');
+
+    $googleUser = User::where('email', 'jane@gmail.com')->firstOrFail();
+    expect($googleUser->google_id)->toBe('google-sub-123');
+    expect($googleUser->email_verified_at)->not->toBeNull();
+
+    // GitHub OAuth redirect + callback
+    auth()->logout();
+    $ghRedirect = $this->get('/auth/github/redirect')->assertRedirect();
+    parse_str((string) parse_url($ghRedirect->headers->get('Location'), PHP_URL_QUERY), $ghQuery);
+    expect($ghQuery['client_id'])->toBe('github-cid');
+
+    $this->get('/auth/github/callback?code=gh-code&state='.$ghQuery['state'])
+        ->assertRedirect('/dashboard');
+
+    $ghUser = User::where('email', 'dev@github.test')->firstOrFail();
+    expect($ghUser->github_id)->toBe('98765');
+    expect($ghUser->email_verified_at)->not->toBeNull();
+});

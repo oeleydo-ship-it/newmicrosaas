@@ -82,6 +82,16 @@ class SettingsController extends Controller
                 'screenshot_service_token_set' => $hasSecret('screenshot_service_token') || trim((string) config('screenshots.token', '')) !== '',
             ],
             'ai_presets' => config('ai.presets', []),
+            'oauth' => [
+                'oauth_google_enabled' => (bool) $settings->get('oauth_google_enabled', false),
+                'oauth_google_client_id' => (string) $settings->get('oauth_google_client_id', ''),
+                'oauth_google_client_secret_set' => $hasSecret('oauth_google_client_secret'),
+                'google_callback_url' => route('oauth.callback', ['provider' => 'google']),
+                'oauth_github_enabled' => (bool) $settings->get('oauth_github_enabled', false),
+                'oauth_github_client_id' => (string) $settings->get('oauth_github_client_id', ''),
+                'oauth_github_client_secret_set' => $hasSecret('oauth_github_client_secret'),
+                'github_callback_url' => route('oauth.callback', ['provider' => 'github']),
+            ],
             'is_super_admin' => (bool) request()->user()?->hasRole('super_admin'),
             'flags' => [
                 'maintenance_mode' => (bool) $settings->get('maintenance_mode', false),
@@ -130,6 +140,14 @@ class SettingsController extends Controller
             'screenshot_service_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],
             'screenshot_service_token' => ['sometimes', 'nullable', 'string', 'max:255'],
 
+            // OAuth (Google & GitHub)
+            'oauth_google_enabled' => ['sometimes', 'boolean'],
+            'oauth_google_client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'oauth_google_client_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'oauth_github_enabled' => ['sometimes', 'boolean'],
+            'oauth_github_client_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'oauth_github_client_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
+
             // Platform flags
             'maintenance_mode' => ['sometimes', 'boolean'],
             'ai_search_enabled' => ['sometimes', 'boolean'],
@@ -153,8 +171,16 @@ class SettingsController extends Controller
             abort(403, 'Only Super Admins can update AI and Screenshot API configuration.');
         }
 
-        $publicKeys = ['app_name', 'app_tagline', 'app_description'];
-        $secretKeys = ['smtp_password', 'stripe_secret', 'stripe_webhook_secret', 'openai_api_key', 'screenshot_service_token'];
+        $publicKeys = ['app_name', 'app_tagline', 'app_description', 'oauth_google_enabled', 'oauth_github_enabled'];
+        $secretKeys = [
+            'smtp_password',
+            'stripe_secret',
+            'stripe_webhook_secret',
+            'openai_api_key',
+            'screenshot_service_token',
+            'oauth_google_client_secret',
+            'oauth_github_client_secret',
+        ];
         $updatedKeys = [];
 
         foreach ($validated as $key => $value) {

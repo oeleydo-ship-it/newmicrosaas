@@ -235,6 +235,9 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
     Route::post('/settings/ai/test', [Admin\SettingsController::class, 'testAi'])->name('settings.ai.test');
     Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
+    Route::post('/users', [Admin\UserController::class, 'store'])->name('users.store');
+    Route::put('/users/{user}/role', [Admin\UserController::class, 'updateRole'])->name('users.role');
+    Route::delete('/users/{user}', [Admin\UserController::class, 'destroy'])->name('users.destroy');
     Route::get('/extraction-jobs', [Admin\ExtractionJobController::class, 'index'])->name('extraction-jobs.index');
     Route::post('/extraction-jobs/{job}/retry', [Admin\ExtractionJobController::class, 'retry'])->name('extraction-jobs.retry');
     Route::get('/analytics', [Admin\AnalyticsController::class, 'index'])->name('analytics');
@@ -311,5 +314,12 @@ Route::get('/moderation', Admin\ModerationController::class)
 
 // Stripe webhook (CSRF-exempt in bootstrap/app.php, verified by Stripe-Signature, 404 when monetization is disabled).
 Route::post('/webhooks/stripe', StripeWebhookController::class)->middleware('monetization')->name('webhooks.stripe');
+
+Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\OAuthController::class, 'redirect'])
+    ->whereIn('provider', ['google', 'github'])
+    ->name('oauth.redirect');
+Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\OAuthController::class, 'callback'])
+    ->whereIn('provider', ['google', 'github'])
+    ->name('oauth.callback');
 
 require __DIR__.'/auth.php';
