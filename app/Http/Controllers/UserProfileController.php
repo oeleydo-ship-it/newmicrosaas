@@ -52,6 +52,7 @@ class UserProfileController extends Controller
                 'name' => PublicIdentity::name($user),
                 'initial' => PublicIdentity::initial($user),
                 'joined_at' => $user->created_at?->toIso8601String(),
+                'is_verified' => $user->hasVerifiedEmail() || $user->hasAnyRole(['admin', 'super_admin']),
                 'is_private' => ! $profile->is_public,
                 'is_self' => $isSelf,
                 'details_visible' => $showDetails,

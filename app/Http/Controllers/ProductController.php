@@ -147,6 +147,8 @@ class ProductController extends Controller
                 'rank' => $rank,
                 'categories' => $product->categories->map->only(['name', 'slug'])->values()->all(),
                 'tags' => $product->tags->map->only(['name', 'slug'])->values()->all(),
+                'founders' => array_values(array_filter((array) ($product->founders ?? []))),
+                'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
                 'images' => $product->images->map(fn ($i) => [
                     'id' => $i->id,

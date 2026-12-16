@@ -27,7 +27,7 @@ use Laravel\Scout\Searchable;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -61,6 +61,8 @@ class Product extends Model
             'trending_score_all' => 'float',
             'trending_scored_at' => 'datetime',
             'published_at' => 'datetime',
+            'founders' => 'array',
+            'tech_stack' => 'array',
         ];
     }
 

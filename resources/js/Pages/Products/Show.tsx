@@ -32,6 +32,8 @@ interface ProductDetail extends ProductCardData {
     rank?: number;
     categories: { name: string; slug: string }[];
     tags: { name: string; slug: string }[];
+    founders?: string[];
+    tech_stack?: string[];
     features: { id: number; title: string; description: string | null }[];
     images: { id: number; url: string | null; alt: string | null }[];
     links: { id: number; label: string; url: string; type: string | null }[];
@@ -327,29 +329,58 @@ export default function Show({
                                     )}
                                 </div>
 
-                                {/* Launch Team / Maker Bar */}
-                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-                                    <div className="flex items-center gap-2.5 text-xs font-semibold text-foreground">
-                                        <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                        <span>Launch Team / Maker</span>
+                                {/* Launch Team / Founders & Built With */}
+                                <div className="space-y-3 rounded-xl border border-border bg-surface px-4 py-3.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5 text-xs font-semibold text-foreground">
+                                            <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                            <span>Founders &amp; Makers</span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {(product.founders ?? []).map((founder) => (
+                                                <span
+                                                    key={founder}
+                                                    className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground"
+                                                >
+                                                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+                                                        {founder.charAt(0).toUpperCase()}
+                                                    </span>
+                                                    {founder}
+                                                </span>
+                                            ))}
+                                            {product.owner ? (
+                                                <Link
+                                                    href={`/u/${product.owner.username}`}
+                                                    className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground hover:text-primary"
+                                                >
+                                                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                                                        {product.owner.name.charAt(0).toUpperCase()}
+                                                    </span>
+                                                    {product.owner.name}
+                                                </Link>
+                                            ) : (
+                                                <Link
+                                                    href={`/products/${product.slug}/claim`}
+                                                    className="text-xs font-medium text-primary hover:underline"
+                                                >
+                                                    Claim this product
+                                                </Link>
+                                            )}
+                                        </div>
                                     </div>
-                                    {product.owner ? (
-                                        <Link
-                                            href={`/u/${product.owner.username}`}
-                                            className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground hover:text-primary"
-                                        >
-                                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                                                {product.owner.name.charAt(0).toUpperCase()}
-                                            </span>
-                                            {product.owner.name}
-                                        </Link>
-                                    ) : (
-                                        <Link
-                                            href={`/products/${product.slug}/claim`}
-                                            className="text-xs font-medium text-primary hover:underline"
-                                        >
-                                            Are you the maker? Claim this product
-                                        </Link>
+
+                                    {(product.tech_stack?.length ?? 0) > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                                            <span className="text-xs font-semibold text-muted-foreground">Built with:</span>
+                                            {(product.tech_stack ?? []).map((tech) => (
+                                                <span
+                                                    key={tech}
+                                                    className="rounded-md border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-foreground"
+                                                >
+                                                    {tech}
+                                                </span>
+                                            ))}
+                                        </div>
                                     )}
                                 </div>
 

@@ -55,11 +55,12 @@ export default function Create({ products, today, timezone, require_approval, li
     ];
 
     const onProductChange = (id: string) => {
-        form.setData('product_id', id);
         const picked = products.find((p) => String(p.id) === id);
-        if (picked?.tagline && !form.data.tagline) {
-            form.setData('tagline', picked.tagline);
-        }
+        form.setData((prev) => ({
+            ...prev,
+            product_id: id,
+            tagline: picked?.tagline ?? '',
+        }));
     };
 
     const submit = (e: FormEvent) => {
@@ -87,7 +88,15 @@ export default function Create({ products, today, timezone, require_approval, li
                     {products.length > 0 && (
                         <button
                             type="button"
-                            onClick={() => form.setData('mode', 'existing')}
+                            onClick={() => {
+                                const picked = products.find((p) => String(p.id) === form.data.product_id) ?? products[0];
+                                form.setData((prev) => ({
+                                    ...prev,
+                                    mode: 'existing',
+                                    product_id: picked ? String(picked.id) : prev.product_id,
+                                    tagline: picked?.tagline ?? prev.tagline,
+                                }));
+                            }}
                             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
                                 form.data.mode === 'existing'
                                     ? 'bg-primary text-primary-foreground'

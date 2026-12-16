@@ -21,8 +21,38 @@ interface Draft {
     tags: string[];
     features: string[];
     pricing_model: string;
+    founders?: string[];
+    tech_stack?: string[];
     links: { label: string; url: string }[];
 }
+
+const TECH_STACK_PRESETS = [
+    'Laravel',
+    'PHP',
+    'JavaScript',
+    'TypeScript',
+    'React',
+    'Vue',
+    'Next.js',
+    'Node.js',
+    'Python',
+    'FastAPI',
+    'Django',
+    'Go',
+    'Rust',
+    'Ruby on Rails',
+    'Tailwind CSS',
+    'PostgreSQL',
+    'MySQL',
+    'Supabase',
+    'Firebase',
+    'OpenAI',
+    'Docker',
+    'AWS',
+    'Cloudflare',
+    'Flutter',
+    'Swift',
+];
 
 interface Props {
     submission: { id: number; domain: string; website_url: string };
@@ -126,6 +156,7 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
     const [processing, setProcessing] = useState(false);
     const serverErrors = usePage().props.errors as Record<string, string>;
     const [lastUpload, setLastUpload] = useState<'logo' | 'screenshot' | null>(null);
+    const [customTech, setCustomTech] = useState('');
 
     const defaults: PreviewFormValues = {
         name: draft.name,
@@ -137,6 +168,8 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         pricing_model: (L.pricingModels as readonly string[]).includes(draft.pricing_model) ? (draft.pricing_model as PreviewFormValues['pricing_model']) : 'unknown',
         launch_mode: 'existing',
         launch_date: '',
+        founders: (draft.founders ?? []).join(', '),
+        tech_stack: draft.tech_stack ?? [],
         links: draft.links,
     };
 
@@ -340,6 +373,107 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                 <Button type="button" variant="secondary" size="sm" className="mt-3" disabled={features.fields.length >= L.features.maxItems} onClick={() => features.append({ value: '' })}>
                                     <Plus className="h-4 w-4" aria-hidden="true" /> Add feature
                                 </Button>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Founders &amp; Built With</CardTitle>
+                                <CardDescription>Credit the makers and share the tech stack powering this product.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-5">
+                                <div>
+                                    <Label htmlFor="founders" className="mb-1.5">Founders (comma-separated)</Label>
+                                    <Input
+                                        id="founders"
+                                        placeholder="e.g. Jane Doe, John Smith"
+                                        {...register('founders')}
+                                        aria-invalid={invalid('founders')}
+                                    />
+                                    <p className="mt-1 text-xs text-muted-foreground">Add up to 10 founder names or handles separated by commas.</p>
+                                    <FieldError message={errors.founders?.message} />
+                                </div>
+
+                                <div>
+                                    <Label className="mb-1.5">Built with (select or add your own)</Label>
+                                    <Controller
+                                        control={control}
+                                        name="tech_stack"
+                                        render={({ field }) => {
+                                            const selected = field.value ?? [];
+                                            const toggle = (item: string) => {
+                                                if (selected.includes(item)) {
+                                                    field.onChange(selected.filter((x) => x !== item));
+                                                } else if (selected.length < 20) {
+                                                    field.onChange([...selected, item]);
+                                                }
+                                            };
+                                            const addCustom = () => {
+                                                const clean = customTech.trim();
+                                                if (!clean || selected.length >= 20) return;
+                                                if (!selected.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+                                                    field.onChange([...selected, clean]);
+                                                }
+                                                setCustomTech('');
+                                            };
+                                            const customSelected = selected.filter((s) => !TECH_STACK_PRESETS.includes(s));
+
+                                            return (
+                                                <div className="space-y-3">
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {TECH_STACK_PRESETS.map((tech) => {
+                                                            const active = selected.includes(tech);
+                                                            return (
+                                                                <button
+                                                                    key={tech}
+                                                                    type="button"
+                                                                    onClick={() => toggle(tech)}
+                                                                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                                                        active
+                                                                            ? 'border-primary bg-primary text-primary-foreground'
+                                                                            : 'border-border bg-surface text-foreground hover:bg-muted'
+                                                                    }`}
+                                                                >
+                                                                    {active ? `✓ ${tech}` : tech}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                        {customSelected.map((tech) => (
+                                                            <button
+                                                                key={tech}
+                                                                type="button"
+                                                                onClick={() => toggle(tech)}
+                                                                className="rounded-full border border-primary bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
+                                                            >
+                                                                ✓ {tech} ×
+                                                            </button>
+                                                        ))}
+                                                    </div>
+
+                                                    <div className="flex items-center gap-2">
+                                                        <Input
+                                                            value={customTech}
+                                                            onChange={(e) => setCustomTech(e.target.value)}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter') {
+                                                                    e.preventDefault();
+                                                                    addCustom();
+                                                                }
+                                                            }}
+                                                            placeholder="Add custom technology (e.g. Inertia, Svelte, Claude)..."
+                                                            className="max-w-sm"
+                                                        />
+                                                        <Button type="button" variant="secondary" size="sm" onClick={addCustom}>
+                                                            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                                                            Add
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            );
+                                        }}
+                                    />
+                                    <FieldError message={errors.tech_stack?.message} />
+                                </div>
                             </CardContent>
                         </Card>
 

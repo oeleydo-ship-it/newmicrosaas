@@ -7,13 +7,14 @@ import PublicLayout from '@/Layouts/PublicLayout';
 import { formatDate } from '@/lib/format';
 import { Stars } from '@/Pages/Products/partials/Reviews';
 import { Head, Link } from '@inertiajs/react';
-import { Calendar, ExternalLink, Lock, Mail, Star } from 'lucide-react';
+import { BadgeCheck, Calendar, ExternalLink, Lock, Mail, Star } from 'lucide-react';
 
 interface ProfileData {
     username: string;
     name: string;
     initial: string;
     joined_at: string | null;
+    is_verified?: boolean;
     is_private: boolean;
     is_self: boolean;
     details_visible: boolean;
@@ -66,6 +67,15 @@ export default function Show({ profile, reviews, seo }: Props) {
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="text-2xl font-semibold tracking-tight">{profile.name}</h1>
+                                {profile.is_verified && (
+                                    <span
+                                        title="Verified member"
+                                        className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-400"
+                                    >
+                                        <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Verified
+                                    </span>
+                                )}
                                 {profile.is_private && (
                                     <Badge variant="default">
                                         <Lock className="mr-1 h-3 w-3" aria-hidden="true" />

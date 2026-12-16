@@ -61,11 +61,22 @@ class SubmitForReview
                     $product->restore();
                 }
 
+                $cleanList = static fn (array $items, int $max, int $maxLen): array => array_slice(
+                    array_values(array_unique(array_filter(array_map(
+                        static fn ($v) => Str::limit(trim(strip_tags((string) $v)), $maxLen, ''),
+                        $items
+                    )))),
+                    0,
+                    $max
+                );
+
                 $product->forceFill([
                     'name' => $listing['name'],
                     'tagline' => $listing['tagline'],
                     'description' => $listing['description'],
                     'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
+                    'founders' => $cleanList((array) ($edited['founders'] ?? []), 10, 80),
+                    'tech_stack' => $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50),
                     'status' => ProductStatus::Pending,
                 ])->save();
 
@@ -129,7 +140,18 @@ class SubmitForReview
             $result = ExtractionResult::query()->where('submission_id', $locked->id)->first();
             $type = $this->productType((string) ($result?->data['listing']['product_type'] ?? 'other'));
 
-            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type) {
+            $cleanList = static fn (array $items, int $max, int $maxLen): array => array_slice(
+                array_values(array_unique(array_filter(array_map(
+                    static fn ($v) => Str::limit(trim(strip_tags((string) $v)), $maxLen, ''),
+                    $items
+                )))),
+                0,
+                $max
+            );
+            $founders = $cleanList((array) ($edited['founders'] ?? []), 10, 80);
+            $techStack = $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50);
+
+            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack) {
                 return Product::create([
                     'name' => $listing['name'],
                     'slug' => null, // regenerated on every attempt by HasUniqueSlug
@@ -138,6 +160,8 @@ class SubmitForReview
                     'website_url' => $normalized->canonical,
                     'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
                     'product_type' => $type,
+                    'founders' => $founders,
+                    'tech_stack' => $techStack,
                     'status' => ProductStatus::Pending,
                     'submitted_by' => $locked->user_id,
                 ]);

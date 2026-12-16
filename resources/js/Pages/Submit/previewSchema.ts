@@ -34,6 +34,8 @@ export const previewSchema = z.object({
     pricing_model: z.enum(L.pricingModels),
     launch_mode: z.enum(['existing', 'scheduled']),
     launch_date: z.string(),
+    founders: z.string(),
+    tech_stack: z.array(z.string().max(50)).max(20, 'Select at most 20 technologies.'),
     links: z
         .array(
             z.object({
@@ -66,6 +68,8 @@ export function toPayload(v: PreviewFormValues) {
         pricing_model: v.pricing_model,
         launch_mode: v.launch_mode,
         launch_date: v.launch_mode === 'scheduled' ? v.launch_date : null,
+        founders: Array.from(new Set(v.founders.split(',').map((s) => s.trim()).filter(Boolean))).slice(0, 10),
+        tech_stack: Array.from(new Set(v.tech_stack.map((s) => s.trim()).filter(Boolean))).slice(0, 20),
         links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
     };
 }
