@@ -5,7 +5,7 @@ import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Button } from '@/Components/ui/Button';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { FOUNDER_BADGE_MAP } from '@/lib/founderBadges';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     BarChart3,
     Calendar,
@@ -41,6 +41,10 @@ interface ProductDetail extends ProductCardData {
     starting_price?: string | null;
     affiliate_commission?: string | null;
     last_verified_at?: string | null;
+    backlink_verified_at?: string | null;
+    dofollow_enabled?: boolean;
+    badge_svg_url?: string;
+    og_card_url?: string;
     status_badges?: string[];
     features: { id: number; title: string; description: string | null }[];
     images: { id: number; url: string | null; alt: string | null }[];
@@ -463,6 +467,52 @@ export default function Show({
                                                     </Link>
                                                 );
                                             })}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Share on X + Founder Embeddable SVG Badge & Backlink Verifier */}
+                                <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <a
+                                                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
+                                                    `Check out ${product.name}${product.tagline ? ` — ${product.tagline}` : ''} on NewMicroSaaS!`
+                                                )}&url=${encodeURIComponent(seo.canonical)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+                                            >
+                                                Share on X
+                                            </a>
+                                            {product.backlink_verified_at && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    Verified Member (dofollow active)
+                                                </span>
+                                            )}
+                                        </div>
+                                        {can_post_changelog && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="secondary"
+                                                onClick={() => router.post(`/products/${product.slug}/verify-backlink`, {}, { preserveScroll: true })}
+                                            >
+                                                Verify Backlink
+                                            </Button>
+                                        )}
+                                    </div>
+
+                                    {can_post_changelog && product.badge_svg_url && (
+                                        <div className="space-y-2 border-t border-border pt-3">
+                                            <p className="text-xs font-semibold text-foreground">
+                                                Embed &ldquo;Featured on NewMicroSaaS&rdquo; Badge (unlocks dofollow link):
+                                            </p>
+                                            <img src={product.badge_svg_url} alt={`Featured badge for ${product.name}`} className="h-12 w-auto" />
+                                            <code className="block overflow-x-auto rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
+                                                {`<a href="${seo.canonical}" target="_blank" rel="noopener"><img src="${product.badge_svg_url}" alt="Featured on NewMicroSaaS" width="250" height="54" /></a>`}
+                                            </code>
                                         </div>
                                     )}
                                 </div>

@@ -16,6 +16,8 @@ export interface ProductCardData {
     starting_price?: string | null;
     affiliate_commission?: string | null;
     last_verified_at?: string | null;
+    backlink_verified_at?: string | null;
+    dofollow_enabled?: boolean;
     votes_count: number;
     viewer_voted?: boolean;
     viewer_bookmarked?: boolean;
@@ -107,7 +109,7 @@ export function ProductCard({ product, highlight }: { product: ProductCardData; 
                 <a
                     href={product.website_url}
                     target="_blank"
-                    rel="noopener noreferrer nofollow"
+                    rel={product.dofollow_enabled ? 'noopener noreferrer' : 'noopener noreferrer nofollow'}
                     className="relative z-10 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
                 >
                     Visit Website

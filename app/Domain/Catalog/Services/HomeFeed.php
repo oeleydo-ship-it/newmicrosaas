@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class HomeFeed
 {
-    public const KEY = 'home:feed:v3';
+    public const KEY = 'home:feed:v4';
 
     public const TTL = 300;
 
@@ -69,6 +69,25 @@ class HomeFeed
             );
         }
 
+        $isoWeek = now()->format('o-\WW');
+        $weekStart = now()->startOfWeek();
+        $weekEnd = now()->endOfWeek();
+
+        $topThisWeek = self::cards(
+            self::published()
+                ->where(function (Builder $q) use ($isoWeek, $weekStart, $weekEnd) {
+                    $q->where('iso_week', $isoWeek)
+                        ->orWhereBetween('published_at', [$weekStart, $weekEnd])
+                        ->orWhere(function (Builder $sub) use ($weekStart, $weekEnd) {
+                            $sub->whereNull('published_at')->whereBetween('created_at', [$weekStart, $weekEnd]);
+                        });
+                })
+                ->orderByDesc('votes_count')
+                ->orderByDesc('reviews_count')
+                ->orderByDesc('id'),
+            12,
+        );
+
         return [
             'featured' => self::cards(self::published()->where('is_featured', true)->orderByRaw('featured_at desc nulls last')->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
             'trending' => $trending,
@@ -78,6 +97,8 @@ class HomeFeed
             'topRated' => self::cards(
                 self::topRatedOrder(self::published()),
             ),
+            'topThisWeek' => $topThisWeek,
+            'isoWeekLabel' => $isoWeek,
             'topLastWeek' => $lastWeek,
             'recentlyUpdated' => self::cards(
                 self::published()->orderByRaw('COALESCE(last_activity_at, published_at, created_at) desc')->orderByDesc('id'),

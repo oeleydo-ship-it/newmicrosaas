@@ -29,6 +29,8 @@ interface Feed {
     todayLaunches: ProductCardData[];
     recent: ProductCardData[];
     topRated: ProductCardData[];
+    topThisWeek?: ProductCardData[];
+    isoWeekLabel?: string;
     topLastWeek?: ProductCardData[];
     recentlyUpdated?: ProductCardData[];
     categories: CategoryCardData[];
@@ -248,7 +250,7 @@ function SidebarNewsletter() {
 export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [] }: Props) {
     const { name } = useBranding();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-    const [feedTab, setFeedTab] = useState<'today' | 'updated'>('today');
+    const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
     const [notifiedIds, setNotifiedIds] = useState<Record<number, boolean>>({});
 
     // Combine today's launches, featured, and recent into a rich de-duplicated main daily feed.
@@ -267,12 +269,15 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
     }, [feed]);
 
     const visibleItems = useMemo(() => {
-        const source = feedTab === 'updated' && (feed.recentlyUpdated?.length ?? 0) > 0
-            ? (feed.recentlyUpdated ?? [])
-            : allFeedItems;
+        const source =
+            feedTab === 'week'
+                ? (feed.topThisWeek ?? [])
+                : feedTab === 'updated' && (feed.recentlyUpdated?.length ?? 0) > 0
+                  ? (feed.recentlyUpdated ?? [])
+                  : allFeedItems;
         if (!selectedCategory) return source.slice(0, 12);
         return source.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
-    }, [allFeedItems, feed.recentlyUpdated, feedTab, selectedCategory]);
+    }, [allFeedItems, feed.recentlyUpdated, feed.topThisWeek, feedTab, selectedCategory]);
 
     // Trending Today sidebar: always display a ranked top 3 (today -> week -> all -> feed).
     const trendingItems = useMemo(() => {
@@ -373,6 +378,17 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
                                     {selectedCategory
                                         ? `${feed.categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory} — ${todayDateLabel}`
                                         : `Today — ${todayDateLabel}`}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setFeedTab('week')}
+                                    className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
+                                        feedTab === 'week'
+                                            ? 'bg-primary-soft text-primary'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    Top This Week{feed.isoWeekLabel ? ` (${feed.isoWeekLabel})` : ''}
                                 </button>
                                 <button
                                     type="button"

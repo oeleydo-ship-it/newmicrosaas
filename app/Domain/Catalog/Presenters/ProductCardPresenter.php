@@ -41,6 +41,8 @@ class ProductCardPresenter
             'starting_price' => $p->starting_price,
             'affiliate_commission' => $p->affiliate_commission,
             'last_verified_at' => $p->last_verified_at?->toIso8601String(),
+            'backlink_verified_at' => $p->backlink_verified_at?->toIso8601String(),
+            'dofollow_enabled' => (bool) $p->dofollow_enabled,
             'votes_count' => $p->votes_count,
             'rating_avg' => $p->rating_avg !== null ? (float) $p->rating_avg : null,
             'reviews_count' => $p->reviews_count,

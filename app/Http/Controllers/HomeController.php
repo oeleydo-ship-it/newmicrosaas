@@ -100,6 +100,7 @@ class HomeController extends Controller
             'todayLaunches' => $feed['todayLaunches'],
             'recent' => $feed['recent'],
             'topRated' => $feed['topRated'],
+            'topThisWeek' => $feed['topThisWeek'] ?? [],
             'topLastWeek' => $feed['topLastWeek'] ?? [],
             'recentlyUpdated' => $feed['recentlyUpdated'] ?? [],
         ];
@@ -108,7 +109,7 @@ class HomeController extends Controller
         }
         $marked = ViewerVotes::markGroups($groups, $request->user());
 
-        foreach (['featured', 'todayLaunches', 'recent', 'topRated', 'topLastWeek', 'recentlyUpdated'] as $k) {
+        foreach (['featured', 'todayLaunches', 'recent', 'topRated', 'topThisWeek', 'topLastWeek', 'recentlyUpdated'] as $k) {
             $feed[$k] = $marked[$k];
         }
         foreach (array_keys($feed['trending']) as $window) {

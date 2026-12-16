@@ -22,8 +22,15 @@ class ApproveProduct
 
         $published = $this->transition($actor, $product, 'product.approved', self::FROM, ProductStatus::Published);
 
+        $updates = [];
         if ($published->last_verified_at === null) {
-            $published->forceFill(['last_verified_at' => now()])->saveQuietly();
+            $updates['last_verified_at'] = now();
+        }
+        if ($published->iso_week === null) {
+            $updates['iso_week'] = now()->format('o-\WW');
+        }
+        if ($updates !== []) {
+            $published->forceFill($updates)->saveQuietly();
         }
 
         app(\App\Domain\Forum\Actions\EnsureLaunchForumThread::class)->handle($published, $actor);

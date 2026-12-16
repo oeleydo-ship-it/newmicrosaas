@@ -231,6 +231,10 @@ class ProductController extends Controller
                 'starting_price' => $product->starting_price,
                 'affiliate_commission' => $product->affiliate_commission,
                 'last_verified_at' => $product->last_verified_at?->toIso8601String(),
+                'backlink_verified_at' => $product->backlink_verified_at?->toIso8601String(),
+                'dofollow_enabled' => (bool) $product->dofollow_enabled,
+                'badge_svg_url' => url("/badge/{$product->slug}.svg"),
+                'og_card_url' => url("/og/products/{$product->slug}.png"),
                 'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
                 'images' => $product->images->map(fn ($i) => [

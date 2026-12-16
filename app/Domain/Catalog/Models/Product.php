@@ -27,7 +27,7 @@ use Laravel\Scout\Searchable;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'starting_price', 'affiliate_commission', 'last_verified_at', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack', 'indie_tags', 'alternatives_to', 'forum_thread_id', 'status_badges', 'last_activity_at'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'starting_price', 'affiliate_commission', 'last_verified_at', 'backlink_verified_at', 'dofollow_enabled', 'iso_week', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack', 'indie_tags', 'alternatives_to', 'forum_thread_id', 'status_badges', 'last_activity_at'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -67,6 +67,8 @@ class Product extends Model
             'alternatives_to' => 'array',
             'status_badges' => 'array',
             'last_verified_at' => 'datetime',
+            'backlink_verified_at' => 'datetime',
+            'dofollow_enabled' => 'boolean',
             'last_activity_at' => 'datetime',
         ];
     }
