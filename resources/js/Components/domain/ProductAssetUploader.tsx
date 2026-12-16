@@ -24,9 +24,10 @@ function AssetSlot({ kind, label, uploadUrl, initialUrl, alt, maxMb }: SlotProps
     const pick = async (file: File | undefined) => {
         setError(undefined);
         if (!file) return;
-        const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-        if (!allowed.includes(file.type)) {
-            setError('Upload a PNG, JPEG, WebP or GIF image. SVG is not supported.');
+        const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'];
+        const isSvgExt = file.name.toLowerCase().endsWith('.svg');
+        if (!allowed.includes(file.type) && !isSvgExt) {
+            setError('Upload a PNG, JPEG, WebP, GIF or SVG image.');
             return;
         }
         if (file.size > maxMb * 1024 * 1024) {
@@ -90,7 +91,7 @@ function AssetSlot({ kind, label, uploadUrl, initialUrl, alt, maxMb }: SlotProps
                     id={id}
                     ref={input}
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
                     className="sr-only"
                     onChange={(e) => pick(e.target.files?.[0])}
                 />
@@ -102,7 +103,7 @@ function AssetSlot({ kind, label, uploadUrl, initialUrl, alt, maxMb }: SlotProps
                     )}
                     {busy ? 'Uploading image...' : src ? `Replace ${kind}` : `Upload ${kind}`}
                 </Button>
-                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, max {maxMb} MB.</p>
+                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP, GIF or SVG, max {maxMb} MB.</p>
                 <FieldError message={error} />
             </div>
         </div>
@@ -132,7 +133,7 @@ export function ProductAssetUploader({
                     uploadUrl={logoUploadUrl}
                     initialUrl={logoUrl}
                     alt={`${productName} logo`}
-                    maxMb={2}
+                    maxMb={10}
                 />
                 <AssetSlot
                     kind="screenshot"
@@ -140,7 +141,7 @@ export function ProductAssetUploader({
                     uploadUrl={screenshotUploadUrl}
                     initialUrl={screenshotUrl}
                     alt={`${productName} screenshot`}
-                    maxMb={5}
+                    maxMb={20}
                 />
             </div>
         </Card>

@@ -30,15 +30,27 @@ it('saves general settings publicly and applies app_name to runtime config', fun
     expect(config('app.name'))->toBe('Nova AI Hub');
 });
 
-it('uploads and streams a custom PNG logo, rejects SVG, and supports removal', function () {
+it('uploads and streams custom PNG and sanitized SVG logos, rejects PHP, and supports removal', function () {
     Storage::fake('local');
     $admin = makeSettingsAdmin();
 
-    // Reject SVG uploads
-    $svg = UploadedFile::fake()->createWithContent('evil.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    // Reject PHP executable uploads
+    $php = UploadedFile::fake()->createWithContent('shell.php', '<?php echo 1; ?>');
+    $this->actingAs($admin)
+        ->post('/admin/settings/logo', ['logo' => $php])
+        ->assertSessionHasErrors('logo');
+
+    // Accept SVG upload and strip embedded <script> tags
+    $svg = UploadedFile::fake()->createWithContent('brand.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><script>alert(1)</script><circle cx="12" cy="12" r="10"/></svg>');
     $this->actingAs($admin)
         ->post('/admin/settings/logo', ['logo' => $svg])
-        ->assertSessionHasErrors('logo');
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $svgUrl = app(Settings::class)->public('app_logo_url');
+    expect($svgUrl)->toStartWith('/media/branding/logo-')->toEndWith('.svg');
+    $svgPath = app(Settings::class)->get('app_logo_path');
+    expect(Storage::disk('local')->get($svgPath))->not->toContain('<script');
 
     // Accept PNG upload
     $png = UploadedFile::fake()->image('brand.png', 128, 128);

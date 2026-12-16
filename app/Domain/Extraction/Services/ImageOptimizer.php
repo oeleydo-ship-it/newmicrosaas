@@ -23,21 +23,21 @@ use Throwable;
  */
 class ImageOptimizer
 {
-    /** Hard cap on either edge of an INPUT image. 4096x4096 truecolor is ~64MB of pixels: safe under memory_limit. */
-    public const MAX_EDGE = 4096;
+    /** Hard cap on either edge of an INPUT image. */
+    public const MAX_EDGE = 8192;
 
     public const QUALITY = 80;
 
     /** profile => [max input bytes, max output edge (null = keep)] */
     private const PROFILES = [
-        'screenshot' => [10 * 1024 * 1024, null],
-        'logo' => [2 * 1024 * 1024, 512],
-        'favicon' => [2 * 1024 * 1024, 512],
-        'og-image' => [2 * 1024 * 1024, 1200],
+        'screenshot' => [20 * 1024 * 1024, null],
+        'logo' => [10 * 1024 * 1024, 512],
+        'favicon' => [5 * 1024 * 1024, 512],
+        'og-image' => [10 * 1024 * 1024, 1200],
     ];
 
     /** Hard cap on decoded pixels (width x height), independent of the per-edge cap. */
-    public const MAX_PIXELS = 16_777_216;
+    public const MAX_PIXELS = 40_000_000;
 
     /** Decoding needs roughly 4 bytes per pixel plus a working copy; require this multiple of headroom. */
     private const BYTES_PER_PIXEL_BUDGET = 12;

@@ -39,34 +39,56 @@ class UploadSubmissionAsset
         $bytes = (string) $file->get();
         $profile = $slot === 'logo' ? 'logo' : 'screenshot';
 
-        try {
-            $image = $this->optimizer->optimize($bytes, $profile);
-            $thumb = $slot === 'screenshot' ? $this->optimizer->thumbnail($bytes, 640) : null;
-        } catch (ImageRejectedException $e) {
-            throw ValidationException::withMessages(['file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file."]);
-        }
-
         $disk = Storage::disk((string) config('screenshots.disk'));
-        $write = function (string $kind, $img) use ($disk, $submission): array {
-            $path = sprintf('submissions/%d/upload-%s-%s.webp', $submission->id, $kind, substr($img->sha256, 0, 16));
+        $isSvg = \App\Support\Security\SvgSanitizer::isSvg($bytes);
+
+        if ($isSvg) {
+            $cleanSvg = \App\Support\Security\SvgSanitizer::sanitize($bytes);
+            if ($cleanSvg === null) {
+                throw ValidationException::withMessages(['file' => "We couldn't read that SVG image. Try a different file."]);
+            }
+            $hash = substr(hash('sha256', $cleanSvg), 0, 16);
+            $path = sprintf('submissions/%d/upload-%s-%s.svg', $submission->id, $slot, $hash);
             try {
-                $ok = $disk->put($path, $img->bytes, ['visibility' => 'private', 'mimetype' => $img->mime]);
+                $ok = $disk->put($path, $cleanSvg, ['visibility' => 'private', 'mimetype' => 'image/svg+xml']);
             } catch (Throwable $e) {
-                Log::error('Submission asset upload storage error.', [
-                    'submission_id' => $submission->id,
-                    'disk' => config('screenshots.disk'),
-                    'error' => $e->getMessage(),
-                ]);
-                throw ValidationException::withMessages(['file' => "We couldn't store that image right now (storage error). Please check storage permissions or disk configuration."]);
+                Log::error('Submission SVG upload storage error.', ['submission_id' => $submission->id, 'error' => $e->getMessage()]);
+                throw ValidationException::withMessages(['file' => "We couldn't store that image right now (storage error)."]);
             }
             if ($ok === false) {
                 throw ValidationException::withMessages(['file' => "We couldn't store that image right now. Please try again."]);
             }
+            $stored = ['path' => $path, 'width' => 512, 'height' => 512, 'bytes' => strlen($cleanSvg), 'mime' => 'image/svg+xml'];
+            $storedThumb = $slot === 'screenshot' ? $stored : null;
+        } else {
+            try {
+                $image = $this->optimizer->optimize($bytes, $profile);
+                $thumb = $slot === 'screenshot' ? $this->optimizer->thumbnail($bytes, 640) : null;
+            } catch (ImageRejectedException $e) {
+                throw ValidationException::withMessages(['file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file."]);
+            }
 
-            return ['path' => $path, 'width' => $img->width, 'height' => $img->height, 'bytes' => $img->size(), 'mime' => $img->mime];
-        };
-        $stored = $write($slot, $image);
-        $storedThumb = $thumb !== null ? $write('thumb', $thumb) : null;
+            $write = function (string $kind, $img) use ($disk, $submission): array {
+                $path = sprintf('submissions/%d/upload-%s-%s.webp', $submission->id, $kind, substr($img->sha256, 0, 16));
+                try {
+                    $ok = $disk->put($path, $img->bytes, ['visibility' => 'private', 'mimetype' => $img->mime]);
+                } catch (Throwable $e) {
+                    Log::error('Submission asset upload storage error.', [
+                        'submission_id' => $submission->id,
+                        'disk' => config('screenshots.disk'),
+                        'error' => $e->getMessage(),
+                    ]);
+                    throw ValidationException::withMessages(['file' => "We couldn't store that image right now (storage error). Please check storage permissions or disk configuration."]);
+                }
+                if ($ok === false) {
+                    throw ValidationException::withMessages(['file' => "We couldn't store that image right now. Please try again."]);
+                }
+
+                return ['path' => $path, 'width' => $img->width, 'height' => $img->height, 'bytes' => $img->size(), 'mime' => $img->mime];
+            };
+            $stored = $write($slot, $image);
+            $storedThumb = $thumb !== null ? $write('thumb', $thumb) : null;
+        }
 
         $obsolete = [];
         try {

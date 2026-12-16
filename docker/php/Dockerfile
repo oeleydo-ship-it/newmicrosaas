@@ -16,8 +16,8 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 RUN { \
         echo 'memory_limit=512M'; \
-        echo 'upload_max_filesize=20M'; \
-        echo 'post_max_size=24M'; \
+        echo 'upload_max_filesize=25M'; \
+        echo 'post_max_size=30M'; \
         echo 'opcache.enable_cli=1'; \
         echo 'opcache.memory_consumption=256'; \
         echo 'opcache.max_accelerated_files=20000'; \

@@ -210,18 +210,33 @@ class SettingsController extends Controller
     public function uploadLogo(Request $request, Settings $settings): RedirectResponse
     {
         $request->validate([
-            // Raster images only: reject SVG, HTML, PHP, and oversized files.
-            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'mimetypes:image/png,image/jpeg,image/webp', 'max:2048'],
+            'logo' => ['required', 'file', 'max:10240'],
         ]);
 
         $file = $request->file('logo');
-        $ext = strtolower($file->extension() ?: 'png');
-        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) {
-            $ext = 'png';
+        $rawContents = (string) file_get_contents($file->getRealPath());
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: '');
+        $mime = strtolower((string) $file->getMimeType());
+
+        if (\App\Support\Security\SvgSanitizer::isSvg($rawContents) || $ext === 'svg' || $mime === 'image/svg+xml') {
+            $cleanSvg = \App\Support\Security\SvgSanitizer::sanitize($rawContents);
+            if ($cleanSvg === null) {
+                return back()->withErrors(['logo' => 'Invalid or unsafe SVG file.']);
+            }
+            $contents = $cleanSvg;
+            $ext = 'svg';
+        } elseif (in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            $contents = $rawContents;
+            $ext = match ($mime) {
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                default => 'jpg',
+            };
+        } else {
+            return back()->withErrors(['logo' => 'Upload a PNG, JPG, WebP, or SVG logo (max 10 MB).']);
         }
 
-        $contents = file_get_contents($file->getRealPath());
-        $hash = substr(hash('sha256', (string) $contents), 0, 16);
+        $hash = substr(hash('sha256', $contents), 0, 16);
         $filename = "logo-{$hash}.{$ext}";
 
         $disk = Storage::disk('local');

@@ -341,7 +341,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                             Custom App Logo
                         </h2>
                         <p className="mb-4 text-sm text-muted-foreground">
-                            Upload a PNG, JPG, or WebP logo (max 2 MB). It replaces the default icon in the navbar and footer immediately.
+                            Upload a PNG, JPG, WebP, or SVG logo (max 10 MB). It replaces the default icon and brand text in the navbar and footer immediately.
                         </p>
 
                         <div className="mb-4 flex flex-wrap items-center gap-4 rounded-lg border border-border bg-muted/40 p-4">
@@ -419,7 +419,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                     ref={logoInputRef}
                                     id="logo_file"
                                     type="file"
-                                    accept="image/png,image/jpeg,image/webp"
+                                    accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
                                     onChange={(e) => logoForm.setData('logo', e.target.files?.[0] ?? null)}
                                     className="mt-1 block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary hover:file:bg-primary/20"
                                 />

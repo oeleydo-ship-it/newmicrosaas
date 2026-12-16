@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Submission;
 
+use App\Support\Security\SvgSanitizer;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 
 class UploadAssetRequest extends FormRequest
 {
@@ -18,8 +21,41 @@ class UploadAssetRequest extends FormRequest
         $max = (int) config($slot === 'logo' ? 'submission.uploads.logo_max_kb' : 'submission.uploads.screenshot_max_kb');
 
         return [
-            // mimetypes: = finfo on the bytes (not the client-declared type); ImageOptimizer re-checks magic bytes and decodes.
-            'file' => ['required', 'file', 'max:'.$max, 'mimetypes:'.implode(',', (array) config('submission.uploads.mimes'))],
+            'file' => [
+                'required',
+                'file',
+                'max:'.$max,
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! $value instanceof UploadedFile) {
+                        $fail('Choose an image to upload.');
+
+                        return;
+                    }
+
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (in_array($ext, ['php', 'phtml', 'phar', 'html', 'htm', 'js', 'exe', 'sh'], true)) {
+                        $fail('Upload a PNG, JPEG, WebP, GIF or SVG image.');
+
+                        return;
+                    }
+
+                    $mime = strtolower((string) $value->getMimeType());
+                    $allowedRaster = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+                    if (in_array($mime, $allowedRaster, true)) {
+                        return;
+                    }
+
+                    // Accept SVG when finfo reports image/svg+xml or text/plain|text/xml with .svg extension + valid SVG root.
+                    if ($mime === 'image/svg+xml' || ($ext === 'svg' && in_array($mime, ['text/plain', 'text/xml', 'application/xml', 'image/svg'], true))) {
+                        $bytes = (string) $value->get();
+                        if (SvgSanitizer::sanitize($bytes) !== null) {
+                            return;
+                        }
+                    }
+
+                    $fail('Upload a PNG, JPEG, WebP, GIF or SVG image.');
+                },
+            ],
         ];
     }
 
@@ -30,8 +66,7 @@ class UploadAssetRequest extends FormRequest
             'file.required' => 'Choose an image to upload.',
             'file.file' => 'Choose an image to upload.',
             'file.max' => 'That image is too large.',
-            'file.mimetypes' => 'Upload a PNG, JPEG, WebP or GIF image.',
-            'file.uploaded' => 'The upload failed. Try a smaller image.',
+            'file.uploaded' => 'The upload failed because the file exceeds the server upload limit. Try a smaller image or increase upload_max_filesize in PHP.',
         ];
     }
 }

@@ -40,7 +40,8 @@ class PublishSubmissionAssets implements ShouldQueue
         $prefix = trim((string) config('submission.public_media_prefix', 'products'), '/')."/{$product->id}";
 
         if (($logo = SubmissionAssets::slot($result, 'logo')) !== null) {
-            $dest = "{$prefix}/logo-".substr(hash('sha256', $logo['path']), 0, 16).'.webp';
+            $ext = str_ends_with(strtolower((string) $logo['path']), '.svg') ? 'svg' : 'webp';
+            $dest = "{$prefix}/logo-".substr(hash('sha256', $logo['path']), 0, 16).".{$ext}";
             $this->copy($disk, $logo['path'], $dest);
             if ($product->logo_path !== $dest) {
                 $product->forceFill(['logo_path' => $dest])->save();
@@ -48,7 +49,8 @@ class PublishSubmissionAssets implements ShouldQueue
         }
 
         if (($shot = SubmissionAssets::slot($result, 'screenshot')) !== null) {
-            $dest = "{$prefix}/screenshot-".substr(hash('sha256', $shot['path']), 0, 16).'.webp';
+            $ext = str_ends_with(strtolower((string) $shot['path']), '.svg') ? 'svg' : 'webp';
+            $dest = "{$prefix}/screenshot-".substr(hash('sha256', $shot['path']), 0, 16).".{$ext}";
             $this->copy($disk, $shot['path'], $dest);
             ProductImage::query()->firstOrCreate(
                 ['product_id' => $product->id, 'path' => $dest],

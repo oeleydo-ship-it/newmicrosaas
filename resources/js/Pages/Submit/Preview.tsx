@@ -62,8 +62,9 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, up
         onAttempt();
         if (!file) return;
         const limit = kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes;
-        if (!uploads.mimes.includes(file.type)) return setLocal('Upload a PNG, JPEG, WebP or GIF image.');
-        if (file.size > limit) return setLocal(`That image is too large (max ${limit / 1024 / 1024} MB).`);
+        const isSvgExt = file.name.toLowerCase().endsWith('.svg');
+        if (!uploads.mimes.includes(file.type) && !isSvgExt) return setLocal('Upload a PNG, JPEG, WebP, GIF or SVG image.');
+        if (file.size > limit) return setLocal(`That image is too large (max ${Math.round(limit / 1024 / 1024)} MB).`);
 
         setBusy(true);
         try {
@@ -109,12 +110,12 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, up
                 )}
             </div>
             <div className="mt-2">
-                <input id={id} ref={input} type="file" accept={uploads.mimes.join(',')} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
+                <input id={id} ref={input} type="file" accept={`${uploads.mimes.join(',')},.svg`} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
                 <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => input.current?.click()}>
                     {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" aria-hidden="true" />}
                     {busy ? 'Uploading image...' : previewSrc ? `Replace ${kind}` : `Upload ${kind}`}
                 </Button>
-                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, up to {(kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes) / 1024 / 1024} MB. SVG is not supported.</p>
+                <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP, GIF or SVG, up to {Math.round((kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes) / 1024 / 1024)} MB.</p>
                 <FieldError id={`${id}-err`} message={local ?? errors} />
             </div>
         </div>

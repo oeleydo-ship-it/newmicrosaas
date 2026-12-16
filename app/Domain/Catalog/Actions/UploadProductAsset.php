@@ -43,22 +43,35 @@ class UploadProductAsset
     {
         $bytes = (string) $file->get();
         $profile = $slot === 'logo' ? 'logo' : 'screenshot';
-
-        try {
-            $image = $this->optimizer->optimize($bytes, $profile);
-        } catch (ImageRejectedException $e) {
-            throw ValidationException::withMessages([
-                'file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file.",
-            ]);
-        }
-
         $prefix = trim((string) config('submission.public_media_prefix', 'products'), '/');
-        $hash = substr($image->sha256, 0, 16);
-        $path = sprintf('%s/%d/%s-%s.webp', $prefix, $product->id, $profile, $hash);
+
+        if (\App\Support\Security\SvgSanitizer::isSvg($bytes)) {
+            $cleanSvg = \App\Support\Security\SvgSanitizer::sanitize($bytes);
+            if ($cleanSvg === null) {
+                throw ValidationException::withMessages(['file' => "We couldn't read that SVG image. Try a different file."]);
+            }
+            $hash = substr(hash('sha256', $cleanSvg), 0, 16);
+            $path = sprintf('%s/%d/%s-%s.svg', $prefix, $product->id, $profile, $hash);
+            $storeBytes = $cleanSvg;
+            $storeMime = 'image/svg+xml';
+        } else {
+            try {
+                $image = $this->optimizer->optimize($bytes, $profile);
+            } catch (ImageRejectedException $e) {
+                throw ValidationException::withMessages([
+                    'file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file.",
+                ]);
+            }
+
+            $hash = substr($image->sha256, 0, 16);
+            $path = sprintf('%s/%d/%s-%s.webp', $prefix, $product->id, $profile, $hash);
+            $storeBytes = $image->bytes;
+            $storeMime = $image->mime;
+        }
 
         $disk = Storage::disk((string) config('screenshots.disk'));
         try {
-            $ok = $disk->put($path, $image->bytes, ['visibility' => 'private', 'mimetype' => $image->mime]);
+            $ok = $disk->put($path, $storeBytes, ['visibility' => 'private', 'mimetype' => $storeMime]);
         } catch (Throwable $e) {
             Log::error('Product asset upload storage error.', [
                 'product_id' => $product->id,

@@ -9,40 +9,44 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Public product images (/media/products/{id}/{file}). Objects sit under products/{id}/ on the private screenshots disk
- * and are streamed ONLY while the product is published, so a pending, rejected or suspended listing's images are not
- * reachable. File names are content-hashed, hence immutable and safe to cache publicly.
+ * Public product images (/media/products/{id}/{file}) and custom branding logos (/media/branding/{file}).
+ * SVGs are sanitized on upload and always served with sandboxed CSP + nosniff.
  */
 class MediaController extends Controller
 {
     public function product(int $product, string $file): StreamedResponse|HttpResponse
     {
-        abort_unless(preg_match('/^(logo|screenshot)-[a-f0-9]{16}\.webp$/', $file) === 1, 404);
+        abort_unless(preg_match('/^(logo|screenshot)-[a-f0-9]{16}\.(webp|svg)$/', $file, $m) === 1, 404);
         abort_unless(Product::query()->whereKey($product)->where('status', ProductStatus::Published->value)->exists(), 404);
 
         $path = trim((string) config('submission.public_media_prefix', 'products'), '/')."/{$product}/{$file}";
         $disk = Storage::disk((string) config('screenshots.disk'));
         abort_unless($disk->exists($path), 404);
 
+        $isSvg = strtolower($m[2]) === 'svg';
+
         return $disk->response($path, null, [
-            'Content-Type' => 'image/webp',
+            'Content-Type' => $isSvg ? 'image/svg+xml' : 'image/webp',
             'Cache-Control' => 'public, max-age=86400, immutable',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'",
+            'Content-Security-Policy' => $isSvg ? "default-src 'none'; style-src 'unsafe-inline'; sandbox" : "default-src 'none'",
         ]);
     }
 
     public function branding(string $file): StreamedResponse|HttpResponse
     {
-        abort_unless(preg_match('/^logo-[a-f0-9]{16}\.(png|jpg|jpeg|webp)$/', $file, $m) === 1, 404);
+        abort_unless(preg_match('/^logo-[a-f0-9]{16}\.(png|jpg|jpeg|webp|svg)$/', $file, $m) === 1, 404);
 
         $path = "branding/{$file}";
         $disk = Storage::disk('local');
         abort_unless($disk->exists($path), 404);
 
-        $mime = match (strtolower($m[1])) {
+        $ext = strtolower($m[1]);
+        $isSvg = $ext === 'svg';
+        $mime = match ($ext) {
             'png' => 'image/png',
             'webp' => 'image/webp',
+            'svg' => 'image/svg+xml',
             default => 'image/jpeg',
         };
 
@@ -50,7 +54,7 @@ class MediaController extends Controller
             'Content-Type' => $mime,
             'Cache-Control' => 'public, max-age=86400, immutable',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'",
+            'Content-Security-Policy' => $isSvg ? "default-src 'none'; style-src 'unsafe-inline'; sandbox" : "default-src 'none'",
         ]);
     }
 }

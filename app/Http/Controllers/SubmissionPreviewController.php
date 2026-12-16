@@ -165,11 +165,14 @@ class SubmissionPreviewController extends Controller
         $disk = Storage::disk((string) config('screenshots.disk'));
         abort_unless($disk->exists($entry['path']), 404);
 
+        $mime = (string) ($entry['mime'] ?? (str_ends_with(strtolower((string) $entry['path']), '.svg') ? 'image/svg+xml' : 'image/webp'));
+        $isSvg = $mime === 'image/svg+xml';
+
         return $disk->response($entry['path'], null, [
-            'Content-Type' => 'image/webp',
+            'Content-Type' => $mime,
             'Cache-Control' => 'private, max-age=300',
             'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "default-src 'none'",
+            'Content-Security-Policy' => $isSvg ? "default-src 'none'; style-src 'unsafe-inline'; sandbox" : "default-src 'none'",
         ]);
     }
 

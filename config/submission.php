@@ -62,9 +62,9 @@ return [
      * ImageOptimizer (magic bytes, SVG refusal, header-only dimension check, decode, re-encode to WebP).
      */
     'uploads' => [
-        'logo_max_kb' => (int) env('SUBMISSION_UPLOAD_LOGO_MAX_KB', 2048),
-        'screenshot_max_kb' => (int) env('SUBMISSION_UPLOAD_SCREENSHOT_MAX_KB', 5120),
-        'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+        'logo_max_kb' => (int) env('SUBMISSION_UPLOAD_LOGO_MAX_KB', 10240),
+        'screenshot_max_kb' => (int) env('SUBMISSION_UPLOAD_SCREENSHOT_MAX_KB', 20480),
+        'mimes' => ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'],
     ],
 
     /*
