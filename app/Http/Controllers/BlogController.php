@@ -55,12 +55,14 @@ class BlogController extends Controller
         ]);
     }
 
-    public function show(string $slug): Response
+    public function show(Request $request, string $slug): Response
     {
         BlogPost::publishDueScheduled();
 
+        $isAdmin = (bool) $request->user()?->hasAnyRole(['admin', 'super_admin']);
+
         $post = BlogPost::query()
-            ->published()
+            ->when(! $isAdmin, fn ($q) => $q->published())
             ->with('author:id,name')
             ->where('slug', $slug)
             ->firstOrFail();

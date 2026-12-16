@@ -63,11 +63,7 @@ class BlogPost extends Model
 
     public function scopePublished(Builder $query): Builder
     {
-        return $query
-            ->where('status', 'published')
-            ->where(function (Builder $q) {
-                $q->whereNull('published_at')->orWhere('published_at', '<=', now());
-            });
+        return $query->where('status', 'published');
     }
 
     /** Automatically promotes any scheduled posts whose published_at has arrived. */
