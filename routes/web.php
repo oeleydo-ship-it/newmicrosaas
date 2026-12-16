@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AlternativesController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\ComparisonController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPreviewController;
 use Illuminate\Support\Facades\Route;
@@ -114,6 +116,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/owner/updates', [Owner\DashboardController::class, 'updates'])->name('owner.updates');
     Route::get('/owner/team', [Owner\DashboardController::class, 'team'])->name('owner.team');
     Route::get('/owner/settings', [Owner\DashboardController::class, 'settings'])->name('owner.settings');
+    Route::middleware('monetization')->group(function () {
+        Route::get('/owner/billing', [BillingController::class, 'index'])->name('owner.billing');
+        Route::post('/owner/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:dashboard-write')->name('owner.billing.checkout');
+    });
     Route::middleware('throttle:dashboard-write')->group(function () {
         Route::post('/products/{slug}/claim', [Owner\ClaimController::class, 'store'])->name('owner.claim.store');
         Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
@@ -185,6 +191,11 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/products/{product}/alternatives', [AlternativesController::class, 'pin'])->name('products.alternatives.pin');
     Route::delete('/products/{product}/alternatives/{alternative}', [AlternativesController::class, 'unpin'])->name('products.alternatives.unpin');
 
+    Route::middleware('monetization')->group(function () {
+        Route::get('/featured', [Admin\BillingController::class, 'featured'])->name('featured');
+        Route::get('/payments', [Admin\BillingController::class, 'payments'])->name('payments');
+    });
+
     Route::get('/categories', [Admin\CategoryController::class, 'index'])->name('categories.index');
     Route::post('/categories', [Admin\CategoryController::class, 'store'])->name('categories.store');
     Route::put('/categories/{category}', [Admin\CategoryController::class, 'update'])->name('categories.update');
@@ -232,5 +243,8 @@ Route::middleware('auth')->get('/dashboard/settings', [ProfileController::class,
 Route::get('/moderation', Admin\ModerationController::class)
     ->middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])
     ->name('moderation.index');
+
+// Stripe webhook (CSRF-exempt in bootstrap/app.php, verified by Stripe-Signature, 404 when monetization is disabled).
+Route::post('/webhooks/stripe', StripeWebhookController::class)->middleware('monetization')->name('webhooks.stripe');
 
 require __DIR__.'/auth.php';

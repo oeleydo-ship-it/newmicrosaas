@@ -17,6 +17,8 @@ class HomeController extends Controller
             'feed' => self::withViewerVotes(HomeFeed::build(), $request),
             // Real top queries once there are enough of them (SearchLogger), else the static defaults.
             'popularSearches' => SearchLogger::popularOrDefault(),
+            // Separate array, never merged into organic rankings; empty when monetization is off.
+            'sponsored' => \App\Domain\Billing\Services\SponsoredPlacementService::activeForSlot('home', 3),
         ]);
     }
 

@@ -5,6 +5,7 @@ import { Button } from '@/Components/ui/Button';
 import { EmptyState } from '@/Components/ui/EmptyState';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/Components/ui/Tabs';
 import { SearchBox } from '@/Components/domain/SearchBox';
+import { SponsoredCard, SponsoredSlot } from '@/Components/domain/SponsoredSlot';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
 import { Rocket } from 'lucide-react';
@@ -55,12 +56,13 @@ const windows = [
     ['all', 'All Time'],
 ] as const;
 
-export default function Home({ feed, popularSearches }: { feed: Feed; popularSearches: string[] }) {
+export default function Home({ feed, popularSearches, sponsored = [] }: { feed: Feed; popularSearches: string[]; sponsored?: SponsoredCard[] }) {
     return (
         <PublicLayout>
             <Head title="Discover the next generation of software and digital products" />
 
             <section className="border-b border-border bg-gradient-to-b from-primary-soft/60 to-background">
+                <SponsoredSlot items={sponsored} className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8" />
                 <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
                     <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Discover the next generation of software and digital products.</h1>
                     <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">

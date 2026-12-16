@@ -25,6 +25,7 @@ class ProductController extends Controller
 
         return Inertia::render('Products/Index', self::listingProps($request, $filters, $sort, url('/products')) + [
             'categories' => Category::query()->orderBy('sort_order')->orderBy('name')->get(['name', 'slug']),
+            'sponsored' => \App\Domain\Billing\Services\SponsoredPlacementService::activeForSlot('directory', 3),
         ]);
     }
 
