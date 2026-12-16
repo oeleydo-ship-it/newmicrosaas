@@ -103,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         DestructiveDbGuard::apply();
+        app(\App\Domain\Admin\Services\RuntimeConfig::class)->apply();
 
         \App\Domain\Community\Services\MergeProductVotes::register();
         \App\Domain\Community\Services\MergeProductReviews::register();

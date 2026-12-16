@@ -1,7 +1,20 @@
 import { AdminFlash } from '@/Components/admin/AdminFlash';
 import { SidebarShell } from '@/Components/layout/SidebarShell';
 import { usePage } from '@inertiajs/react';
-import { FolderTree, Inbox, LayoutDashboard, Package, Settings, ShieldCheck, Tags } from 'lucide-react';
+import {
+    BarChart3,
+    FileText,
+    FolderTree,
+    Inbox,
+    LayoutDashboard,
+    MessageSquareWarning,
+    Package,
+    Rocket,
+    Settings,
+    ShieldCheck,
+    Tags,
+    Users,
+} from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
@@ -16,10 +29,15 @@ export default function AdminLayout({ children }: PropsWithChildren) {
         ...(isAdmin ? [{ label: 'Overview', href: '/admin', icon: <LayoutDashboard className={icon} aria-hidden="true" /> }] : []),
         { label: 'Products', href: '/admin/products', icon: <Package className={icon} aria-hidden="true" /> },
         { label: 'Submissions', href: '/admin/submissions', icon: <Inbox className={icon} aria-hidden="true" /> },
+        { label: 'Reviews', href: '/admin/reviews', icon: <MessageSquareWarning className={icon} aria-hidden="true" /> },
+        { label: 'Launches', href: '/admin/launches', icon: <Rocket className={icon} aria-hidden="true" /> },
         ...(isAdmin
             ? [
                   { label: 'Categories', href: '/admin/categories', icon: <FolderTree className={icon} aria-hidden="true" /> },
                   { label: 'Tags', href: '/admin/tags', icon: <Tags className={icon} aria-hidden="true" /> },
+                  { label: 'Users', href: '/admin/users', icon: <Users className={icon} aria-hidden="true" /> },
+                  { label: 'Analytics', href: '/admin/analytics', icon: <BarChart3 className={icon} aria-hidden="true" /> },
+                  { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className={icon} aria-hidden="true" /> },
               ]
             : []),
         { label: 'Moderation', href: '/moderation', icon: <ShieldCheck className={icon} aria-hidden="true" /> },

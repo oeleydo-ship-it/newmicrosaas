@@ -7,6 +7,7 @@ use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\ComparisonController;
 use App\Http\Controllers\Dashboard;
+use App\Http\Controllers\ForumController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\LaunchBadgeController;
@@ -86,8 +87,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 });
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
+Route::get('/media/branding/{file}', [App\Http\Controllers\MediaController::class, 'branding'])->name('media.branding');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
+
+// Community Forum (Reddit-style discussions, topics, voting, threaded replies).
+Route::get('/forum', [ForumController::class, 'index'])->name('forum.index');
+Route::get('/forum/t/{topic}', [ForumController::class, 'index'])->name('forum.topic');
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/forum/create', [ForumController::class, 'create'])->name('forum.create');
+    Route::post('/forum', [ForumController::class, 'store'])->middleware('throttle:review-create')->name('forum.store');
+    Route::post('/forum/{slug}/comments', [ForumController::class, 'storeComment'])->middleware('throttle:review')->name('forum.comments.store');
+    Route::delete('/forum/{slug}', [ForumController::class, 'destroyPost'])->name('forum.destroy');
+    Route::delete('/forum/comments/{comment}', [ForumController::class, 'destroyComment'])->name('forum.comments.destroy');
+});
+Route::middleware(['auth', 'throttle:vote'])->group(function () {
+    Route::post('/forum/{slug}/vote', [ForumController::class, 'votePost'])->name('forum.vote');
+    Route::post('/forum/comments/{comment}/vote', [ForumController::class, 'voteComment'])->name('forum.comments.vote');
+});
+Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->group(function () {
+    Route::post('/forum/{slug}/pin', [ForumController::class, 'togglePin'])->name('forum.pin');
+    Route::post('/forum/{slug}/lock', [ForumController::class, 'toggleLock'])->name('forum.lock');
+});
+Route::get('/forum/{slug}', [ForumController::class, 'show'])->name('forum.show');
 
 // Launches: public hub, detail pages, finalized award badges, launch voting and discussion comments.
 Route::get('/launches', [LaunchController::class, 'index'])->name('launches.index');
@@ -191,6 +213,9 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::get('/settings', Admin\SettingsController::class)->name('settings');
     Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
+    Route::post('/settings/logo', [Admin\SettingsController::class, 'uploadLogo'])->name('settings.logo.upload');
+    Route::delete('/settings/logo', [Admin\SettingsController::class, 'removeLogo'])->name('settings.logo.remove');
+    Route::post('/settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
     Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
     Route::get('/extraction-jobs', [Admin\ExtractionJobController::class, 'index'])->name('extraction-jobs.index');
     Route::post('/extraction-jobs/{job}/retry', [Admin\ExtractionJobController::class, 'retry'])->name('extraction-jobs.retry');

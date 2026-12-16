@@ -1,8 +1,10 @@
 import { footerGroups } from '@/lib/nav';
 import { Link } from '@inertiajs/react';
-import { Logo, appName } from './Logo';
+import { Logo, useBranding } from './Logo';
 
 export function SiteFooter() {
+    const { name, tagline } = useBranding();
+
     return (
         <footer className="border-t border-border bg-surface">
             <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -10,7 +12,7 @@ export function SiteFooter() {
                     <div className="lg:col-span-1">
                         <Logo />
                         <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-                            The curated directory of AI and SaaS products, reviewed by people who use them.
+                            {tagline}
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:col-span-2 lg:col-span-4">
@@ -31,7 +33,7 @@ export function SiteFooter() {
                     </div>
                 </div>
                 <p className="mt-10 border-t border-border pt-6 text-sm text-muted-foreground">
-                    &copy; {new Date().getFullYear()} {appName}. All rights reserved.
+                    &copy; {new Date().getFullYear()} {name}. All rights reserved.
                 </p>
             </div>
         </footer>

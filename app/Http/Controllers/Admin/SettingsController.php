@@ -4,12 +4,17 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Admin\Models\AuditLog;
 use App\Domain\Admin\Models\PlatformSetting;
+use App\Domain\Admin\Services\RuntimeConfig;
 use App\Domain\Admin\Services\Settings;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * Platform settings editor. Secret settings are NEVER decrypted or sent to the frontend;
@@ -34,8 +39,37 @@ class SettingsController extends Controller
             ->values()
             ->all();
 
+        $hasSecret = fn (string $key): bool => PlatformSetting::query()
+            ->where('key', $key)
+            ->where('is_secret', true)
+            ->exists();
+
         return Inertia::render('Admin/Settings', [
             'settings_rows' => $rows,
+            'general' => [
+                'app_name' => (string) $settings->get('app_name', config('app.name', 'AI SaaS Directory')),
+                'app_tagline' => (string) $settings->get('app_tagline', 'The curated directory of AI and SaaS products, reviewed by people who use them.'),
+                'app_description' => (string) $settings->get('app_description', 'Discover, compare, and launch AI & SaaS tools.'),
+                'app_logo_url' => $settings->get('app_logo_url'),
+            ],
+            'mail' => [
+                'smtp_host' => (string) $settings->get('smtp_host', config('mail.mailers.smtp.host', '')),
+                'smtp_port' => (int) $settings->get('smtp_port', config('mail.mailers.smtp.port', 587)),
+                'smtp_username' => (string) $settings->get('smtp_username', (string) config('mail.mailers.smtp.username', '')),
+                'smtp_password_set' => $hasSecret('smtp_password'),
+                'smtp_encryption' => (string) $settings->get('smtp_encryption', 'tls'),
+                'mail_from_address' => (string) $settings->get('mail_from_address', (string) config('mail.from.address', '')),
+                'mail_from_name' => (string) $settings->get('mail_from_name', (string) config('mail.from.name', '')),
+                'require_email_verification' => (bool) $settings->get('require_email_verification', true),
+            ],
+            'payment' => [
+                'monetization_enabled' => (bool) $settings->get('monetization_enabled', config('monetization.enabled', false)),
+                'payment_gateway' => (string) $settings->get('payment_gateway', 'stripe'),
+                'stripe_publishable_key' => (string) $settings->get('stripe_publishable_key', (string) config('monetization.stripe.publishable_key', '')),
+                'stripe_secret_set' => $hasSecret('stripe_secret'),
+                'stripe_webhook_secret_set' => $hasSecret('stripe_webhook_secret'),
+                'monetization_currency' => (string) $settings->get('monetization_currency', config('monetization.currency', 'usd')),
+            ],
             'flags' => [
                 'maintenance_mode' => (bool) $settings->get('maintenance_mode', false),
                 'monetization_enabled' => (bool) $settings->get('monetization_enabled', config('monetization.enabled', false)),
@@ -46,22 +80,148 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function update(Request $request, Settings $settings): RedirectResponse
+    public function update(Request $request, Settings $settings, RuntimeConfig $runtimeConfig): RedirectResponse
     {
         $validated = $request->validate([
-            'maintenance_mode' => ['sometimes', 'boolean'],
+            // General
+            'app_name' => ['sometimes', 'string', 'min:2', 'max:80'],
+            'app_tagline' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'app_description' => ['sometimes', 'nullable', 'string', 'max:400'],
+
+            // SMTP & Email Verification
+            'smtp_host' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'smtp_port' => ['sometimes', 'integer', 'min:1', 'max:65535'],
+            'smtp_username' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'smtp_password' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'smtp_encryption' => ['sometimes', 'string', Rule::in(['tls', 'ssl', 'none'])],
+            'mail_from_address' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'mail_from_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'require_email_verification' => ['sometimes', 'boolean'],
+
+            // Payment Gateway
             'monetization_enabled' => ['sometimes', 'boolean'],
+            'payment_gateway' => ['sometimes', 'string', Rule::in(['stripe', 'none'])],
+            'stripe_publishable_key' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'stripe_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'stripe_webhook_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'monetization_currency' => ['sometimes', 'string', Rule::in(['usd', 'eur', 'gbp', 'cad', 'aud'])],
+
+            // Platform flags
+            'maintenance_mode' => ['sometimes', 'boolean'],
             'ai_search_enabled' => ['sometimes', 'boolean'],
             'launch_timezone' => ['sometimes', 'timezone'],
             'analytics_retention_days' => ['sometimes', 'integer', 'min:7', 'max:730'],
         ]);
 
+        $publicKeys = ['app_name', 'app_tagline', 'app_description'];
+        $secretKeys = ['smtp_password', 'stripe_secret', 'stripe_webhook_secret'];
+        $updatedKeys = [];
+
         foreach ($validated as $key => $value) {
-            $settings->set($key, $value, secret: false, public: false);
+            if (in_array($key, $secretKeys, true)) {
+                if (! is_string($value) || $value === '' || $value === self::MASK) {
+                    continue;
+                }
+                $settings->set($key, $value, secret: true, public: false);
+                $updatedKeys[] = $key;
+                continue;
+            }
+
+            $isPublic = in_array($key, $publicKeys, true);
+            $settings->set($key, $value, secret: false, public: $isPublic);
+            $updatedKeys[] = $key;
         }
 
-        AuditLog::record($request->user(), 'settings.updated', $request->user(), ['keys' => array_keys($validated)]);
+        $runtimeConfig->apply($settings);
+
+        AuditLog::record($request->user(), 'settings.updated', $request->user(), ['keys' => $updatedKeys]);
 
         return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Platform settings saved.', 'variant' => 'success']);
+    }
+
+    public function uploadLogo(Request $request, Settings $settings): RedirectResponse
+    {
+        $request->validate([
+            // Raster images only: reject SVG, HTML, PHP, and oversized files.
+            'logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'mimetypes:image/png,image/jpeg,image/webp', 'max:2048'],
+        ]);
+
+        $file = $request->file('logo');
+        $ext = strtolower($file->extension() ?: 'png');
+        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) {
+            $ext = 'png';
+        }
+
+        $contents = file_get_contents($file->getRealPath());
+        $hash = substr(hash('sha256', (string) $contents), 0, 16);
+        $filename = "logo-{$hash}.{$ext}";
+
+        $disk = Storage::disk('local');
+
+        // Delete previous branding logo if different.
+        $previous = $settings->get('app_logo_path');
+        if (is_string($previous) && $previous !== "branding/{$filename}" && $disk->exists($previous)) {
+            $disk->delete($previous);
+        }
+
+        $disk->put("branding/{$filename}", (string) $contents);
+
+        $url = route('media.branding', ['file' => $filename], false);
+        $settings->set('app_logo_path', "branding/{$filename}", secret: false, public: false);
+        $settings->set('app_logo_url', $url, secret: false, public: true);
+
+        AuditLog::record($request->user(), 'settings.logo_uploaded', $request->user(), ['file' => $filename]);
+
+        return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Custom logo updated.', 'variant' => 'success']);
+    }
+
+    public function removeLogo(Request $request, Settings $settings): RedirectResponse
+    {
+        $disk = Storage::disk('local');
+        $previous = $settings->get('app_logo_path');
+        if (is_string($previous) && $disk->exists($previous)) {
+            $disk->delete($previous);
+        }
+
+        PlatformSetting::query()->whereIn('key', ['app_logo_path', 'app_logo_url'])->delete();
+
+        AuditLog::record($request->user(), 'settings.logo_removed', $request->user());
+
+        return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Custom logo removed.', 'variant' => 'success']);
+    }
+
+    public function testSmtp(Request $request, Settings $settings, RuntimeConfig $runtimeConfig): RedirectResponse
+    {
+        $validated = $request->validate([
+            'to' => ['sometimes', 'nullable', 'email', 'max:255'],
+        ]);
+
+        $runtimeConfig->apply($settings);
+
+        $recipient = $validated['to'] ?? $request->user()->email;
+        $appName = (string) config('app.name', 'AI SaaS Directory');
+
+        try {
+            Mail::raw(
+                "This is a test email from {$appName} confirming your SMTP configuration works for notifications and email verifications.",
+                function ($message) use ($recipient, $appName) {
+                    $message->to($recipient)->subject("{$appName} — SMTP Test Email");
+                }
+            );
+        } catch (Throwable $e) {
+            return back()->with('toast', [
+                'id' => uniqid('t', true),
+                'message' => 'SMTP test failed: '.$e->getMessage(),
+                'variant' => 'error',
+            ]);
+        }
+
+        AuditLog::record($request->user(), 'settings.smtp_tested', $request->user(), ['to' => $recipient]);
+
+        return back()->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => "Test email sent to {$recipient}.",
+            'variant' => 'success',
+        ]);
     }
 }

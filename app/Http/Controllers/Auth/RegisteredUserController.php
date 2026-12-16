@@ -49,7 +49,13 @@ class RegisteredUserController extends Controller
             return $provision->handle($user);
         });
 
-        event(new Registered($user));
+        $requireVerification = (bool) app(\App\Domain\Admin\Services\Settings::class)->get('require_email_verification', true);
+
+        if ($requireVerification) {
+            event(new Registered($user));
+        } else {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
 
         Auth::login($user);
 

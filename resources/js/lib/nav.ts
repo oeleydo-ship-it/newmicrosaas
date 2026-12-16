@@ -10,6 +10,7 @@ export const primaryNav: NavItem[] = [
     { label: 'Categories', href: '/categories' },
     { label: 'Alternatives', href: '/alternatives' },
     { label: 'Collections', href: '/collections' },
+    { label: 'Forum', href: '/forum' },
 ];
 
 export const searchHref = '/search';
@@ -29,6 +30,7 @@ export const footerGroups: { title: string; links: NavItem[] }[] = [
     {
         title: 'Community',
         links: [
+            { label: 'Forum', href: '/forum' },
             { label: 'Submit a product', href: '/submit' },
             { label: 'Search', href: '/search' },
         ],

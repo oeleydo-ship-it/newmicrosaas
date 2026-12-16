@@ -31,4 +31,26 @@ class MediaController extends Controller
             'Content-Security-Policy' => "default-src 'none'",
         ]);
     }
+
+    public function branding(string $file): StreamedResponse|HttpResponse
+    {
+        abort_unless(preg_match('/^logo-[a-f0-9]{16}\.(png|jpg|jpeg|webp)$/', $file, $m) === 1, 404);
+
+        $path = "branding/{$file}";
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+
+        $mime = match (strtolower($m[1])) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => 'image/jpeg',
+        };
+
+        return $disk->response($path, null, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+        ]);
+    }
 }
