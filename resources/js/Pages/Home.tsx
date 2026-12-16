@@ -268,17 +268,20 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
         return allFeedItems.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
     }, [allFeedItems, selectedCategory]);
 
-    // Trending Today sidebar: prefer today -> week -> all -> top of feed.
+    // Trending Today sidebar: always display a ranked top 3 (today -> week -> all -> feed).
     const trendingItems = useMemo(() => {
-        const candidates =
-            feed.trending.today.length > 0
-                ? feed.trending.today
-                : feed.trending.week.length > 0
-                    ? feed.trending.week
-                    : feed.trending.all.length > 0
-                        ? feed.trending.all
-                        : allFeedItems;
-        return candidates.slice(0, 3);
+        const seen = new Set<number>();
+        const top: ProductCardData[] = [];
+        for (const list of [feed.trending.today, feed.trending.week, feed.trending.all, allFeedItems]) {
+            for (const item of list) {
+                if (!seen.has(item.id)) {
+                    seen.add(item.id);
+                    top.push(item);
+                    if (top.length === 3) return top;
+                }
+            }
+        }
+        return top;
     }, [feed.trending, allFeedItems]);
 
     const todayLaunchesCount = stats?.today_launches_count ?? visibleItems.length;
@@ -314,8 +317,8 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
             {feed.categories.length > 0 && (
                 <section aria-label="Categories" className="border-b border-border bg-background">
                     <div className="mx-auto max-w-[1160px] px-4 py-3.5 sm:px-6">
-                        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-                            {feed.categories.slice(0, 10).map((cat) => {
+                        <div className="flex flex-wrap items-center gap-2">
+                            {feed.categories.slice(0, 8).map((cat) => {
                                 const active = selectedCategory === cat.slug;
                                 return (
                                     <button
