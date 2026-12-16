@@ -70,10 +70,21 @@ class SubmissionPreviewController extends Controller
         ]);
     }
 
-    public function upload(UploadAssetRequest $request, Submission $submission, string $slot, UploadSubmissionAsset $upload): RedirectResponse
+    public function upload(UploadAssetRequest $request, Submission $submission, string $slot, UploadSubmissionAsset $upload): RedirectResponse|JsonResponse
     {
         $this->owned($request, $submission);
         $upload->handle($submission, $slot, $request->file('file'));
+
+        if ($request->wantsJson()) {
+            $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+            $url = SubmissionAssets::url($submission, $result, $slot);
+            $sep = $url && str_contains($url, '?') ? '&' : '?';
+
+            return response()->json([
+                'url' => $url ? $url.$sep.'v='.time() : null,
+                'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.',
+            ]);
+        }
 
         return redirect()->route('submissions.preview', $submission)
             ->with('toast', ['id' => Str::random(8), 'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.', 'variant' => 'success']);

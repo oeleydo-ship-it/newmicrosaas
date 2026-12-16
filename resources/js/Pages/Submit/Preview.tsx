@@ -7,7 +7,8 @@ import PublicLayout from '@/Layouts/PublicLayout';
 import { LISTING_LIMITS as L } from '@/lib/listingLimits';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ImagePlus, Plus, Trash2 } from 'lucide-react';
+import axios from 'axios';
+import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { Controller, FieldPath, useFieldArray, useForm } from 'react-hook-form';
 import { PreviewFormValues, previewSchema, toPayload } from './previewSchema';
@@ -53,35 +54,56 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, up
     const input = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [local, setLocal] = useState<string | undefined>();
+    const [previewSrc, setPreviewSrc] = useState<string | null>(src);
+    const [badgeSource, setBadgeSource] = useState<Provenance | undefined>(source);
 
-    const pick = (file: File | undefined) => {
+    const pick = async (file: File | undefined) => {
         setLocal(undefined);
         onAttempt();
         if (!file) return;
         const limit = kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes;
         if (!uploads.mimes.includes(file.type)) return setLocal('Upload a PNG, JPEG, WebP or GIF image.');
         if (file.size > limit) return setLocal(`That image is too large (max ${limit / 1024 / 1024} MB).`);
-        router.post(url, { file }, {
-            forceFormData: true,
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => setBusy(true),
-            onFinish: () => {
-                setBusy(false);
-                if (input.current) input.current.value = '';
-            },
-        });
+
+        setBusy(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const res = await axios.post<{ url?: string | null }>(url, formData, {
+                headers: { Accept: 'application/json' },
+            });
+            if (res.data?.url) {
+                setPreviewSrc(res.data.url);
+                setBadgeSource({ source: 'upload', label: 'Uploaded by you', confidence: null });
+            }
+        } catch (err: unknown) {
+            const message =
+                axios.isAxiosError(err) && err.response?.data?.errors?.file?.[0]
+                    ? String(err.response.data.errors.file[0])
+                    : axios.isAxiosError(err) && err.response?.data?.message
+                      ? String(err.response.data.message)
+                      : 'Upload failed. Please try another image.';
+            setLocal(message);
+        } finally {
+            setBusy(false);
+            if (input.current) input.current.value = '';
+        }
     };
 
     return (
         <div>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{label}</span>
-                <SourceBadge info={source} />
+                <SourceBadge info={badgeSource} />
             </div>
-            <div className={kind === 'logo' ? 'flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted' : 'overflow-hidden rounded-lg border border-border bg-muted'}>
-                {src ? (
-                    <img src={src} alt={alt} className={kind === 'logo' ? 'h-full w-full object-contain' : 'w-full object-cover'} />
+            <div className={kind === 'logo' ? 'relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted' : 'relative overflow-hidden rounded-lg border border-border bg-muted'}>
+                {busy ? (
+                    <div className="flex min-h-[5.5rem] w-full flex-col items-center justify-center gap-1.5 p-3 text-xs font-medium text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                        <span>Uploading image...</span>
+                    </div>
+                ) : previewSrc ? (
+                    <img src={previewSrc} alt={alt} className={kind === 'logo' ? 'h-full w-full object-contain' : 'w-full object-cover'} />
                 ) : (
                     <p className="p-3 text-sm text-muted-foreground">{kind === 'logo' ? 'No logo found.' : 'No screenshot captured.'}</p>
                 )}
@@ -89,7 +111,8 @@ function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, up
             <div className="mt-2">
                 <input id={id} ref={input} type="file" accept={uploads.mimes.join(',')} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} aria-describedby={`${id}-err`} />
                 <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => input.current?.click()}>
-                    <ImagePlus className="h-4 w-4" aria-hidden="true" /> {busy ? 'Uploading...' : src ? `Replace ${kind}` : `Upload ${kind}`}
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" aria-hidden="true" />}
+                    {busy ? 'Uploading image...' : previewSrc ? `Replace ${kind}` : `Upload ${kind}`}
                 </Button>
                 <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG, WebP or GIF, up to {(kind === 'logo' ? uploads.logo_max_bytes : uploads.screenshot_max_bytes) / 1024 / 1024} MB. SVG is not supported.</p>
                 <FieldError id={`${id}-err`} message={local ?? errors} />
