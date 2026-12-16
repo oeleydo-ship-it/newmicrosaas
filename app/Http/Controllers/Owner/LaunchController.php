@@ -79,6 +79,8 @@ class LaunchController extends Controller
 
         return Inertia::render('Owner/Launches/Create', [
             'products' => $products,
+            'categories' => \App\Domain\Catalog\Models\Category::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
+            'pricing_models' => array_column(\App\Domain\Catalog\Enums\PricingModel::cases(), 'value'),
             'today' => LaunchSettings::today()->toDateString(),
             'timezone' => LaunchSettings::timezone(),
             'require_approval' => LaunchSettings::requireApproval(),
@@ -101,6 +103,24 @@ class LaunchController extends Controller
                 'launch_time' => ['nullable', 'string', 'regex:/^\d{2}:\d{2}$/'],
                 'tagline' => ['required', 'string', 'max:'.config('launch.tagline_max', 160)],
                 'description' => ['nullable', 'string', 'max:'.config('launch.description_max', 5000)],
+                'pricing_model' => ['nullable', 'string', 'in:'.implode(',', array_column(\App\Domain\Catalog\Enums\PricingModel::cases(), 'value'))],
+                'starting_price' => ['nullable', 'string', 'max:40'],
+                'affiliate_commission' => ['nullable', 'string', 'max:60'],
+                'promo_code' => ['nullable', 'string', 'max:60'],
+                'promo_description' => ['nullable', 'string', 'max:240'],
+                'categories' => ['sometimes', 'array', 'max:4'],
+                'categories.*' => ['integer', 'exists:categories,id'],
+                'founders' => ['nullable', 'string', 'max:400'],
+                'tech_stack' => ['sometimes', 'array', 'max:20'],
+                'tech_stack.*' => ['string', 'max:50'],
+                'indie_tags' => ['sometimes', 'array', 'max:10'],
+                'indie_tags.*' => ['string', 'max:40'],
+                'alternatives_to' => ['sometimes', 'array', 'max:3'],
+                'alternatives_to.*' => ['string', 'max:60'],
+                'status_badges' => ['sometimes', 'array', 'max:4'],
+                'status_badges.*' => ['string', 'in:'.implode(',', \App\Domain\Catalog\Support\FounderBadges::keys())],
+                'logo_file' => ['nullable', 'file', 'max:'.config('submission.logo_max_kb', 10240)],
+                'screenshot_file' => ['nullable', 'file', 'max:'.config('submission.screenshot_max_kb', 20480)],
                 'save_as_draft' => ['sometimes', 'boolean'],
             ]);
 
@@ -112,17 +132,62 @@ class LaunchController extends Controller
                 $slug = $slugBase.'-'.$i++;
             }
 
+            $cleanList = static fn (array $items, int $max, int $maxLen): array => array_slice(
+                array_values(array_unique(array_filter(array_map(
+                    static fn ($v) => \Illuminate\Support\Str::limit(trim(strip_tags((string) $v)), $maxLen, ''),
+                    $items
+                )))),
+                0,
+                $max
+            );
+
+            $founders = $cleanList(explode(',', (string) ($validated['founders'] ?? '')), 10, 80);
+
             $product = Product::query()->create([
                 'name' => trim($validated['product_name']),
                 'slug' => $slug,
                 'website_url' => trim($validated['website_url']),
                 'tagline' => trim($validated['tagline']),
                 'description' => trim((string) ($validated['description'] ?? '')) ?: trim($validated['tagline']),
+                'pricing_model' => $validated['pricing_model'] ?? 'unknown',
+                'starting_price' => trim((string) ($validated['starting_price'] ?? '')) ?: null,
+                'affiliate_commission' => trim((string) ($validated['affiliate_commission'] ?? '')) ?: null,
+                'promo_code' => trim((string) ($validated['promo_code'] ?? '')) ?: null,
+                'promo_description' => trim((string) ($validated['promo_description'] ?? '')) ?: null,
+                'founders' => $founders,
+                'tech_stack' => $cleanList((array) ($validated['tech_stack'] ?? []), 20, 50),
+                'indie_tags' => $cleanList((array) ($validated['indie_tags'] ?? []), 10, 40),
+                'alternatives_to' => $cleanList((array) ($validated['alternatives_to'] ?? []), 3, 60),
+                'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($validated['status_badges'] ?? [])),
                 'status' => ProductStatus::Published,
                 'published_at' => now(),
+                'last_verified_at' => now(),
+                'last_activity_at' => now(),
+                'iso_week' => now()->format('o-\WW'),
                 'submitted_by' => $user->id,
                 'owner_id' => $user->id,
             ]);
+
+            if (! empty($validated['categories'])) {
+                $product->syncCategories(array_map('intval', $validated['categories']));
+            }
+
+            if ($request->hasFile('logo_file')) {
+                try {
+                    app(\App\Domain\Catalog\Actions\UploadProductAsset::class)->handle($product, 'logo', $request->file('logo_file'));
+                } catch (\Throwable) {
+                    // non-fatal: launch still proceeds
+                }
+            }
+            if ($request->hasFile('screenshot_file')) {
+                try {
+                    app(\App\Domain\Catalog\Actions\UploadProductAsset::class)->handle($product, 'screenshot', $request->file('screenshot_file'));
+                } catch (\Throwable) {
+                    // non-fatal: launch still proceeds
+                }
+            }
+
+            app(\App\Domain\Forum\Actions\EnsureLaunchForumThread::class)->handle($product, $user);
 
             $launch = $schedule->handle($user, $product, $validated);
 
