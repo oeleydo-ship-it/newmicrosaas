@@ -4,6 +4,7 @@ import { ProductCardData } from '@/Components/domain/ProductCard';
 import { UpvoteButton } from '@/Components/domain/UpvoteButton';
 import { Button } from '@/Components/ui/Button';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { FOUNDER_BADGE_MAP } from '@/lib/founderBadges';
 import { Head, Link } from '@inertiajs/react';
 import {
     BarChart3,
@@ -21,6 +22,7 @@ import {
     Users,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ChangelogEntry, LinkedForumDiscussion, LinkedForumThread, ProductChangelogsPanel } from './partials/ProductChangelogAndForum';
 import { ProductCommentNode, ProductComments } from './partials/ProductComments';
 import { Reviews, ReviewsProps } from './partials/Reviews';
 
@@ -34,6 +36,7 @@ interface ProductDetail extends ProductCardData {
     tags: { name: string; slug: string }[];
     founders?: string[];
     tech_stack?: string[];
+    status_badges?: string[];
     features: { id: number; title: string; description: string | null }[];
     images: { id: number; url: string | null; alt: string | null }[];
     links: { id: number; label: string; url: string; type: string | null }[];
@@ -59,6 +62,9 @@ const socialTypes = ['twitter', 'x', 'linkedin', 'github', 'facebook', 'youtube'
 interface ShowProps {
     product: ProductDetail;
     comments?: ProductCommentNode[];
+    changelogs?: ChangelogEntry[];
+    can_post_changelog?: boolean;
+    linked_forum_thread?: LinkedForumThread | null;
     similar: ProductCardData[];
     seo: {
         title?: string;
@@ -77,11 +83,14 @@ interface ShowProps {
 /** JSON-LD must not be able to close its own <script> element. */
 const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g, '\\u003c');
 
-type TabKey = 'overview' | 'reviews' | 'features' | 'pricing';
+type TabKey = 'overview' | 'changelog' | 'reviews' | 'features' | 'pricing';
 
 export default function Show({
     product,
     comments = [],
+    changelogs = [],
+    can_post_changelog = false,
+    linked_forum_thread = null,
     similar,
     seo,
     structured_data,
@@ -109,6 +118,7 @@ export default function Show({
 
     const tabs: { key: TabKey; label: string }[] = [
         { key: 'overview', label: 'Overview' },
+        { key: 'changelog', label: `Changelog / Updates${changelogs.length > 0 ? ` (${changelogs.length})` : ''}` },
         { key: 'reviews', label: `Reviews${product.reviews_count > 0 ? ` (${product.reviews_count})` : ''}` },
         { key: 'features', label: 'Features' },
         { key: 'pricing', label: 'Pricing' },
@@ -382,7 +392,28 @@ export default function Show({
                                             ))}
                                         </div>
                                     )}
+                                    {(product.status_badges?.length ?? 0) > 0 && (
+                                        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                                            <span className="text-xs font-semibold text-muted-foreground">Status:</span>
+                                            {(product.status_badges ?? []).map((bk) => {
+                                                const def = FOUNDER_BADGE_MAP[bk];
+                                                if (!def) return null;
+                                                return (
+                                                    <Link
+                                                        key={bk}
+                                                        href={`/products?badge=${encodeURIComponent(bk)}`}
+                                                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${def.className}`}
+                                                    >
+                                                        {def.label}
+                                                    </Link>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
+
+                                {/* LINKED COMMUNITY FORUM DISCUSSION */}
+                                {linked_forum_thread && <LinkedForumDiscussion thread={linked_forum_thread} />}
 
                                 {/* COMMENT AREA (Threaded Discussion) */}
                                 <ProductComments productSlug={product.slug} comments={comments} />
@@ -401,6 +432,15 @@ export default function Show({
                                     />
                                 </section>
                             </div>
+                        )}
+
+                        {/* CHANGELOG / UPDATES TAB */}
+                        {activeTab === 'changelog' && (
+                            <ProductChangelogsPanel
+                                productSlug={product.slug}
+                                changelogs={changelogs}
+                                canPost={can_post_changelog}
+                            />
                         )}
 
                         {/* REVIEWS TAB */}

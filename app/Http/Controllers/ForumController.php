@@ -70,9 +70,13 @@ class ForumController extends Controller
             : 'hot';
 
         $search = trim($request->string('q')->toString());
+        $badge = trim($request->string('badge')->toString());
+        if (! in_array($badge, \App\Domain\Catalog\Support\FounderBadges::keys(), true)) {
+            $badge = '';
+        }
         $pageNum = max(1, (int) $request->query('page', 1));
 
-        $buildPosts = function () use ($activeTopic, $search, $sort) {
+        $buildPosts = function () use ($activeTopic, $search, $sort, $badge) {
             $query = ForumPost::query()
                 ->select([
                     'id',
@@ -83,6 +87,7 @@ class ForumController extends Controller
                     'slug',
                     DB::raw('LEFT(body, 320) as body'),
                     'link_url',
+                    'status_badges',
                     'score',
                     'comments_count',
                     'is_pinned',
@@ -97,6 +102,7 @@ class ForumController extends Controller
                     'product:id,name,slug',
                 ])
                 ->when($activeTopic !== null, fn ($q) => $q->where('topic_id', $activeTopic['id']))
+                ->when($badge !== '', fn ($q) => $q->whereJsonContains('status_badges', $badge))
                 ->when($search !== '', function ($q) use ($search) {
                     $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
                     $q->where(function ($sub) use ($like) {
@@ -122,6 +128,7 @@ class ForumController extends Controller
                 'slug' => $post->slug,
                 'excerpt' => Str::limit(strip_tags((string) $post->body), 220),
                 'link_url' => $post->link_url,
+                'status_badges' => array_values(array_filter((array) ($post->status_badges ?? []))),
                 'score' => (int) $post->score,
                 'comments_count' => (int) $post->comments_count,
                 'is_pinned' => (bool) $post->is_pinned,
@@ -141,7 +148,7 @@ class ForumController extends Controller
             ])->toArray();
         };
 
-        $cacheable = $search === '' && $pageNum === 1;
+        $cacheable = $search === '' && $badge === '' && $pageNum === 1;
         $cacheKey = 'forum:feed:v1:'.($activeTopic['slug'] ?? 'all').':'.$sort;
         $posts = $cacheable
             ? Cache::remember($cacheKey, 20, $buildPosts)
@@ -167,6 +174,8 @@ class ForumController extends Controller
             'active_topic' => $activeTopic,
             'sort' => $sort,
             'q' => $search,
+            'badge' => $badge,
+            'founder_badges' => \App\Domain\Catalog\Support\FounderBadges::options(),
             'posts' => $posts,
         ]);
     }
@@ -189,6 +198,7 @@ class ForumController extends Controller
         return Inertia::render('Forum/Create', [
             'topics' => $topics,
             'products' => $products,
+            'founder_badges' => \App\Domain\Catalog\Support\FounderBadges::options(),
             'default_topic' => $request->string('topic')->toString() ?: null,
         ]);
     }
@@ -200,6 +210,8 @@ class ForumController extends Controller
             'title' => ['required', 'string', 'min:4', 'max:180'],
             'body' => ['required', 'string', 'min:10', 'max:10000'],
             'link_url' => ['nullable', 'url:http,https', 'max:255'],
+            'status_badges' => ['sometimes', 'array', 'max:4'],
+            'status_badges.*' => ['string', Rule::in(\App\Domain\Catalog\Support\FounderBadges::keys())],
             'product_id' => [
                 'nullable',
                 'integer',
@@ -219,6 +231,7 @@ class ForumController extends Controller
                 'slug' => $slug,
                 'body' => trim($validated['body']),
                 'link_url' => ! empty($validated['link_url']) ? trim($validated['link_url']) : null,
+                'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($validated['status_badges'] ?? [])),
                 'score' => 1,
             ]);
 

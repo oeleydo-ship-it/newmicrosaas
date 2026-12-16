@@ -42,6 +42,8 @@ class ProductCardPresenter
             'rating_avg' => $p->rating_avg !== null ? (float) $p->rating_avg : null,
             'reviews_count' => $p->reviews_count,
             'is_featured' => $p->is_featured,
+            'status_badges' => array_values(array_filter((array) ($p->status_badges ?? []))),
+            'last_activity_at' => $p->last_activity_at?->toIso8601String(),
             'category' => $p->categories->first()?->only(['name', 'slug']),
         ];
 

@@ -36,6 +36,7 @@ export const previewSchema = z.object({
     launch_date: z.string(),
     founders: z.string(),
     tech_stack: z.array(z.string().max(50)).max(20, 'Select at most 20 technologies.'),
+    status_badges: z.array(z.string()).max(4),
     links: z
         .array(
             z.object({
@@ -70,6 +71,7 @@ export function toPayload(v: PreviewFormValues) {
         launch_date: v.launch_mode === 'scheduled' ? v.launch_date : null,
         founders: Array.from(new Set(v.founders.split(',').map((s) => s.trim()).filter(Boolean))).slice(0, 10),
         tech_stack: Array.from(new Set(v.tech_stack.map((s) => s.trim()).filter(Boolean))).slice(0, 20),
+        status_badges: v.status_badges,
         links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
     };
 }

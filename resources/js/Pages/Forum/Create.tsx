@@ -2,6 +2,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { FOUNDER_BADGES } from '@/lib/founderBadges';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { FormEvent } from 'react';
@@ -34,6 +35,7 @@ export default function ForumCreate({ topics, products, default_topic }: Props) 
         body: '',
         link_url: '',
         product_id: '',
+        status_badges: [] as string[],
     });
 
     const submit = (e: FormEvent) => {
@@ -132,6 +134,36 @@ export default function ForumCreate({ topics, products, default_topic }: Props) 
                                     ))}
                                 </select>
                                 {form.errors.product_id && <p className="mt-1 text-xs text-destructive">{form.errors.product_id}</p>}
+                            </div>
+                        </div>
+
+                        <div>
+                            <Label>Founder feedback &amp; status badges (optional)</Label>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                {FOUNDER_BADGES.map((b) => {
+                                    const active = form.data.status_badges.includes(b.key);
+                                    return (
+                                        <button
+                                            key={b.key}
+                                            type="button"
+                                            onClick={() =>
+                                                form.setData(
+                                                    'status_badges',
+                                                    active
+                                                        ? form.data.status_badges.filter((x) => x !== b.key)
+                                                        : [...form.data.status_badges, b.key],
+                                                )
+                                            }
+                                            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                                active
+                                                    ? 'border-primary bg-primary text-primary-foreground'
+                                                    : 'border-border bg-surface text-foreground hover:bg-muted'
+                                            }`}
+                                        >
+                                            {active ? `✓ ${b.label}` : b.label}
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
 

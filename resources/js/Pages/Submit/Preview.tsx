@@ -4,6 +4,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/Card';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { FOUNDER_BADGES } from '@/lib/founderBadges';
 import { LISTING_LIMITS as L } from '@/lib/listingLimits';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -23,6 +24,7 @@ interface Draft {
     pricing_model: string;
     founders?: string[];
     tech_stack?: string[];
+    status_badges?: string[];
     links: { label: string; url: string }[];
 }
 
@@ -170,6 +172,7 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         launch_date: '',
         founders: (draft.founders ?? []).join(', '),
         tech_stack: draft.tech_stack ?? [],
+        status_badges: draft.status_badges ?? [],
         links: draft.links,
     };
 
@@ -473,6 +476,45 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                         }}
                                     />
                                     <FieldError message={errors.tech_stack?.message} />
+                                </div>
+
+                                <div>
+                                    <Label className="mb-1.5">Founder feedback &amp; status badges (optional)</Label>
+                                    <Controller
+                                        control={control}
+                                        name="status_badges"
+                                        render={({ field }) => {
+                                            const selected = field.value ?? [];
+                                            const toggle = (key: string) => {
+                                                field.onChange(
+                                                    selected.includes(key)
+                                                        ? selected.filter((x) => x !== key)
+                                                        : [...selected, key],
+                                                );
+                                            };
+                                            return (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {FOUNDER_BADGES.map((b) => {
+                                                        const active = selected.includes(b.key);
+                                                        return (
+                                                            <button
+                                                                key={b.key}
+                                                                type="button"
+                                                                onClick={() => toggle(b.key)}
+                                                                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                                                    active
+                                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                                        : 'border-border bg-surface text-foreground hover:bg-muted'
+                                                                }`}
+                                                            >
+                                                                {active ? `✓ ${b.label}` : b.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            );
+                                        }}
+                                    />
                                 </div>
                             </CardContent>
                         </Card>

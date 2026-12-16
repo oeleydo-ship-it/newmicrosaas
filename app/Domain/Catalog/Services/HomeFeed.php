@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class HomeFeed
 {
-    public const KEY = 'home:feed:v2';
+    public const KEY = 'home:feed:v3';
 
     public const TTL = 300;
 
@@ -79,6 +79,10 @@ class HomeFeed
                 self::topRatedOrder(self::published()),
             ),
             'topLastWeek' => $lastWeek,
+            'recentlyUpdated' => self::cards(
+                self::published()->orderByRaw('COALESCE(last_activity_at, published_at, created_at) desc')->orderByDesc('id'),
+                12,
+            ),
             'categories' => self::categories(),
         ];
     }

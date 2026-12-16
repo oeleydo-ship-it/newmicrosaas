@@ -9,12 +9,14 @@ export interface DirectoryFilters {
     pricing?: string;
     min_rating?: number;
     type?: string;
+    badge?: string;
 }
 
 export interface DirectoryOptions {
     pricing: string[];
     types: string[];
     sorts: string[];
+    badges?: { key: string; label: string }[];
 }
 
 const labels: Record<string, string> = {
@@ -34,6 +36,7 @@ const labels: Record<string, string> = {
     popular: 'Most popular',
     rated: 'Highest rated',
     trending: 'Trending',
+    updated: 'Recently updated',
 };
 export const label = (v: string) => labels[v] ?? v;
 
@@ -64,6 +67,7 @@ export function FilterSidebar({
         category: filters.category ?? '',
         pricing: filters.pricing ?? '',
         type: filters.type ?? '',
+        badge: filters.badge ?? '',
         min_rating: filters.min_rating ? String(filters.min_rating) : '',
         sort,
     });
@@ -165,6 +169,21 @@ export function FilterSidebar({
                     ))}
                 </select>
             </div>
+            {(options.badges?.length ?? 0) > 0 && (
+                <div>
+                    <label htmlFor="f-badge" className="mb-1 block text-sm font-medium">
+                        Founder status
+                    </label>
+                    <select id="f-badge" value={values.badge} onChange={set('badge')} className={field}>
+                        <option value="">Any status</option>
+                        {(options.badges ?? []).map((b) => (
+                            <option key={b.key} value={b.key}>
+                                {b.label}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
             {filters.tag && <p className="text-sm text-muted-foreground">Tag: #{filters.tag}</p>}
             <div className="flex gap-2">
                 <Button type="submit" size="sm">

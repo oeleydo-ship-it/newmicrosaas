@@ -5,6 +5,7 @@ namespace App\Domain\Catalog\Queries;
 use App\Domain\Catalog\Enums\PricingModel;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Catalog\Support\FounderBadges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -12,7 +13,7 @@ class ProductDirectoryQuery
 {
     public const PER_PAGE = 24;
 
-    public const SORTS = ['recent', 'popular', 'rated', 'trending'];
+    public const SORTS = ['recent', 'popular', 'rated', 'trending', 'updated'];
 
     /**
      * Strip a raw request filter array down to the supported, validated values.
@@ -38,6 +39,9 @@ class ProductDirectoryQuery
         }
         if (is_string($filters['type'] ?? null) && ProductType::tryFrom($filters['type'])) {
             $out['type'] = $filters['type'];
+        }
+        if (is_string($filters['badge'] ?? null) && in_array($filters['badge'], FounderBadges::keys(), true)) {
+            $out['badge'] = $filters['badge'];
         }
         $rating = $filters['min_rating'] ?? null;
         if ((is_string($rating) || is_int($rating)) && preg_match('/^[1-5]$/', (string) $rating)) {
@@ -71,12 +75,14 @@ class ProductDirectoryQuery
             ->when($filters['tag'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('tags', fn ($t) => $t->where('tags.slug', $slug)))
             ->when($filters['pricing'] ?? null, fn (Builder $q, string $v) => $q->where('pricing_model', $v))
             ->when($filters['type'] ?? null, fn (Builder $q, string $v) => $q->where('product_type', $v))
+            ->when($filters['badge'] ?? null, fn (Builder $q, string $v) => $q->whereJsonContains('status_badges', $v))
             ->when($filters['min_rating'] ?? null, fn (Builder $q, int $v) => $q->where('rating_avg', '>=', $v));
 
         match (self::normalizeSort($sort)) {
             'popular' => $query->orderByRaw('(votes_count + reviews_count) desc')->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
             'rated' => HomeFeed::topRatedOrder($query),
             'trending' => HomeFeed::trendingOrder($query),
+            'updated' => $query->orderByRaw('COALESCE(last_activity_at, published_at, created_at) desc')->orderByDesc('id'),
             default => $query->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
         };
 

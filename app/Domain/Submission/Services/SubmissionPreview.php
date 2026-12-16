@@ -66,6 +66,7 @@ class SubmissionPreview
             'pricing_model' => (string) ($listing['pricing_model'] ?? 'unknown'),
             'founders' => [],
             'tech_stack' => [],
+            'status_badges' => [],
             'links' => $links,
         ];
     }

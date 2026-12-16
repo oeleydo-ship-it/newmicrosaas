@@ -21,6 +21,7 @@ class ForumPost extends Model
         'slug',
         'body',
         'link_url',
+        'status_badges',
         'score',
         'comments_count',
         'is_pinned',
@@ -35,6 +36,7 @@ class ForumPost extends Model
             'comments_count' => 'integer',
             'is_pinned' => 'boolean',
             'is_locked' => 'boolean',
+            'status_badges' => 'array',
             'hidden_at' => 'datetime',
         ];
     }

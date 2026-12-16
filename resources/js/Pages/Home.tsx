@@ -30,6 +30,7 @@ interface Feed {
     recent: ProductCardData[];
     topRated: ProductCardData[];
     topLastWeek?: ProductCardData[];
+    recentlyUpdated?: ProductCardData[];
     categories: CategoryCardData[];
 }
 
@@ -247,6 +248,7 @@ function SidebarNewsletter() {
 export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [] }: Props) {
     const { name } = useBranding();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+    const [feedTab, setFeedTab] = useState<'today' | 'updated'>('today');
     const [notifiedIds, setNotifiedIds] = useState<Record<number, boolean>>({});
 
     // Combine today's launches, featured, and recent into a rich de-duplicated main daily feed.
@@ -265,9 +267,12 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
     }, [feed]);
 
     const visibleItems = useMemo(() => {
-        if (!selectedCategory) return allFeedItems.slice(0, 12);
-        return allFeedItems.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
-    }, [allFeedItems, selectedCategory]);
+        const source = feedTab === 'updated' && (feed.recentlyUpdated?.length ?? 0) > 0
+            ? (feed.recentlyUpdated ?? [])
+            : allFeedItems;
+        if (!selectedCategory) return source.slice(0, 12);
+        return source.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
+    }, [allFeedItems, feed.recentlyUpdated, feedTab, selectedCategory]);
 
     // Trending Today sidebar: always display a ranked top 3 (today -> week -> all -> feed).
     const trendingItems = useMemo(() => {
@@ -354,12 +359,33 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
                 <div className="grid grid-cols-1 border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px]">
                     {/* Left Column: Today's Feed */}
                     <section aria-labelledby="today-feed-heading" className="min-w-0">
-                        <div className="flex items-center justify-between border-b border-border px-6 py-3.5">
-                            <h2 id="today-feed-heading" className="text-[13.5px] font-semibold text-foreground">
-                                {selectedCategory
-                                    ? `${feed.categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory} — ${todayDateLabel}`
-                                    : `Today — ${todayDateLabel}`}
-                            </h2>
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-3">
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setFeedTab('today')}
+                                    className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
+                                        feedTab === 'today'
+                                            ? 'bg-primary-soft text-primary'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    {selectedCategory
+                                        ? `${feed.categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory} — ${todayDateLabel}`
+                                        : `Today — ${todayDateLabel}`}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setFeedTab('updated')}
+                                    className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
+                                        feedTab === 'updated'
+                                            ? 'bg-primary-soft text-primary'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    Recently Updated
+                                </button>
+                            </div>
                             {selectedCategory && (
                                 <button
                                     type="button"

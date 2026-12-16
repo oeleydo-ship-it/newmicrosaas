@@ -57,6 +57,7 @@ class ProductController extends Controller
                 'pricing' => array_column(PricingModel::cases(), 'value'),
                 'types' => array_column(ProductType::cases(), 'value'),
                 'sorts' => ProductDirectoryQuery::SORTS,
+                'badges' => \App\Domain\Catalog\Support\FounderBadges::options(),
             ],
             'seo' => SeoData::forDirectory('Browse AI and SaaS products', 'Discover and compare AI and SaaS products by category, pricing, and rating.', $baseUrl, $noindex),
         ];
@@ -135,6 +136,82 @@ class ProductController extends Controller
             return $nodes;
         };
 
+        $canPostChangelog = $viewer !== null && (
+            $viewer->hasAnyRole(['admin', 'super_admin'])
+            || $product->owner_id === $viewer->id
+            || $product->submitted_by === $viewer->id
+        );
+
+        $changelogs = $product->changelogs()
+            ->with('author:id,name')
+            ->limit(30)
+            ->get()
+            ->map(fn ($c) => [
+                'id' => $c->id,
+                'version' => $c->version,
+                'title' => $c->title,
+                'body' => $c->body,
+                'author' => $c->author?->name ?? 'Maker',
+                'created_at' => $c->created_at?->toIso8601String(),
+                'can_delete' => $canPostChangelog,
+            ])
+            ->values()
+            ->all();
+
+        $linkedThread = null;
+        if ($product->forum_thread_id !== null) {
+            $thread = \App\Domain\Forum\Models\ForumPost::query()
+                ->whereKey($product->forum_thread_id)
+                ->whereNull('hidden_at')
+                ->with('topic:id,name,slug')
+                ->first();
+
+            if ($thread !== null) {
+                $threadComments = \App\Domain\Forum\Models\ForumComment::query()
+                    ->where('post_id', $thread->id)
+                    ->whereNull('hidden_at')
+                    ->with(['author:id,name', 'author.profile:id,user_id,username,display_name'])
+                    ->orderByDesc('score')
+                    ->orderBy('created_at')
+                    ->get();
+
+                $tcByParent = [];
+                foreach ($threadComments as $tc) {
+                    $tcByParent[$tc->parent_id ?? 0][] = $tc;
+                }
+                $buildThreadTree = function (int $parentId, int $depth = 0) use (&$buildThreadTree, $tcByParent): array {
+                    $nodes = [];
+                    foreach ($tcByParent[$parentId] ?? [] as $tc) {
+                        $nodes[] = [
+                            'id' => $tc->id,
+                            'parent_id' => $tc->parent_id,
+                            'body' => $tc->body,
+                            'score' => (int) $tc->score,
+                            'author' => $tc->author ? PublicIdentity::name($tc->author) : 'Deleted user',
+                            'author_username' => $tc->author?->profile?->username,
+                            'created_at' => $tc->created_at?->toIso8601String(),
+                            'replies' => $depth < 4 ? $buildThreadTree($tc->id, $depth + 1) : [],
+                        ];
+                    }
+
+                    return $nodes;
+                };
+
+                $linkedThread = [
+                    'id' => $thread->id,
+                    'slug' => $thread->slug,
+                    'title' => $thread->title,
+                    'score' => (int) $thread->score,
+                    'comments_count' => (int) $thread->comments_count,
+                    'is_locked' => (bool) $thread->is_locked,
+                    'topic' => $thread->topic ? ['name' => $thread->topic->name, 'slug' => $thread->topic->slug] : null,
+                    'url' => "/forum/{$thread->slug}",
+                    'reply_url' => "/forum/{$thread->slug}/comments",
+                    'comments' => $buildThreadTree(0),
+                ];
+            }
+        }
+
         return Inertia::render('Products/Show', [
             'product' => [
                 ...ProductCardPresenter::card($product),
@@ -149,6 +226,7 @@ class ProductController extends Controller
                 'tags' => $product->tags->map->only(['name', 'slug'])->values()->all(),
                 'founders' => array_values(array_filter((array) ($product->founders ?? []))),
                 'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
+                'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
                 'images' => $product->images->map(fn ($i) => [
                     'id' => $i->id,
@@ -161,6 +239,9 @@ class ProductController extends Controller
                     ->values()->all(),
                 'owner' => $username ? ['username' => $username, 'name' => PublicIdentity::name($product->owner)] : null,
             ],
+            'changelogs' => $changelogs,
+            'can_post_changelog' => $canPostChangelog,
+            'linked_forum_thread' => $linkedThread,
             'comments' => $buildComments(0),
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
             'seo' => SeoData::forProduct($product, url('/products/'.$product->slug)),

@@ -20,6 +20,10 @@ class ApproveProduct
             throw new AuthorizationException("You can't moderate your own submission.");
         }
 
-        return $this->transition($actor, $product, 'product.approved', self::FROM, ProductStatus::Published);
+        $published = $this->transition($actor, $product, 'product.approved', self::FROM, ProductStatus::Published);
+
+        app(\App\Domain\Forum\Actions\EnsureLaunchForumThread::class)->handle($published, $actor);
+
+        return $published;
     }
 }

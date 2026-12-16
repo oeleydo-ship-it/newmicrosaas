@@ -40,6 +40,8 @@ class ListingEditRequest extends FormRequest
             'founders.*' => ['string', 'max:80'],
             'tech_stack' => ['sometimes', 'array', 'max:20'],
             'tech_stack.*' => ['string', 'max:50'],
+            'status_badges' => ['sometimes', 'array', 'max:4'],
+            'status_badges.*' => ['string', 'in:'.implode(',', \App\Domain\Catalog\Support\FounderBadges::keys())],
             'links' => ['present', 'array', 'max:'.$l['links']['maxItems']],
             'links.*.label' => ['required', 'string', 'max:'.$l['links']['labelMax']],
             'links.*.url' => ['required', 'string', 'max:'.$l['links']['urlMax'], $this->httpUrl()],

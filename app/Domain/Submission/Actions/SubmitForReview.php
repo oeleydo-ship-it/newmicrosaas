@@ -77,6 +77,7 @@ class SubmitForReview
                     'pricing_model' => PricingModel::from($listing['pricing_model'])->value,
                     'founders' => $cleanList((array) ($edited['founders'] ?? []), 10, 80),
                     'tech_stack' => $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50),
+                    'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($edited['status_badges'] ?? [])),
                     'status' => ProductStatus::Pending,
                 ])->save();
 
@@ -150,8 +151,9 @@ class SubmitForReview
             );
             $founders = $cleanList((array) ($edited['founders'] ?? []), 10, 80);
             $techStack = $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50);
+            $statusBadges = \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($edited['status_badges'] ?? []));
 
-            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack) {
+            $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack, $statusBadges) {
                 return Product::create([
                     'name' => $listing['name'],
                     'slug' => null, // regenerated on every attempt by HasUniqueSlug
@@ -162,6 +164,7 @@ class SubmitForReview
                     'product_type' => $type,
                     'founders' => $founders,
                     'tech_stack' => $techStack,
+                    'status_badges' => $statusBadges,
                     'status' => ProductStatus::Pending,
                     'submitted_by' => $locked->user_id,
                 ]);

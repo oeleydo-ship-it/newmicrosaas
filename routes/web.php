@@ -85,6 +85,8 @@ Route::middleware(['auth', 'throttle:bookmark'])->group(function () {
 Route::middleware(['auth', 'verified', 'throttle:review'])->group(function () {
     Route::post('/products/{slug}/comments', [ProductCommentController::class, 'store'])->name('product-comments.store');
     Route::delete('/product-comments/{comment}', [ProductCommentController::class, 'destroy'])->name('product-comments.destroy');
+    Route::post('/products/{slug}/changelogs', [App\Http\Controllers\ProductChangelogController::class, 'store'])->name('product-changelogs.store');
+    Route::delete('/product-changelogs/{changelog}', [App\Http\Controllers\ProductChangelogController::class, 'destroy'])->name('product-changelogs.destroy');
 });
 Route::middleware(['auth', 'throttle:vote'])->group(function () {
     Route::post('/product-comments/{comment}/upvote', [ProductCommentController::class, 'toggleUpvote'])->name('product-comments.upvote');

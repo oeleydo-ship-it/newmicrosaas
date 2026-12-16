@@ -64,6 +64,7 @@ class SubmissionPreviewController extends Controller
                     'pricing_model' => (string) ($product->pricing_model ?? 'unknown'),
                     'founders' => array_values(array_filter((array) ($product->founders ?? []))),
                     'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
+                    'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                     'links' => $product->links->map(fn ($l) => ['label' => (string) $l->label, 'url' => (string) $l->url])->values()->all(),
                 ];
                 $logoUrl ??= \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($product->logo_path);

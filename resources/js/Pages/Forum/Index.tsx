@@ -3,6 +3,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Input } from '@/Components/ui/Input';
 import PublicLayout from '@/Layouts/PublicLayout';
+import { FOUNDER_BADGE_MAP, FOUNDER_BADGES } from '@/lib/founderBadges';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -34,6 +35,7 @@ interface ForumPostItem {
     slug: string;
     excerpt: string;
     link_url: string | null;
+    status_badges?: string[];
     score: number;
     comments_count: number;
     is_pinned: boolean;
@@ -58,6 +60,7 @@ interface Props {
     active_topic: Topic | null;
     sort: 'hot' | 'new' | 'top';
     q: string;
+    badge?: string;
     posts: Paginated<ForumPostItem>;
 }
 
@@ -115,14 +118,18 @@ function VoteColumn({ slug, initialScore, initialVote }: { slug: string; initial
     );
 }
 
-export default function ForumIndex({ topics, active_topic, sort, q, posts }: Props) {
+export default function ForumIndex({ topics, active_topic, sort, q, badge = '', posts }: Props) {
     const [search, setSearch] = useState(q);
 
     const baseUrl = active_topic ? `/forum/t/${active_topic.slug}` : '/forum';
 
     const onSearch = (e: FormEvent) => {
         e.preventDefault();
-        router.get(baseUrl, { sort, q: search || undefined }, { preserveState: true });
+        router.get(baseUrl, { sort, q: search || undefined, badge: badge || undefined }, { preserveState: true });
+    };
+
+    const toggleBadge = (key: string) => {
+        router.get(baseUrl, { sort, q: q || undefined, badge: badge === key ? undefined : key }, { preserveState: true });
     };
 
     const sortOptions: { key: 'hot' | 'new' | 'top'; label: string; icon: JSX.Element }[] = [
@@ -227,6 +234,24 @@ export default function ForumIndex({ topics, active_topic, sort, q, posts }: Pro
                             </form>
                         </div>
 
+                        <div className="flex flex-wrap items-center gap-2">
+                            {FOUNDER_BADGES.map((b) => {
+                                const active = badge === b.key;
+                                return (
+                                    <button
+                                        key={b.key}
+                                        type="button"
+                                        onClick={() => toggleBadge(b.key)}
+                                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                                            active ? 'border-primary bg-primary text-primary-foreground' : `${b.className} hover:opacity-80`
+                                        }`}
+                                    >
+                                        {b.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
                         {posts.data.length === 0 ? (
                             <Card className="p-10 text-center">
                                 <p className="text-base font-medium">No discussions yet.</p>
@@ -288,6 +313,18 @@ export default function ForumIndex({ topics, active_topic, sort, q, posts }: Pro
                                                         <Lock className="h-3 w-3" /> Locked
                                                     </Badge>
                                                 )}
+                                                {(post.status_badges ?? []).map((bk) => {
+                                                    const def = FOUNDER_BADGE_MAP[bk];
+                                                    if (!def) return null;
+                                                    return (
+                                                        <span
+                                                            key={bk}
+                                                            className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${def.className}`}
+                                                        >
+                                                            {def.label}
+                                                        </span>
+                                                    );
+                                                })}
                                             </div>
 
                                             <Link href={`/forum/${post.slug}`} className="block">

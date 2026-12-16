@@ -27,7 +27,7 @@ use Laravel\Scout\Searchable;
  * silently point at a different product.
  */
 #[ObservedBy(FlushHomeFeed::class)]
-#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack'])]
+#[Fillable(['owner_id', 'name', 'slug', 'tagline', 'description', 'website_url', 'logo_path', 'status', 'pricing_model', 'product_type', 'is_featured', 'featured_at', 'votes_count', 'rating_avg', 'reviews_count', 'weighted_rating', 'published_at', 'submitted_by', 'founders', 'tech_stack', 'forum_thread_id', 'status_badges', 'last_activity_at'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -63,6 +63,8 @@ class Product extends Model
             'published_at' => 'datetime',
             'founders' => 'array',
             'tech_stack' => 'array',
+            'status_badges' => 'array',
+            'last_activity_at' => 'datetime',
         ];
     }
 
@@ -75,6 +77,16 @@ class Product extends Model
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function forumThread(): BelongsTo
+    {
+        return $this->belongsTo(\App\Domain\Forum\Models\ForumPost::class, 'forum_thread_id');
+    }
+
+    public function changelogs(): HasMany
+    {
+        return $this->hasMany(ProductChangelog::class, 'product_id')->orderByDesc('created_at')->orderByDesc('id');
     }
 
     public function categories(): BelongsToMany
