@@ -29,6 +29,7 @@ interface Feed {
     todayLaunches: ProductCardData[];
     recent: ProductCardData[];
     topRated: ProductCardData[];
+    topLastWeek?: ProductCardData[];
     categories: CategoryCardData[];
 }
 
@@ -498,6 +499,77 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
                         <SidebarNewsletter />
                     </aside>
                 </div>
+
+                {/* Top Products Last Week */}
+                {(feed.topLastWeek?.length ?? 0) > 0 && (
+                    <section aria-labelledby="top-last-week-heading" className="mt-8 overflow-hidden rounded-xl border border-border bg-surface">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
+                            <div>
+                                <h2 id="top-last-week-heading" className="text-[15px] font-semibold text-foreground">
+                                    Top Products Last Week
+                                </h2>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Most upvoted launches from the past 7 days
+                                </p>
+                            </div>
+                            <Link
+                                href="/discover?sort=trending"
+                                className="text-xs font-medium text-primary hover:underline"
+                            >
+                                View all products →
+                            </Link>
+                        </div>
+
+                        <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+                            {(feed.topLastWeek ?? []).slice(0, 6).map((item, idx) => (
+                                <div
+                                    key={item.id}
+                                    className="flex items-start justify-between gap-3 border-border p-5 transition-colors hover:bg-background/60 sm:border-b sm:border-r"
+                                >
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <span className="mt-1 w-5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+                                            #{idx + 1}
+                                        </span>
+                                        <Link href={`/products/${item.slug}`} className="shrink-0">
+                                            <ProductAvatar name={item.name} logoUrl={item.logo_url} size="sm" />
+                                        </Link>
+                                        <div className="min-w-0">
+                                            <Link
+                                                href={`/products/${item.slug}`}
+                                                className="block truncate text-[14px] font-semibold text-foreground hover:text-primary"
+                                            >
+                                                {item.name}
+                                            </Link>
+                                            {item.tagline && (
+                                                <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                                                    {item.tagline}
+                                                </p>
+                                            )}
+                                            {item.category && (
+                                                <span className="mt-2 inline-block rounded bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/75">
+                                                    #{item.category.name}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <Link
+                                        href={`/products/${item.slug}`}
+                                        className={`inline-flex shrink-0 flex-col items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums transition-colors ${
+                                            item.viewer_voted
+                                                ? 'border-primary bg-primary-soft text-primary'
+                                                : 'border-border bg-surface text-foreground hover:border-primary/60'
+                                        }`}
+                                    >
+                                        <span className="text-[9px] leading-none" aria-hidden="true">
+                                            ▲
+                                        </span>
+                                        <span>{item.votes_count}</span>
+                                    </Link>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
             </div>
         </PublicLayout>
     );

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class HomeFeed
 {
-    public const KEY = 'home:feed:v1';
+    public const KEY = 'home:feed:v2';
 
     public const TTL = 300;
 
@@ -42,6 +42,33 @@ class HomeFeed
             );
         }
 
+        $weekCol = TrendingWindow::Week->column();
+        $lastWeek = self::cards(
+            self::published()
+                ->where(function (Builder $q) {
+                    $q->where('published_at', '>=', now()->subDays(7))
+                        ->orWhere(function (Builder $sub) {
+                            $sub->whereNull('published_at')->where('created_at', '>=', now()->subDays(7));
+                        });
+                })
+                ->orderByDesc('votes_count')
+                ->orderByDesc($weekCol)
+                ->orderByRaw('published_at desc nulls last')
+                ->orderByDesc('id'),
+            6,
+        );
+
+        if (count($lastWeek) < 3) {
+            $lastWeek = self::cards(
+                self::published()
+                    ->orderByDesc('votes_count')
+                    ->orderByDesc($weekCol)
+                    ->orderByRaw('published_at desc nulls last')
+                    ->orderByDesc('id'),
+                6,
+            );
+        }
+
         return [
             'featured' => self::cards(self::published()->where('is_featured', true)->orderByRaw('featured_at desc nulls last')->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
             'trending' => $trending,
@@ -51,6 +78,7 @@ class HomeFeed
             'topRated' => self::cards(
                 self::topRatedOrder(self::published()),
             ),
+            'topLastWeek' => $lastWeek,
             'categories' => self::categories(),
         ];
     }
@@ -75,9 +103,9 @@ class HomeFeed
         return Product::query()->where('status', ProductStatus::Published->value);
     }
 
-    private static function cards(Builder $query): array
+    private static function cards(Builder $query, int $limit = self::LIMIT): array
     {
-        return $query->with('categories:id,name,slug')->limit(self::LIMIT)->get()
+        return $query->with('categories:id,name,slug')->limit($limit)->get()
             ->map(fn (Product $p) => ProductCardPresenter::card($p))->all();
     }
 

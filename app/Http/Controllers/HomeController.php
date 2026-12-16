@@ -95,13 +95,19 @@ class HomeController extends Controller
     /** The feed is cached for everyone; per-viewer vote state is layered on top with one query. */
     private static function withViewerVotes(array $feed, Request $request): array
     {
-        $groups = ['featured' => $feed['featured'], 'todayLaunches' => $feed['todayLaunches'], 'recent' => $feed['recent'], 'topRated' => $feed['topRated']];
+        $groups = [
+            'featured' => $feed['featured'],
+            'todayLaunches' => $feed['todayLaunches'],
+            'recent' => $feed['recent'],
+            'topRated' => $feed['topRated'],
+            'topLastWeek' => $feed['topLastWeek'] ?? [],
+        ];
         foreach ($feed['trending'] as $window => $cards) {
             $groups['trending.'.$window] = $cards;
         }
         $marked = ViewerVotes::markGroups($groups, $request->user());
 
-        foreach (['featured', 'todayLaunches', 'recent', 'topRated'] as $k) {
+        foreach (['featured', 'todayLaunches', 'recent', 'topRated', 'topLastWeek'] as $k) {
             $feed[$k] = $marked[$k];
         }
         foreach (array_keys($feed['trending']) as $window) {
