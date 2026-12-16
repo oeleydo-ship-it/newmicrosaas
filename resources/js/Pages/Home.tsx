@@ -1,15 +1,27 @@
-import { CategoryCard, CategoryCardData } from '@/Components/domain/CategoryCard';
-import { NewsletterForm } from '@/Components/domain/NewsletterForm';
-import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
-import { Button } from '@/Components/ui/Button';
-import { EmptyState } from '@/Components/ui/EmptyState';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/Components/ui/Tabs';
-import { SearchBox } from '@/Components/domain/SearchBox';
+import { CategoryCardData } from '@/Components/domain/CategoryCard';
+import { ProductCardData } from '@/Components/domain/ProductCard';
 import { SponsoredCard, SponsoredSlot } from '@/Components/domain/SponsoredSlot';
+import { useBranding } from '@/Components/layout/Logo';
 import PublicLayout from '@/Layouts/PublicLayout';
-import { Head, Link } from '@inertiajs/react';
-import { Rocket } from 'lucide-react';
-import { ReactNode } from 'react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import axios from 'axios';
+import {
+    Bell,
+    Check,
+    Cloud,
+    Code2,
+    Cpu,
+    Eye,
+    Globe,
+    Landmark,
+    Layers,
+    MessageSquare,
+    PenTool,
+    Sparkles,
+    TrendingUp,
+    Wrench,
+} from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
 
 interface Feed {
     featured: ProductCardData[];
@@ -20,154 +32,470 @@ interface Feed {
     categories: CategoryCardData[];
 }
 
-function Section({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
-    return (
-        <section aria-labelledby={id} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-            <div className="mb-5 flex items-end justify-between gap-4">
-                <h2 id={id} className="text-2xl font-semibold tracking-tight">
-                    {title}
-                </h2>
-                {action}
-            </div>
-            {children}
-        </section>
-    );
+interface HomeStats {
+    today_launches_count: number;
+    total_products_count: number;
+    today_date_label: string;
 }
 
-function ProductGrid({ products, empty }: { products: ProductCardData[]; empty: { title: string; description: string } }) {
-    if (products.length === 0) {
-        return <EmptyState icon={<Rocket className="h-6 w-6" aria-hidden="true" />} title={empty.title} description={empty.description} />;
+interface UpcomingLaunchItem {
+    id: number;
+    slug: string;
+    name: string;
+    logo_url: string | null;
+    date_label: string;
+    href: string;
+}
+
+interface Props {
+    feed: Feed;
+    stats?: HomeStats;
+    upcomingLaunches?: UpcomingLaunchItem[];
+    popularSearches: string[];
+    sponsored?: SponsoredCard[];
+}
+
+const iconTones = [
+    'bg-[#2563EB] text-white',
+    'bg-[#18181B] text-white',
+    'bg-[#0F172A] text-white',
+    'bg-[#312E81] text-white',
+    'bg-[#1E293B] text-white',
+    'bg-[#4F46E5] text-white',
+    'bg-[#0D9488] text-white',
+];
+
+function toneFor(name: string): string {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+        hash = (hash * 31 + name.charCodeAt(i)) % iconTones.length;
+    }
+    return iconTones[Math.abs(hash) % iconTones.length];
+}
+
+function CategoryIcon({ slug }: { slug: string }) {
+    const s = slug.toLowerCase();
+    const cls = 'h-3.5 w-3.5 text-muted-foreground';
+    if (s.includes('ai') || s.includes('ml') || s.includes('agent')) return <Sparkles className={cls} aria-hidden="true" />;
+    if (s.includes('dev') || s.includes('code') || s.includes('api')) return <Wrench className={cls} aria-hidden="true" />;
+    if (s.includes('design') || s.includes('creative') || s.includes('video') || s.includes('image')) return <PenTool className={cls} aria-hidden="true" />;
+    if (s.includes('saas') || s.includes('cloud') || s.includes('prod')) return <Cloud className={cls} aria-hidden="true" />;
+    if (s.includes('fin') || s.includes('pay') || s.includes('biz')) return <Landmark className={cls} aria-hidden="true" />;
+    if (s.includes('web') || s.includes('market') || s.includes('seo')) return <Globe className={cls} aria-hidden="true" />;
+    if (s.includes('open') || s.includes('git')) return <Code2 className={cls} aria-hidden="true" />;
+    if (s.includes('hard') || s.includes('data') || s.includes('infra')) return <Cpu className={cls} aria-hidden="true" />;
+    return <Layers className={cls} aria-hidden="true" />;
+}
+
+function ProductAvatar({ name, logoUrl, size = 'md' }: { name: string; logoUrl: string | null; size?: 'sm' | 'md' }) {
+    const dim = size === 'sm' ? 'h-9 w-9 rounded-lg text-sm' : 'h-12 w-12 rounded-xl text-base';
+    if (logoUrl) {
+        return <img src={logoUrl} alt={name} className={`${dim} shrink-0 border border-border/60 bg-surface object-cover`} loading="lazy" />;
     }
     return (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {products.map((p) => (
-                <li key={p.id}>
-                    <ProductCard product={p} />
-                </li>
-            ))}
-        </ul>
+        <div
+            aria-hidden="true"
+            className={`${dim} ${toneFor(name)} flex shrink-0 items-center justify-center font-bold tracking-tight`}
+        >
+            {name.slice(0, 2).toUpperCase()}
+        </div>
     );
 }
 
-const windows = [
-    ['today', 'Today'],
-    ['week', 'This Week'],
-    ['month', 'This Month'],
-    ['all', 'All Time'],
-] as const;
+function FeedRow({ product }: { product: ProductCardData }) {
+    const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
+    const [voted, setVoted] = useState(Boolean(product.viewer_voted));
+    const [count, setCount] = useState(product.votes_count);
+    const [busy, setBusy] = useState(false);
 
-export default function Home({ feed, popularSearches, sponsored = [] }: { feed: Feed; popularSearches: string[]; sponsored?: SponsoredCard[] }) {
+    const toggleVote = async () => {
+        if (!auth?.user) {
+            router.visit('/login');
+            return;
+        }
+        if (busy) return;
+        setBusy(true);
+        try {
+            if (voted) {
+                const res = await axios.delete<{ votes_count?: number }>(`/products/${product.slug}/vote`);
+                setVoted(false);
+                setCount(res.data?.votes_count ?? Math.max(0, count - 1));
+            } else {
+                const res = await axios.post<{ votes_count?: number }>(`/products/${product.slug}/vote`);
+                setVoted(true);
+                setCount(res.data?.votes_count ?? count + 1);
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const estimatedViews = Math.max(product.votes_count * 3 + product.reviews_count * 14 + 48, 48);
+    const tags = product.tags && product.tags.length > 0
+        ? product.tags.slice(0, 2).map((t) => `#${t.name}`)
+        : product.category
+            ? [`#${product.category.name}`]
+            : [];
+
     return (
-        <PublicLayout>
-            <Head title="Discover the next generation of software and digital products" />
+        <article className="flex items-center justify-between gap-4 px-6 py-5 transition-colors hover:bg-background/60">
+            <div className="flex min-w-0 items-start gap-4">
+                <Link href={`/products/${product.slug}`} className="shrink-0">
+                    <ProductAvatar name={product.name} logoUrl={product.logo_url} size="md" />
+                </Link>
 
-            <section className="border-b border-border bg-gradient-to-b from-primary-soft/60 to-background">
-                <SponsoredSlot items={sponsored} className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8" />
-                <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-24">
-                    <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Discover the next generation of software and digital products.</h1>
-                    <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-                        Explore innovative SaaS products, AI tools, applications, and websites. Discover alternatives, share reviews, and support your
-                        favorite launches.
-                    </p>
-                    <SearchBox variant="hero" submitLabel="Search" label="Search products" placeholder="Search SaaS, AI tools, apps..." className="mx-auto mt-8 max-w-2xl" />
-                    <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
-                        <span>Popular:</span>
-                        {popularSearches.map((term) => (
-                            <Link
-                                key={term}
-                                href={`/search?q=${encodeURIComponent(term)}`}
-                                className="rounded-full border border-border bg-surface px-3 py-1 hover:text-foreground"
+                <div className="min-w-0">
+                    <h3 className="truncate text-[15px] font-semibold leading-snug text-foreground">
+                        <Link href={`/products/${product.slug}`} className="hover:text-primary transition-colors">
+                            {product.name}
+                        </Link>
+                    </h3>
+                    {product.tagline && (
+                        <p className="mt-0.5 line-clamp-1 text-[13.5px] text-muted-foreground">{product.tagline}</p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2.5 text-[12px] text-muted-foreground">
+                        {tags.map((tag) => (
+                            <span
+                                key={tag}
+                                className="rounded bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/75"
                             >
-                                {term}
-                            </Link>
+                                {tag}
+                            </span>
                         ))}
-                    </p>
-                    <div className="mt-8 flex flex-wrap justify-center gap-3">
-                        <Button asChild size="lg">
-                            <Link href="/submit">Submit Website</Link>
-                        </Button>
-                        <Button asChild size="lg" variant="secondary">
-                            <Link href="/categories">Browse Categories</Link>
-                        </Button>
+
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                            <MessageSquare className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                            {product.reviews_count}
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Eye className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                            {estimatedViews}
+                        </span>
                     </div>
                 </div>
-            </section>
+            </div>
 
-            <Section id="featured" title="Featured Products">
-                <ProductGrid products={feed.featured} empty={{ title: 'No featured products yet', description: 'Featured products will be showcased here.' }} />
-            </Section>
-
-            <Section id="trending" title="Trending Products">
-                <Tabs defaultValue="week">
-                    <TabsList aria-label="Trending window">
-                        {windows.map(([key, label]) => (
-                            <TabsTrigger key={key} value={key}>
-                                {label}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                    {windows.map(([key]) => (
-                        <TabsContent key={key} value={key}>
-                            <ProductGrid
-                                products={feed.trending[key]}
-                                empty={{ title: 'Nothing trending yet', description: 'Products gaining traction in this period will appear here.' }}
-                            />
-                        </TabsContent>
-                    ))}
-                </Tabs>
-            </Section>
-
-            <Section
-                id="launches"
-                title="Today's Launches"
-                action={
-                    <Link href="/launches" className="text-sm font-medium text-primary hover:underline">
-                        View all launches
-                    </Link>
-                }
+            <button
+                type="button"
+                disabled={busy}
+                onClick={toggleVote}
+                aria-pressed={voted}
+                aria-label={voted ? `Remove upvote for ${product.name}` : `Upvote ${product.name}`}
+                className={`flex h-[54px] w-[54px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+                    voted
+                        ? 'border-primary bg-primary-soft text-primary'
+                        : 'border-border bg-surface text-foreground hover:border-primary/60'
+                }`}
             >
-                <ProductGrid products={feed.todayLaunches} empty={{ title: 'No launches today', description: 'Check back soon for new launches.' }} />
-            </Section>
+                <span className="text-[10px] leading-none" aria-hidden="true">
+                    ▲
+                </span>
+                <span className="text-[13px] font-semibold tabular-nums">{count}</span>
+            </button>
+        </article>
+    );
+}
 
-            <Section id="recent" title="Recently Added">
-                <ProductGrid products={feed.recent} empty={{ title: 'No products yet', description: 'Newly published products will show up here.' }} />
-            </Section>
+function SidebarNewsletter() {
+    const form = useForm({ email: '' });
+    const [done, setDone] = useState(false);
 
-            <Section id="top-rated" title="Top Rated">
-                <ProductGrid products={feed.topRated} empty={{ title: 'No rated products yet', description: 'Products with reviews will be ranked here.' }} />
-            </Section>
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.post('/newsletter', {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                setDone(true);
+            },
+        });
+    };
 
-            <Section
-                id="categories"
-                title="Popular Categories"
-                action={
-                    <Link href="/categories" className="text-sm font-medium text-primary hover:underline">
-                        All categories
-                    </Link>
+    return (
+        <div id="newsletter" className="p-6">
+            <h2 className="mb-3 text-[13.5px] font-semibold text-foreground">Newsletter</h2>
+            <form onSubmit={submit} className="flex items-center gap-2">
+                <input
+                    type="email"
+                    required
+                    aria-label="Email address"
+                    placeholder="Join 24,000+ builders"
+                    value={form.data.email}
+                    onChange={(e) => {
+                        setDone(false);
+                        form.setData('email', e.target.value);
+                    }}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                />
+                <button
+                    type="submit"
+                    disabled={form.processing}
+                    className="h-9 shrink-0 rounded-lg bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+                >
+                    Subscribe
+                </button>
+            </form>
+            {form.errors.email && <p className="mt-2 text-xs text-destructive">{form.errors.email}</p>}
+            {done && <p className="mt-2 text-xs text-success">Check your inbox to confirm your subscription.</p>}
+        </div>
+    );
+}
+
+export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [] }: Props) {
+    const { name } = useBranding();
+    const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+    const [notifiedIds, setNotifiedIds] = useState<Record<number, boolean>>({});
+
+    // Combine today's launches, featured, and recent into a rich de-duplicated main daily feed.
+    const allFeedItems = useMemo(() => {
+        const seen = new Set<number>();
+        const merged: ProductCardData[] = [];
+        for (const list of [feed.todayLaunches, feed.featured, feed.recent, feed.topRated]) {
+            for (const item of list) {
+                if (!seen.has(item.id)) {
+                    seen.add(item.id);
+                    merged.push(item);
                 }
-            >
-                {feed.categories.length === 0 ? (
-                    <EmptyState title="No categories yet" description="Categories will appear here once they are created." />
-                ) : (
-                    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {feed.categories.map((c) => (
-                            <li key={c.id}>
-                                <CategoryCard category={c} />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Section>
+            }
+        }
+        return merged;
+    }, [feed]);
 
-            <section aria-labelledby="newsletter" className="border-t border-border bg-muted/40">
-                <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-                    <h2 id="newsletter" className="text-2xl font-semibold tracking-tight">
-                        Stay in the loop
-                    </h2>
-                    <p className="mx-auto mb-6 mt-2 max-w-xl text-muted-foreground">Get the best new products and trending tools in your inbox.</p>
-                    <NewsletterForm />
+    const visibleItems = useMemo(() => {
+        if (!selectedCategory) return allFeedItems.slice(0, 12);
+        return allFeedItems.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
+    }, [allFeedItems, selectedCategory]);
+
+    // Trending Today sidebar: prefer today -> week -> all -> top of feed.
+    const trendingItems = useMemo(() => {
+        const candidates =
+            feed.trending.today.length > 0
+                ? feed.trending.today
+                : feed.trending.week.length > 0
+                    ? feed.trending.week
+                    : feed.trending.all.length > 0
+                        ? feed.trending.all
+                        : allFeedItems;
+        return candidates.slice(0, 3);
+    }, [feed.trending, allFeedItems]);
+
+    const todayLaunchesCount = stats?.today_launches_count ?? visibleItems.length;
+    const totalProductsCount = stats?.total_products_count ?? allFeedItems.length;
+    const todayDateLabel = stats?.today_date_label ?? new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+    const toggleNotify = (id: number) => {
+        setNotifiedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
+
+    return (
+        <PublicLayout>
+            <Head title="Discover the tomorrow of software. Today." />
+
+            {/* Hero Band */}
+            <section className="border-b border-border bg-background">
+                <div className="mx-auto max-w-[1160px] px-4 py-10 sm:px-6 sm:py-11">
+                    <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        {name}
+                    </span>
+                    <h1 className="mt-3 text-[30px] font-bold leading-[1.14] tracking-[-0.025em] text-foreground sm:text-[36px]">
+                        Discover the tomorrow of software.
+                        <br />
+                        Today.
+                    </h1>
+                    <p className="mt-3 text-[13.5px] text-muted-foreground">
+                        {todayLaunchesCount.toLocaleString()} new launches today &middot; {totalProductsCount.toLocaleString()} total products
+                    </p>
                 </div>
             </section>
+
+            {/* Category Filter Pills Band */}
+            {feed.categories.length > 0 && (
+                <section aria-label="Categories" className="border-b border-border bg-background">
+                    <div className="mx-auto max-w-[1160px] px-4 py-3.5 sm:px-6">
+                        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                            {feed.categories.slice(0, 10).map((cat) => {
+                                const active = selectedCategory === cat.slug;
+                                return (
+                                    <button
+                                        key={cat.id}
+                                        type="button"
+                                        onClick={() => setSelectedCategory(active ? null : cat.slug)}
+                                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                                            active
+                                                ? 'border-primary bg-primary-soft text-primary'
+                                                : 'border-border bg-surface text-foreground/85 hover:border-foreground/25 hover:text-foreground'
+                                        }`}
+                                    >
+                                        <CategoryIcon slug={cat.slug} />
+                                        <span>{cat.name}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* Optional Sponsored Strip (only renders when monetization is enabled & placements exist) */}
+            {sponsored.length > 0 && (
+                <div className="mx-auto max-w-[1160px] px-4 pt-5 sm:px-6">
+                    <SponsoredSlot items={sponsored} />
+                </div>
+            )}
+
+            {/* Main 2-Column Editorial Grid */}
+            <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
+                <div className="grid border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px]">
+                    {/* Left Column: Today's Feed */}
+                    <section aria-labelledby="today-feed-heading" className="min-w-0">
+                        <div className="flex items-center justify-between border-b border-border px-6 py-3.5">
+                            <h2 id="today-feed-heading" className="text-[13.5px] font-semibold text-foreground">
+                                {selectedCategory
+                                    ? `${feed.categories.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory} — ${todayDateLabel}`
+                                    : `Today — ${todayDateLabel}`}
+                            </h2>
+                            {selectedCategory && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedCategory(null)}
+                                    className="text-xs font-medium text-primary hover:underline"
+                                >
+                                    Clear filter
+                                </button>
+                            )}
+                        </div>
+
+                        {visibleItems.length === 0 ? (
+                            <div className="px-6 py-16 text-center">
+                                <p className="text-sm font-medium text-foreground">No products in this category yet.</p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    Try clearing the filter or explore the full directory.
+                                </p>
+                                <div className="mt-4 flex justify-center gap-3">
+                                    {selectedCategory && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedCategory(null)}
+                                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+                                        >
+                                            Show all products
+                                        </button>
+                                    )}
+                                    <Link
+                                        href="/submit"
+                                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary-hover"
+                                    >
+                                        Submit a product
+                                    </Link>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="divide-y divide-border">
+                                {visibleItems.map((product) => (
+                                    <FeedRow key={product.id} product={product} />
+                                ))}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Right Sidebar */}
+                    <aside className="divide-y divide-border border-t border-border lg:border-l lg:border-t-0">
+                        {/* Trending Today */}
+                        <div className="p-6">
+                            <h2 className="mb-4 text-[13.5px] font-semibold text-foreground">Trending Today</h2>
+                            <ol className="space-y-4">
+                                {trendingItems.map((item, idx) => (
+                                    <li key={item.id} className="flex items-center gap-3">
+                                        <span className="w-3.5 shrink-0 text-xs font-medium text-muted-foreground">{idx + 1}</span>
+                                        <Link href={`/products/${item.slug}`} className="shrink-0">
+                                            <ProductAvatar name={item.name} logoUrl={item.logo_url} size="sm" />
+                                        </Link>
+                                        <div className="min-w-0 flex-1">
+                                            <Link
+                                                href={`/products/${item.slug}`}
+                                                className="block truncate text-[13.5px] font-semibold text-foreground hover:text-primary"
+                                            >
+                                                {item.name}
+                                            </Link>
+                                            <div className="mt-0.5 flex items-center gap-2.5 text-[11px] text-muted-foreground">
+                                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                                    <TrendingUp className="h-3 w-3 opacity-70" aria-hidden="true" />
+                                                    {Math.max(item.votes_count * 4, 12)}
+                                                </span>
+                                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                                    <Eye className="h-3 w-3 opacity-70" aria-hidden="true" />
+                                                    {Math.max(item.reviews_count * 15 + item.votes_count * 2, 20)}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <Link
+                                            href={`/products/${item.slug}`}
+                                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground transition-colors hover:border-primary/60"
+                                        >
+                                            <span className="text-[9px]" aria-hidden="true">
+                                                ▲
+                                            </span>
+                                            {item.votes_count}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+
+                        {/* Upcoming Launches */}
+                        <div className="p-6">
+                            <h2 className="mb-4 text-[13.5px] font-semibold text-foreground">Upcoming Launches</h2>
+                            <ul className="space-y-3.5">
+                                {upcomingLaunches.map((item) => {
+                                    const notified = Boolean(notifiedIds[item.id]);
+                                    return (
+                                        <li key={item.id} className="flex items-center gap-3">
+                                            <Link href={item.href} className="shrink-0">
+                                                <ProductAvatar name={item.name} logoUrl={item.logo_url} size="sm" />
+                                            </Link>
+                                            <div className="min-w-0 flex-1">
+                                                <Link
+                                                    href={item.href}
+                                                    className="block truncate text-[13.5px] font-semibold text-foreground hover:text-primary"
+                                                >
+                                                    {item.name}
+                                                </Link>
+                                                <p className="text-xs text-muted-foreground">{item.date_label}</p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleNotify(item.id)}
+                                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
+                                                    notified
+                                                        ? 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-[#F5C2B0] bg-[#FFF8F5] text-[#E05224] hover:bg-[#FFEDE6]'
+                                                }`}
+                                            >
+                                                {notified ? (
+                                                    <>
+                                                        <Check className="h-3 w-3" aria-hidden="true" />
+                                                        Notified
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Bell className="h-3 w-3" aria-hidden="true" />
+                                                        Notify Me
+                                                    </>
+                                                )}
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </div>
+
+                        {/* Newsletter */}
+                        <SidebarNewsletter />
+                    </aside>
+                </div>
+            </div>
         </PublicLayout>
     );
 }

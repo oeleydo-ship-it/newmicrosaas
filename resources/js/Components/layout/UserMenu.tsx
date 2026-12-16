@@ -1,4 +1,3 @@
-import { Button } from '@/Components/ui/Button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -9,24 +8,35 @@ import {
 } from '@/Components/ui/DropdownMenu';
 import { PageProps, User } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
 
 export function UserMenu({ user }: { user: User }) {
     const { auth } = usePage<PageProps>().props;
     const unread = auth?.unread_notifications ?? 0;
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label="Account menu">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary" aria-hidden="true">
-                        {user.name.charAt(0).toUpperCase()}
-                    </span>
-                    <span className="hidden max-w-32 truncate sm:inline">{user.name}</span>
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                <button
+                    type="button"
+                    aria-label="Account menu"
+                    className="relative flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <span aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+                    {unread > 0 && (
+                        <span
+                            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary"
+                            aria-hidden="true"
+                        />
+                    )}
+                </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{user.email}</DropdownMenuLabel>
+                {auth?.is_admin && (
+                    <DropdownMenuItem asChild>
+                        <Link href={route('admin.dashboard')}>Admin Panel</Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link href={route('dashboard')}>Dashboard</Link>
                 </DropdownMenuItem>

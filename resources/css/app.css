@@ -6,39 +6,39 @@
 
 @layer base {
     :root {
-        --background: 249 250 251; /* gray-50 */
-        --foreground: 15 23 42; /* slate-900 */
-        --surface: 255 255 255;
-        --surface-muted: 243 244 246; /* gray-100 */
-        --muted: 241 245 249; /* slate-100 */
-        --muted-foreground: 100 116 139; /* slate-500 */
-        --border: 226 232 240; /* slate-200 */
-        --ring: 79 70 229; /* indigo-600 */
-        --primary: 79 70 229; /* indigo-600 */
-        --primary-hover: 67 56 202; /* indigo-700 */
+        --background: 250 249 247; /* #FAF9F7 warm editorial off-white */
+        --foreground: 24 24 27; /* #18181B deep charcoal */
+        --surface: 255 255 255; /* #FFFFFF crisp white */
+        --surface-muted: 244 243 239; /* #F4F3EF warm stone */
+        --muted: 241 239 234; /* #F1EFEA pill fill */
+        --muted-foreground: 107 114 128; /* #6B7280 slate */
+        --border: 232 230 225; /* #E8E6E1 crisp hairline border */
+        --ring: 241 90 41; /* #F15A29 coral-orange */
+        --primary: 241 90 41; /* #F15A29 coral-orange */
+        --primary-hover: 220 76 30; /* #DC4C1E */
         --primary-foreground: 255 255 255;
-        --primary-soft: 238 242 255; /* indigo-50 */
+        --primary-soft: 255 243 238; /* #FFF3EE soft coral tint */
         --destructive: 220 38 38;
         --destructive-foreground: 255 255 255;
         --success: 22 163 74;
         --warning: 217 119 6;
-        --shadow: 15 23 42;
+        --shadow: 24 24 27;
         color-scheme: light;
     }
 
     .dark {
-        --background: 2 6 23; /* slate-950 */
-        --foreground: 241 245 249; /* slate-100 */
-        --surface: 15 23 42; /* slate-900 */
-        --surface-muted: 30 41 59; /* slate-800 */
-        --muted: 30 41 59;
-        --muted-foreground: 148 163 184; /* slate-400 */
-        --border: 51 65 85; /* slate-700 */
-        --ring: 129 140 248; /* indigo-400 */
-        --primary: 99 102 241; /* indigo-500 */
-        --primary-hover: 129 140 248;
+        --background: 15 15 17; /* #0F0F11 */
+        --foreground: 244 244 245; /* #F4F4F5 */
+        --surface: 24 24 27; /* #18181B */
+        --surface-muted: 39 39 42; /* #27272A */
+        --muted: 39 39 42;
+        --muted-foreground: 161 161 170; /* #A1A1AA */
+        --border: 46 46 50; /* #2E2E32 */
+        --ring: 241 90 41;
+        --primary: 241 90 41;
+        --primary-hover: 251 113 68;
         --primary-foreground: 255 255 255;
-        --primary-soft: 30 27 75; /* indigo-950 */
+        --primary-soft: 67 20 7;
         --destructive: 239 68 68;
         --destructive-foreground: 255 255 255;
         --success: 74 222 128;
@@ -48,7 +48,7 @@
     }
 
     body {
-        @apply bg-background text-foreground;
+        @apply bg-background text-foreground antialiased;
     }
 
     :focus-visible {

@@ -3,14 +3,12 @@ export interface NavItem {
     href: string;
 }
 
-/** Primary navigation (spec §5.1). Targets are added by later tasks. */
+/** Primary navigation matching the editorial launch layout. */
 export const primaryNav: NavItem[] = [
-    { label: 'Discover', href: '/discover' },
-    { label: 'Launches', href: '/launches' },
-    { label: 'Categories', href: '/categories' },
-    { label: 'Alternatives', href: '/alternatives' },
-    { label: 'Collections', href: '/collections' },
-    { label: 'Forum', href: '/forum' },
+    { label: 'Products', href: '/discover' },
+    { label: 'Launch', href: '/launches' },
+    { label: 'Community', href: '/forum' },
+    { label: 'Newsletter', href: '/#newsletter' },
 ];
 
 export const searchHref = '/search';

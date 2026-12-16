@@ -1,65 +1,75 @@
+import { SearchBox } from '@/Components/domain/SearchBox';
 import { Button } from '@/Components/ui/Button';
-import { cn } from '@/lib/utils';
 import { primaryNav, searchHref, submitHref } from '@/lib/nav';
+import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { Menu, Search, X } from 'lucide-react';
 import { useState } from 'react';
-import { SearchBox } from '@/Components/domain/SearchBox';
 import { Logo } from './Logo';
-import { ThemeToggle } from './ThemeToggle';
 import { UserMenu } from './UserMenu';
 
-const linkClass = 'rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground';
+const linkClass = 'rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground';
 
 export function SiteNav() {
     const { auth, ziggy } = usePage<PageProps>().props;
-    const user = auth.user;
+    const user = auth?.user ?? null;
     const [open, setOpen] = useState(false);
-    const path = typeof window === 'undefined' ? new URL(ziggy.location).pathname : window.location.pathname;
-    const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+    const path = typeof window === 'undefined' ? (ziggy?.location ? new URL(ziggy.location).pathname : '/') : window.location.pathname;
+    const isActive = (href: string) => !href.includes('#') && (path === href || path.startsWith(`${href}/`));
 
     return (
-        <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/75">
-            <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-                <Logo />
+        <header className="sticky top-0 z-40 border-b border-border bg-surface">
+            <div className="mx-auto flex h-16 max-w-[1160px] items-center gap-4 px-4 sm:px-6">
+                {/* Left: Logo + Search input */}
+                <div className="flex items-center gap-5">
+                    <Logo />
+                    <SearchBox
+                        variant="nav"
+                        label="Search products"
+                        placeholder="Search startups, tools, and founders..."
+                        className="hidden w-[250px] md:block lg:w-[320px]"
+                    />
+                </div>
 
-                <nav aria-label="Primary" className="ml-4 hidden items-center gap-1 lg:flex">
-                    {primaryNav.map((item) => (
-                        <Link
-                            key={item.href}
-                            href={item.href}
-                            aria-current={isActive(item.href) ? 'page' : undefined}
-                            className={cn(linkClass, isActive(item.href) && 'text-foreground')}
-                        >
-                            {item.label}
-                        </Link>
-                    ))}
-                </nav>
+                {/* Right: Nav links + Submit CTA + Avatar */}
+                <div className="ml-auto flex items-center gap-2 sm:gap-3">
+                    <nav aria-label="Primary" className="mr-1 hidden items-center gap-1 lg:flex">
+                        {primaryNav.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                aria-current={isActive(item.href) ? 'page' : undefined}
+                                className={cn(linkClass, isActive(item.href) && 'text-foreground')}
+                            >
+                                {item.label}
+                            </Link>
+                        ))}
+                    </nav>
 
-                <div className="ml-auto flex items-center gap-1 sm:gap-2">
-                    <SearchBox variant="nav" label="Search products" placeholder="Search..." className="hidden w-48 md:block lg:w-64" />
                     <Button asChild variant="ghost" size="icon" className="md:hidden">
                         <Link href={searchHref} aria-label="Search">
                             <Search className="h-4 w-4" aria-hidden="true" />
                         </Link>
                     </Button>
-                    <ThemeToggle />
-                    <Button asChild size="sm" className="hidden sm:inline-flex">
-                        <Link href={submitHref}>Submit Product</Link>
-                    </Button>
+
+                    <Link
+                        href={submitHref}
+                        className="hidden h-9 items-center justify-center rounded-lg bg-primary px-4 text-[13.5px] font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:inline-flex"
+                    >
+                        Submit Product
+                    </Link>
+
                     {user ? (
                         <UserMenu user={user} />
                     ) : (
-                        <div className="hidden items-center gap-1 lg:flex">
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href={route('login')}>Log in</Link>
-                            </Button>
-                            <Button asChild variant="secondary" size="sm">
-                                <Link href={route('register')}>Register</Link>
-                            </Button>
+                        <div className="hidden items-center gap-2 lg:flex">
+                            <Link href={route('login')} className="px-2 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
+                                Log in
+                            </Link>
                         </div>
                     )}
+
                     <Button
                         variant="ghost"
                         size="icon"
