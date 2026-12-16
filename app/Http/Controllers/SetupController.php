@@ -55,8 +55,9 @@ class SetupController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Ensure roles & permissions exist on a fresh database.
+        // Ensure roles, permissions, and default categories exist on a fresh database.
         (new RoleSeeder)->run();
+        (new \Database\Seeders\CategorySeeder)->run();
 
         $user = DB::transaction(function () use ($validated, $provision) {
             $user = User::create([
