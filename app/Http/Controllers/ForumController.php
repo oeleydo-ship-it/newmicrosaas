@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -29,30 +30,39 @@ class ForumController extends Controller
 {
     public function index(Request $request, ?string $topicSlug = null): Response
     {
-        $topics = ForumTopic::query()
-            ->withCount(['posts' => fn ($q) => $q->whereNull('hidden_at')])
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get()
-            ->map(fn (ForumTopic $t) => [
-                'id' => $t->id,
-                'name' => $t->name,
-                'slug' => $t->slug,
-                'description' => $t->description,
-                'posts_count' => (int) $t->posts_count,
-            ])
-            ->values()
-            ->all();
+        $topics = Cache::remember('forum:topics:v1', 60, function () {
+            return ForumTopic::query()
+                ->withCount(['posts' => fn ($q) => $q->whereNull('hidden_at')])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'description'])
+                ->map(fn (ForumTopic $t) => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'slug' => $t->slug,
+                    'description' => $t->description,
+                    'posts_count' => (int) $t->posts_count,
+                ])
+                ->values()
+                ->all();
+        });
 
         $activeTopic = null;
         if ($topicSlug !== null) {
-            $activeTopicModel = ForumTopic::query()->where('slug', $topicSlug)->firstOrFail();
-            $activeTopic = [
-                'id' => $activeTopicModel->id,
-                'name' => $activeTopicModel->name,
-                'slug' => $activeTopicModel->slug,
-                'description' => $activeTopicModel->description,
-            ];
+            foreach ($topics as $t) {
+                if ($t['slug'] === $topicSlug) {
+                    $activeTopic = [
+                        'id' => $t['id'],
+                        'name' => $t['name'],
+                        'slug' => $t['slug'],
+                        'description' => $t['description'],
+                    ];
+                    break;
+                }
+            }
+            if ($activeTopic === null) {
+                abort(404);
+            }
         }
 
         $sort = in_array($request->string('sort')->toString(), ['hot', 'new', 'top'], true)
@@ -60,63 +70,97 @@ class ForumController extends Controller
             : 'hot';
 
         $search = trim($request->string('q')->toString());
+        $pageNum = max(1, (int) $request->query('page', 1));
 
-        $query = ForumPost::query()
-            ->whereNull('hidden_at')
-            ->with(['topic:id,name,slug', 'author.profile:id,user_id,username,display_name', 'product:id,name,slug'])
-            ->when($activeTopic !== null, fn ($q) => $q->where('topic_id', $activeTopic['id']))
-            ->when($search !== '', function ($q) use ($search) {
-                $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
-                $q->where(function ($sub) use ($like) {
-                    $sub->where('title', 'ilike', $like)->orWhere('body', 'ilike', $like);
+        $buildPosts = function () use ($activeTopic, $search, $sort) {
+            $query = ForumPost::query()
+                ->select([
+                    'id',
+                    'topic_id',
+                    'user_id',
+                    'product_id',
+                    'title',
+                    'slug',
+                    DB::raw('LEFT(body, 320) as body'),
+                    'link_url',
+                    'score',
+                    'comments_count',
+                    'is_pinned',
+                    'is_locked',
+                    'created_at',
+                ])
+                ->whereNull('hidden_at')
+                ->with([
+                    'topic:id,name,slug',
+                    'author:id,name',
+                    'author.profile:id,user_id,username,display_name',
+                    'product:id,name,slug',
+                ])
+                ->when($activeTopic !== null, fn ($q) => $q->where('topic_id', $activeTopic['id']))
+                ->when($search !== '', function ($q) use ($search) {
+                    $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+                    $q->where(function ($sub) use ($like) {
+                        $sub->where('title', 'ilike', $like)->orWhere('body', 'ilike', $like);
+                    });
                 });
-            });
 
-        $query->orderByDesc('is_pinned');
+            $query->orderByDesc('is_pinned');
 
-        match ($sort) {
-            'new' => $query->orderByDesc('created_at'),
-            'top' => $query->orderByDesc('score')->orderByDesc('created_at'),
-            default => $query
-                ->orderByRaw('(score + 1) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0, 0) + 2, 1.5) DESC')
-                ->orderByDesc('created_at'),
+            match ($sort) {
+                'new' => $query->orderByDesc('created_at'),
+                'top' => $query->orderByDesc('score')->orderByDesc('created_at'),
+                default => $query
+                    ->orderByRaw('(score + 1) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0, 0) + 2, 1.5) DESC')
+                    ->orderByDesc('created_at'),
+            };
+
+            $paginated = $query->paginate(20)->withQueryString();
+
+            return $paginated->through(fn (ForumPost $post) => [
+                'id' => $post->id,
+                'title' => $post->title,
+                'slug' => $post->slug,
+                'excerpt' => Str::limit(strip_tags((string) $post->body), 220),
+                'link_url' => $post->link_url,
+                'score' => (int) $post->score,
+                'comments_count' => (int) $post->comments_count,
+                'is_pinned' => (bool) $post->is_pinned,
+                'is_locked' => (bool) $post->is_locked,
+                'viewer_vote' => 0,
+                'created_at' => $post->created_at?->toIso8601String(),
+                'topic' => $post->topic ? [
+                    'name' => $post->topic->name,
+                    'slug' => $post->topic->slug,
+                ] : null,
+                'author' => $this->authorName($post->author),
+                'author_username' => $post->author?->profile?->username,
+                'product' => $post->product ? [
+                    'name' => $post->product->name,
+                    'slug' => $post->product->slug,
+                ] : null,
+            ])->toArray();
         };
 
-        $paginated = $query->paginate(20)->withQueryString();
+        $cacheable = $search === '' && $pageNum === 1;
+        $cacheKey = 'forum:feed:v1:'.($activeTopic['slug'] ?? 'all').':'.$sort;
+        $posts = $cacheable
+            ? Cache::remember($cacheKey, 20, $buildPosts)
+            : $buildPosts();
 
-        $viewerVotes = [];
-        if ($request->user() && $paginated->count() > 0) {
+        if ($request->user() && ! empty($posts['data'])) {
+            $postIds = array_column($posts['data'], 'id');
             $viewerVotes = ForumVote::query()
                 ->where('user_id', $request->user()->id)
-                ->whereIn('post_id', $paginated->pluck('id'))
+                ->whereIn('post_id', $postIds)
                 ->pluck('value', 'post_id')
                 ->map(fn ($v) => (int) $v)
                 ->all();
-        }
 
-        $posts = $paginated->through(fn (ForumPost $post) => [
-            'id' => $post->id,
-            'title' => $post->title,
-            'slug' => $post->slug,
-            'excerpt' => Str::limit(strip_tags($post->body), 220),
-            'link_url' => $post->link_url,
-            'score' => (int) $post->score,
-            'comments_count' => (int) $post->comments_count,
-            'is_pinned' => (bool) $post->is_pinned,
-            'is_locked' => (bool) $post->is_locked,
-            'viewer_vote' => $viewerVotes[$post->id] ?? 0,
-            'created_at' => $post->created_at?->toIso8601String(),
-            'topic' => $post->topic ? [
-                'name' => $post->topic->name,
-                'slug' => $post->topic->slug,
-            ] : null,
-            'author' => $this->authorName($post->author),
-            'author_username' => $post->author?->profile?->username,
-            'product' => $post->product ? [
-                'name' => $post->product->name,
-                'slug' => $post->product->slug,
-            ] : null,
-        ]);
+            foreach ($posts['data'] as &$row) {
+                $row['viewer_vote'] = $viewerVotes[$row['id']] ?? 0;
+            }
+            unset($row);
+        }
 
         return Inertia::render('Forum/Index', [
             'topics' => $topics,
@@ -188,6 +232,8 @@ class ForumController extends Controller
             return $post;
         });
 
+        $this->flushForumCache($post->topic?->slug);
+
         return redirect()->route('forum.show', $post->slug)
             ->with('toast', ['id' => uniqid('t', true), 'message' => 'Post published to the community forum.', 'variant' => 'success']);
     }
@@ -197,7 +243,7 @@ class ForumController extends Controller
         $post = ForumPost::query()
             ->where('slug', $slug)
             ->whereNull('hidden_at')
-            ->with(['topic:id,name,slug', 'author.profile:id,user_id,username,display_name', 'product:id,name,slug'])
+            ->with(['topic:id,name,slug', 'author:id,name', 'author.profile:id,user_id,username,display_name', 'product:id,name,slug'])
             ->firstOrFail();
 
         $viewer = $request->user();
@@ -210,7 +256,7 @@ class ForumController extends Controller
         $allComments = ForumComment::query()
             ->where('post_id', $post->id)
             ->whereNull('hidden_at')
-            ->with(['author.profile:id,user_id,username,display_name'])
+            ->with(['author:id,name', 'author.profile:id,user_id,username,display_name'])
             ->orderByDesc('score')
             ->orderBy('created_at')
             ->get();
@@ -358,7 +404,9 @@ class ForumController extends Controller
 
         abort_unless($isMod || $post->user_id === $user->id, 403);
 
+        $topicSlug = $post->topic?->slug;
         $post->delete();
+        $this->flushForumCache($topicSlug);
 
         return redirect()->route('forum.index')
             ->with('toast', ['id' => uniqid('t', true), 'message' => 'Post removed.', 'variant' => 'success']);
@@ -406,6 +454,17 @@ class ForumController extends Controller
             'message' => $post->is_locked ? 'Post locked.' : 'Post unlocked.',
             'variant' => 'success',
         ]);
+    }
+
+    private function flushForumCache(?string $topicSlug = null): void
+    {
+        Cache::forget('forum:topics:v1');
+        foreach (['hot', 'new', 'top'] as $s) {
+            Cache::forget('forum:feed:v1:all:'.$s);
+            if ($topicSlug) {
+                Cache::forget('forum:feed:v1:'.$topicSlug.':'.$s);
+            }
+        }
     }
 
     private function authorName(?User $user): string
