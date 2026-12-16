@@ -45,7 +45,7 @@ TXT;
 
     public function chunk(string $file): Response
     {
-        if (! preg_match('/^(static|products|categories|collections)-\d+$/', $file)) {
+        if (! preg_match('/^(static|products|categories|collections|pages|blog)-\d+$/', $file)) {
             abort(404);
         }
 

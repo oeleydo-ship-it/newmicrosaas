@@ -12,7 +12,14 @@ import { UserMenu } from './UserMenu';
 const linkClass = 'rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground';
 
 export function SiteNav() {
-    const { auth, ziggy } = usePage<PageProps>().props;
+    const pageProps = usePage().props as unknown as PageProps & {
+        cms?: { nav_pages?: { label: string; href: string }[] };
+    };
+    const { auth, ziggy } = pageProps;
+    const navItems = [
+        ...primaryNav,
+        ...(pageProps.cms?.nav_pages ?? []).filter((p) => !primaryNav.some((n) => n.href === p.href)),
+    ];
     const user = auth?.user ?? null;
     const [open, setOpen] = useState(false);
     const path = typeof window === 'undefined' ? (ziggy?.location ? new URL(ziggy.location).pathname : '/') : window.location.pathname;
@@ -35,7 +42,7 @@ export function SiteNav() {
                 {/* Right: Nav links + Submit CTA + Avatar */}
                 <div className="ml-auto flex items-center gap-2 sm:gap-3">
                     <nav aria-label="Primary" className="mr-1 hidden items-center gap-1 lg:flex">
-                        {primaryNav.map((item) => (
+                        {navItems.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}
@@ -93,7 +100,7 @@ export function SiteNav() {
             {open && (
                 <nav id="mobile-menu" aria-label="Mobile" className="border-t border-border bg-surface px-4 py-3 lg:hidden">
                     <ul className="flex flex-col gap-1">
-                        {primaryNav.map((item) => (
+                        {navItems.map((item) => (
                             <li key={item.href}>
                                 <Link
                                     href={item.href}

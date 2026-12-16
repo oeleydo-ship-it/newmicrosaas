@@ -65,14 +65,20 @@ final class ScheduleLaunch
             ]);
         }
 
-        [$scheduledAt, $endsAt] = LaunchSettings::dayBounds($launchDate);
+        [$scheduledAt, $endsAt] = LaunchSettings::boundsForDateTime(
+            $launchDate,
+            isset($data['launch_time']) ? (string) $data['launch_time'] : null,
+        );
 
+        $nowUtc = CarbonImmutable::now()->utc();
         $status = ! empty($data['save_as_draft'])
             ? LaunchStatus::Draft
-            : (LaunchSettings::requireApproval() ? LaunchStatus::PendingApproval : LaunchStatus::Scheduled);
+            : (LaunchSettings::requireApproval()
+                ? LaunchStatus::PendingApproval
+                : ($scheduledAt->lte($nowUtc) ? LaunchStatus::Live : LaunchStatus::Scheduled));
 
         try {
-            return DB::transaction(function () use ($owner, $product, $launchDate, $tagline, $description, $scheduledAt, $endsAt, $status) {
+            return DB::transaction(function () use ($owner, $product, $launchDate, $tagline, $description, $scheduledAt, $endsAt, $status, $nowUtc) {
                 $exists = Launch::query()
                     ->where('product_id', $product->id)
                     ->whereDate('launch_date', $launchDate)
@@ -93,6 +99,7 @@ final class ScheduleLaunch
                     'description' => $description,
                     'launch_date' => $launchDate,
                     'scheduled_at' => $scheduledAt,
+                    'activated_at' => $status === LaunchStatus::Live ? $nowUtc : null,
                     'ends_at' => $endsAt,
                 ]);
             });

@@ -46,6 +46,38 @@ class HandleInertiaRequests extends Middleware
             ],
             // Only keys explicitly flagged public; secrets can never reach here.
             'settings' => fn () => app(Settings::class)->allPublic(),
+            'cms' => [
+                'nav_pages' => fn () => \Illuminate\Support\Facades\Cache::remember('cms:nav_pages:v1', 60, function () {
+                    try {
+                        return \App\Domain\Content\Models\Page::query()
+                            ->published()
+                            ->where('show_in_nav', true)
+                            ->orderBy('sort_order')
+                            ->orderBy('title')
+                            ->get(['title', 'slug'])
+                            ->map(fn ($p) => ['label' => $p->title, 'href' => $p->publicUrl()])
+                            ->values()
+                            ->all();
+                    } catch (\Throwable) {
+                        return [];
+                    }
+                }),
+                'footer_pages' => fn () => \Illuminate\Support\Facades\Cache::remember('cms:footer_pages:v1', 60, function () {
+                    try {
+                        return \App\Domain\Content\Models\Page::query()
+                            ->published()
+                            ->where('show_in_footer', true)
+                            ->orderBy('sort_order')
+                            ->orderBy('title')
+                            ->get(['title', 'slug', 'footer_group'])
+                            ->map(fn ($p) => ['label' => $p->title, 'href' => $p->publicUrl(), 'group' => $p->footer_group])
+                            ->values()
+                            ->all();
+                    } catch (\Throwable) {
+                        return [];
+                    }
+                }),
+            ],
             'features' => [
                 'ai_search' => fn () => \App\Domain\Search\Services\AiSearchService::isEnabled(),
             ],

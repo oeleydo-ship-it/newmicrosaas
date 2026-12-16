@@ -18,6 +18,8 @@ class HomeController extends Controller
 {
     public function __invoke(Request $request): Response
     {
+        app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
+
         $feed = self::withViewerVotes(HomeFeed::build(), $request);
 
         $meta = \Illuminate\Support\Facades\Cache::remember('home:meta:v1', 30, function () use ($feed) {

@@ -27,10 +27,31 @@ export default function Create({ products, today, timezone, require_approval, li
     const form = useForm({
         product_id: first ? String(first.id) : '',
         launch_date: today,
+        launch_time: '00:00',
         tagline: first?.tagline ?? '',
         description: '',
         save_as_draft: false,
     });
+
+    const addDays = (baseIso: string, days: number): string => {
+        const d = new Date(`${baseIso}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + days);
+        return d.toISOString().slice(0, 10);
+    };
+
+    const nextMonday = (baseIso: string): string => {
+        const d = new Date(`${baseIso}T00:00:00Z`);
+        const delta = (8 - d.getUTCDay()) % 7 || 7;
+        d.setUTCDate(d.getUTCDate() + delta);
+        return d.toISOString().slice(0, 10);
+    };
+
+    const presets = [
+        { label: 'Today (Go live now)', date: today },
+        { label: 'Tomorrow', date: addDays(today, 1) },
+        { label: 'In 3 days', date: addDays(today, 3) },
+        { label: 'Next Monday', date: nextMonday(today) },
+    ];
 
     const onProductChange = (id: string) => {
         form.setData('product_id', id);
@@ -91,18 +112,64 @@ export default function Create({ products, today, timezone, require_approval, li
                             <FieldError message={form.errors.product_id} />
                         </div>
 
-                        <div>
-                            <Label htmlFor="launch_date">Launch date ({timezone})</Label>
-                            <Input
-                                id="launch_date"
-                                type="date"
-                                min={today}
-                                value={form.data.launch_date}
-                                onChange={(e) => form.setData('launch_date', e.target.value)}
-                                required
-                                aria-invalid={!!form.errors.launch_date}
-                            />
-                            <FieldError message={form.errors.launch_date} />
+                        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Label htmlFor="launch_date" className="mb-0">
+                                    Launch date &amp; time ({timezone})
+                                </Label>
+                                <span className="text-xs font-medium text-primary">Auto-launches automatically</span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {presets.map((p) => (
+                                    <button
+                                        key={p.label}
+                                        type="button"
+                                        onClick={() => form.setData('launch_date', p.date)}
+                                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                                            form.data.launch_date === p.date
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'border-border bg-surface text-foreground hover:bg-muted'
+                                        }`}
+                                    >
+                                        {p.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <Label htmlFor="launch_date" className="text-xs text-muted-foreground">
+                                        Date
+                                    </Label>
+                                    <Input
+                                        id="launch_date"
+                                        type="date"
+                                        min={today}
+                                        value={form.data.launch_date}
+                                        onChange={(e) => form.setData('launch_date', e.target.value)}
+                                        required
+                                        aria-invalid={!!form.errors.launch_date}
+                                    />
+                                    <FieldError message={form.errors.launch_date} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="launch_time" className="text-xs text-muted-foreground">
+                                        Start time ({timezone})
+                                    </Label>
+                                    <Input
+                                        id="launch_time"
+                                        type="time"
+                                        value={form.data.launch_time}
+                                        onChange={(e) => form.setData('launch_time', e.target.value)}
+                                        aria-invalid={!!form.errors.launch_time}
+                                    />
+                                    <FieldError message={form.errors.launch_time} />
+                                </div>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                {form.data.launch_date === today
+                                    ? 'Selecting today will activate your launch automatically as soon as it is scheduled/approved.'
+                                    : `Your product will automatically go live on ${form.data.launch_date} at ${form.data.launch_time || '00:00'} (${timezone}) and run for 24 hours.`}
+                            </p>
                         </div>
 
                         <div>

@@ -1,9 +1,19 @@
 import { footerGroups } from '@/lib/nav';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Logo, useBranding } from './Logo';
 
 export function SiteFooter() {
     const { name, tagline } = useBranding();
+    const { cms } = usePage().props as unknown as {
+        cms?: { footer_pages?: { label: string; href: string; group: string }[] };
+    };
+    const extraPages = cms?.footer_pages ?? [];
+    const groups = footerGroups.map((g) => {
+        const dynamic = extraPages
+            .filter((p) => p.group === g.title && !g.links.some((l) => l.href === p.href))
+            .map((p) => ({ label: p.label, href: p.href }));
+        return { ...g, links: [...g.links, ...dynamic] };
+    });
 
     return (
         <footer className="mt-12 border-t border-border bg-surface">
@@ -16,7 +26,7 @@ export function SiteFooter() {
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:col-span-2 lg:col-span-4">
-                        {footerGroups.map((group) => (
+                        {groups.map((group) => (
                             <nav key={group.title} aria-label={group.title}>
                                 <h2 className="text-sm font-semibold">{group.title}</h2>
                                 <ul className="mt-3 space-y-2">

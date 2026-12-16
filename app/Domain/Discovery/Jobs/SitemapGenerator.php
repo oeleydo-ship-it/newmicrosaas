@@ -5,6 +5,8 @@ namespace App\Domain\Discovery\Jobs;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Content\Models\BlogPost;
+use App\Domain\Content\Models\Page;
 use App\Domain\Discovery\Models\ProductCollection;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -48,6 +50,7 @@ class SitemapGenerator implements ShouldQueue
             ['loc' => url('/categories'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/launches'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/collections'), 'lastmod' => now()->toAtomString()],
+            ['loc' => url('/blog'), 'lastmod' => now()->toAtomString()],
         ];
         $this->writeUrlSet($disk, 'static-1.xml', $staticUrls);
         $chunks[] = 'static-1.xml';
@@ -111,7 +114,49 @@ class SitemapGenerator implements ShouldQueue
                 $chunks[] = $file;
             });
 
-        // 5. Write sitemap index.
+        // 5. Published CMS pages (excluding noindex).
+        $pgChunk = 0;
+        Page::query()
+            ->published()
+            ->where('noindex', false)
+            ->orderBy('id')
+            ->select(['id', 'slug', 'updated_at'])
+            ->chunkById($chunkSize, function ($rows) use ($disk, &$pgChunk, &$chunks) {
+                $pgChunk++;
+                $file = "pages-{$pgChunk}.xml";
+                $urls = [];
+                foreach ($rows as $pg) {
+                    $urls[] = [
+                        'loc' => url($pg->publicUrl()),
+                        'lastmod' => $pg->updated_at?->toAtomString(),
+                    ];
+                }
+                $this->writeUrlSet($disk, $file, $urls);
+                $chunks[] = $file;
+            });
+
+        // 6. Published Blog posts (excluding noindex).
+        $bChunk = 0;
+        BlogPost::query()
+            ->published()
+            ->where('noindex', false)
+            ->orderBy('id')
+            ->select(['id', 'slug', 'updated_at'])
+            ->chunkById($chunkSize, function ($rows) use ($disk, &$bChunk, &$chunks) {
+                $bChunk++;
+                $file = "blog-{$bChunk}.xml";
+                $urls = [];
+                foreach ($rows as $bp) {
+                    $urls[] = [
+                        'loc' => url("/blog/{$bp->slug}"),
+                        'lastmod' => $bp->updated_at?->toAtomString(),
+                    ];
+                }
+                $this->writeUrlSet($disk, $file, $urls);
+                $chunks[] = $file;
+            });
+
+        // 7. Write sitemap index.
         $now = now()->toAtomString();
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";

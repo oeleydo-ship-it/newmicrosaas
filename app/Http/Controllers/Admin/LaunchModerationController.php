@@ -16,6 +16,8 @@ class LaunchModerationController extends Controller
 {
     public function index(): Response
     {
+        app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
+
         $launches = Launch::query()
             ->with('product:id,name,slug')
             ->orderByDesc('launch_date')
@@ -40,11 +42,22 @@ class LaunchModerationController extends Controller
             return back()->withErrors(['launch' => 'Only pending launches can be approved.']);
         }
 
-        $launch->forceFill(['status' => LaunchStatus::Scheduled])->save();
+        $isDueNow = $launch->scheduled_at !== null
+            ? $launch->scheduled_at->lte(now())
+            : $launch->launch_date->toDateString() <= now()->toDateString();
+
+        $launch->forceFill([
+            'status' => $isDueNow ? LaunchStatus::Live : LaunchStatus::Scheduled,
+            'activated_at' => $isDueNow ? now() : null,
+        ])->save();
         ModerationAction::record($request->user(), 'launch.approved', $launch);
         AuditLog::record($request->user(), 'launch.approved', $launch);
 
-        return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Launch approved and scheduled.', 'variant' => 'success']);
+        return back()->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => $isDueNow ? 'Launch approved and is now live!' : 'Launch approved and scheduled to auto-launch on '.$launch->launch_date->toDateString().'.',
+            'variant' => 'success',
+        ]);
     }
 
     public function reject(Request $request, Launch $launch): RedirectResponse

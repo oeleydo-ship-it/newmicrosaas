@@ -13,6 +13,10 @@ class StaticPageController extends Controller
 {
     public function about(): Response
     {
+        if ($cms = \App\Domain\Content\Models\Page::query()->published()->where('slug', 'about')->first()) {
+            return app(PageController::class)->renderPage($cms);
+        }
+
         return Inertia::render('Static/About');
     }
 
@@ -45,11 +49,19 @@ class StaticPageController extends Controller
 
     public function privacy(): Response
     {
+        if ($cms = \App\Domain\Content\Models\Page::query()->published()->where('slug', 'privacy')->first()) {
+            return app(PageController::class)->renderPage($cms);
+        }
+
         return Inertia::render('Static/Privacy');
     }
 
     public function terms(): Response
     {
+        if ($cms = \App\Domain\Content\Models\Page::query()->published()->where('slug', 'terms')->first()) {
+            return app(PageController::class)->renderPage($cms);
+        }
+
         return Inertia::render('Static/Terms');
     }
 }

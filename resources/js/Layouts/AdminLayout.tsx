@@ -3,6 +3,8 @@ import { SidebarShell } from '@/Components/layout/SidebarShell';
 import { usePage } from '@inertiajs/react';
 import {
     BarChart3,
+    BookOpen,
+    FileCode2,
     FileText,
     FolderTree,
     Inbox,
@@ -35,6 +37,8 @@ export default function AdminLayout({ children }: PropsWithChildren) {
             ? [
                   { label: 'Categories', href: '/admin/categories', icon: <FolderTree className={icon} aria-hidden="true" /> },
                   { label: 'Tags', href: '/admin/tags', icon: <Tags className={icon} aria-hidden="true" /> },
+                  { label: 'Pages', href: '/admin/pages', icon: <FileCode2 className={icon} aria-hidden="true" /> },
+                  { label: 'Blog & SEO', href: '/admin/blog', icon: <BookOpen className={icon} aria-hidden="true" /> },
                   { label: 'Users', href: '/admin/users', icon: <Users className={icon} aria-hidden="true" /> },
                   { label: 'Analytics', href: '/admin/analytics', icon: <BarChart3 className={icon} aria-hidden="true" /> },
                   { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className={icon} aria-hidden="true" /> },

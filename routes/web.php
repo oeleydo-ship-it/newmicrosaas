@@ -3,11 +3,13 @@
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AlternativesController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BookmarkController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\ComparisonController;
 use App\Http\Controllers\Dashboard;
 use App\Http\Controllers\ForumController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\LaunchBadgeController;
@@ -46,6 +48,9 @@ Route::get('/contact', [StaticPageController::class, 'contact'])->name('static.c
 Route::post('/contact', [StaticPageController::class, 'sendContact'])->middleware('throttle:5,1')->name('static.contact.send');
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('static.privacy');
 Route::get('/terms', [StaticPageController::class, 'terms'])->name('static.terms');
+Route::get('/p/{slug}', [PageController::class, 'show'])->name('pages.show');
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 Route::get('/discover', [ProductController::class, 'index'])->name('discover');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/go/{slug}', [OutboundController::class, 'show'])->middleware('throttle:vote')->name('products.outbound');
@@ -276,6 +281,24 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/tags', [Admin\TagController::class, 'store'])->name('tags.store');
     Route::put('/tags/{tag}', [Admin\TagController::class, 'update'])->name('tags.update');
     Route::delete('/tags/{tag}', [Admin\TagController::class, 'destroy'])->name('tags.destroy');
+
+    // CMS Page Management & SEO
+    Route::get('/pages', [Admin\PageController::class, 'index'])->name('pages.index');
+    Route::get('/pages/create', [Admin\PageController::class, 'create'])->name('pages.create');
+    Route::post('/pages', [Admin\PageController::class, 'store'])->name('pages.store');
+    Route::get('/pages/{page}/edit', [Admin\PageController::class, 'edit'])->name('pages.edit');
+    Route::put('/pages/{page}', [Admin\PageController::class, 'update'])->name('pages.update');
+    Route::delete('/pages/{page}', [Admin\PageController::class, 'destroy'])->name('pages.destroy');
+
+    // Blog Management, SEO & AI Auto-Blog
+    Route::get('/blog', [Admin\BlogController::class, 'index'])->name('blog.index');
+    Route::get('/blog/create', [Admin\BlogController::class, 'create'])->name('blog.create');
+    Route::post('/blog', [Admin\BlogController::class, 'store'])->name('blog.store');
+    Route::post('/blog/generate-ai', [Admin\BlogController::class, 'generateAi'])->name('blog.generate-ai');
+    Route::put('/blog/autoblog', [Admin\BlogController::class, 'updateAutoBlog'])->name('blog.autoblog');
+    Route::get('/blog/{post}/edit', [Admin\BlogController::class, 'edit'])->name('blog.edit');
+    Route::put('/blog/{post}', [Admin\BlogController::class, 'update'])->name('blog.update');
+    Route::delete('/blog/{post}', [Admin\BlogController::class, 'destroy'])->name('blog.destroy');
 });
 
 // Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).

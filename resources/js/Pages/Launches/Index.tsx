@@ -15,6 +15,8 @@ interface LaunchCard {
     status: string;
     tagline: string;
     launch_date: string;
+    scheduled_at?: string | null;
+    ends_at?: string | null;
     votes_count: number;
     viewer_voted?: boolean;
     comments_count: number;
@@ -42,6 +44,18 @@ const TABS: { key: Props['view']; label: string }[] = [
     { key: 'upcoming', label: 'Upcoming' },
     { key: 'past', label: 'Past launches' },
 ];
+
+function formatCountdown(iso?: string | null): string | null {
+    if (!iso) return null;
+    const diffMs = new Date(iso).getTime() - Date.now();
+    if (diffMs <= 0) return 'Launching now';
+    const totalHours = Math.floor(diffMs / 3_600_000);
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    if (days > 0) return `Auto-launches in ${days}d ${hours}h`;
+    const mins = Math.max(1, Math.floor((diffMs % 3_600_000) / 60_000));
+    return hours > 0 ? `Auto-launches in ${hours}h ${mins}m` : `Auto-launches in ${mins}m`;
+}
 
 export default function Index({ view, timezone, today, counts, launches }: Props) {
     return (
@@ -140,7 +154,7 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                                             {launch.status === 'scheduled' && (
                                                 <Badge variant="default">
                                                     <Calendar className="mr-1 h-3 w-3" aria-hidden="true" />
-                                                    {launch.launch_date}
+                                                    {formatCountdown(launch.scheduled_at) ?? launch.launch_date}
                                                 </Badge>
                                             )}
                                             {launch.ranking?.badge && (

@@ -85,6 +85,7 @@ class LaunchController extends Controller
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'launch_date' => ['required', 'string'],
+            'launch_time' => ['nullable', 'string', 'regex:/^\d{2}:\d{2}$/'],
             'tagline' => ['required', 'string', 'max:'.config('launch.tagline_max', 160)],
             'description' => ['nullable', 'string', 'max:'.config('launch.description_max', 5000)],
             'save_as_draft' => ['sometimes', 'boolean'],

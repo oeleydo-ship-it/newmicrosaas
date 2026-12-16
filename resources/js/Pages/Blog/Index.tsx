@@ -1,0 +1,190 @@
+import { Badge } from '@/Components/ui/Badge';
+import { Button } from '@/Components/ui/Button';
+import { Card } from '@/Components/ui/Card';
+import { EmptyState } from '@/Components/ui/EmptyState';
+import { Input } from '@/Components/ui/Input';
+import { Pagination, PaginationLink } from '@/Components/ui/Pagination';
+import PublicLayout from '@/Layouts/PublicLayout';
+import { Head, Link, router } from '@inertiajs/react';
+import { BookOpen, Clock, Search } from 'lucide-react';
+import { FormEvent, useState } from 'react';
+
+interface PostCard {
+    id: number;
+    title: string;
+    slug: string;
+    excerpt: string | null;
+    cover_image_url: string | null;
+    category: string | null;
+    tags: string[];
+    reading_time_minutes: number;
+    author: string;
+    published_at: string | null;
+}
+
+interface Props {
+    featured: PostCard | null;
+    posts: { data: PostCard[]; links: PaginationLink[]; total: number };
+    categories: string[];
+    filters: { q: string; category: string };
+}
+
+export default function Index({ featured, posts, categories, filters }: Props) {
+    const [q, setQ] = useState(filters.q);
+
+    const applyFilter = (next: { q?: string; category?: string }) => {
+        router.get('/blog', { q: next.q ?? q, category: next.category ?? filters.category }, { preserveState: true });
+    };
+
+    const onSearch = (e: FormEvent) => {
+        e.preventDefault();
+        applyFilter({ q });
+    };
+
+    return (
+        <PublicLayout>
+            <Head title="Blog — Guides, Comparisons & AI SaaS Insights">
+                <meta
+                    name="description"
+                    content="Read curated AI and SaaS tool roundups, software comparisons, founder guides, and product launch insights."
+                />
+            </Head>
+
+            <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
+                <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
+                    <div>
+                        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Blog &amp; Guides</h1>
+                        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+                            Curated software roundups, comparisons, SEO guides, and founder insights from across the directory.
+                        </p>
+                    </div>
+                    <form onSubmit={onSearch} className="flex w-full max-w-sm items-center gap-2">
+                        <div className="relative flex-1">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                                value={q}
+                                onChange={(e) => setQ(e.target.value)}
+                                placeholder="Search articles..."
+                                className="pl-9"
+                            />
+                        </div>
+                        <Button type="submit" variant="secondary">
+                            Search
+                        </Button>
+                    </form>
+                </header>
+
+                {categories.length > 0 && (
+                    <div className="mb-8 flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => applyFilter({ category: '' })}
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                filters.category === ''
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'border border-border bg-surface text-muted-foreground hover:text-foreground'
+                            }`}
+                        >
+                            All topics
+                        </button>
+                        {categories.map((cat) => (
+                            <button
+                                key={cat}
+                                type="button"
+                                onClick={() => applyFilter({ category: cat })}
+                                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                    filters.category === cat
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'border border-border bg-surface text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                {cat}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {featured && (
+                    <Link href={`/blog/${featured.slug}`} className="mb-10 block group">
+                        <Card className="overflow-hidden p-6 transition-shadow hover:shadow-md sm:p-8">
+                            <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+                                <div className="lg:col-span-7">
+                                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                                        <Badge variant="primary">Featured</Badge>
+                                        {featured.category && <Badge variant="default">{featured.category}</Badge>}
+                                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                            <Clock className="h-3.5 w-3.5" />
+                                            {featured.reading_time_minutes} min read
+                                        </span>
+                                    </div>
+                                    <h2 className="text-2xl font-bold tracking-tight group-hover:text-primary sm:text-3xl">
+                                        {featured.title}
+                                    </h2>
+                                    {featured.excerpt && (
+                                        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{featured.excerpt}</p>
+                                    )}
+                                    <p className="mt-4 text-xs text-muted-foreground">
+                                        By {featured.author}
+                                        {featured.published_at ? ` · ${new Date(featured.published_at).toLocaleDateString()}` : ''}
+                                    </p>
+                                </div>
+                                {featured.cover_image_url && (
+                                    <div className="lg:col-span-5">
+                                        <img
+                                            src={featured.cover_image_url}
+                                            alt={featured.title}
+                                            className="h-56 w-full rounded-lg border border-border object-cover"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        </Card>
+                    </Link>
+                )}
+
+                {posts.data.length === 0 && !featured ? (
+                    <EmptyState
+                        icon={<BookOpen className="h-6 w-6" aria-hidden="true" />}
+                        title="No blog articles yet"
+                        description="Check back soon for curated AI & SaaS guides, comparisons, and roundups."
+                    />
+                ) : (
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                        {posts.data.map((post) => (
+                            <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
+                                <Card className="flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md">
+                                    {post.cover_image_url && (
+                                        <img
+                                            src={post.cover_image_url}
+                                            alt={post.title}
+                                            className="h-44 w-full border-b border-border object-cover"
+                                        />
+                                    )}
+                                    <div className="flex flex-1 flex-col p-5">
+                                        <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+                                            {post.category && <Badge variant="default">{post.category}</Badge>}
+                                            <span className="inline-flex items-center gap-1">
+                                                <Clock className="h-3 w-3" />
+                                                {post.reading_time_minutes} min
+                                            </span>
+                                        </div>
+                                        <h2 className="text-lg font-semibold leading-snug group-hover:text-primary">{post.title}</h2>
+                                        {post.excerpt && (
+                                            <p className="mt-2 line-clamp-3 flex-1 text-sm text-muted-foreground">{post.excerpt}</p>
+                                        )}
+                                        <p className="mt-4 pt-3 border-t border-border text-xs text-muted-foreground">
+                                            {post.author}
+                                            {post.published_at ? ` · ${new Date(post.published_at).toLocaleDateString()}` : ''}
+                                        </p>
+                                    </div>
+                                </Card>
+                            </Link>
+                        ))}
+                    </div>
+                )}
+
+                <Pagination links={posts.links} className="mt-8" />
+            </div>
+        </PublicLayout>
+    );
+}

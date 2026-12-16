@@ -21,6 +21,8 @@ class LaunchController extends Controller
 {
     public function index(Request $request): Response
     {
+        app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
+
         $view = in_array($request->query('view'), ['live', 'upcoming', 'past'], true)
             ? (string) $request->query('view')
             : 'live';
@@ -51,6 +53,8 @@ class LaunchController extends Controller
                 'status' => $l->status->value,
                 'tagline' => $l->tagline,
                 'launch_date' => $l->launch_date->toDateString(),
+                'scheduled_at' => $l->scheduled_at?->toIso8601String(),
+                'ends_at' => $l->ends_at?->toIso8601String(),
                 'votes_count' => $l->votes_count,
                 'viewer_voted' => isset($votedIds[$l->id]),
                 'comments_count' => $l->comments_count,
@@ -86,6 +90,8 @@ class LaunchController extends Controller
 
     public function show(Request $request, string $slug): Response
     {
+        app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
+
         $launch = Launch::query()
             ->where('slug', $slug)
             ->with(['product.categories:id,name,slug', 'product.owner.profile'])

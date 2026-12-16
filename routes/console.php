@@ -18,3 +18,4 @@ Schedule::job(new \App\Domain\Discovery\Jobs\RecomputeTrending)->everyTenMinutes
 Schedule::job(new \App\Domain\Analytics\Jobs\AggregateAnalytics)->dailyAt('00:15')->onOneServer();
 Schedule::call(fn () => app(\App\Domain\Analytics\Actions\PruneAnalytics::class)->handle())->dailyAt('04:00')->name('analytics:prune')->onOneServer();
 Schedule::job(new \App\Domain\Discovery\Jobs\SitemapGenerator)->dailyAt('04:30')->onOneServer();
+Schedule::command('blog:auto-generate')->hourly()->onOneServer()->withoutOverlapping();

@@ -56,4 +56,22 @@ final class LaunchSettings
 
         return [$startLocal->utc(), $endLocal->utc()];
     }
+
+    /**
+     * Exact UTC [start, end) instants for a local calendar date + optional HH:MM time.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public static function boundsForDateTime(string $localDate, ?string $localTime = null, ?string $timezone = null): array
+    {
+        $tz = $timezone ?? self::timezone();
+        $time = is_string($localTime) && preg_match('/^\d{2}:\d{2}$/', trim($localTime)) ? trim($localTime) : '00:00';
+        $startLocal = CarbonImmutable::createFromFormat('Y-m-d H:i', $localDate.' '.$time, $tz);
+        if ($startLocal === false) {
+            return self::dayBounds($localDate, $tz);
+        }
+        $endLocal = $startLocal->addHours(24);
+
+        return [$startLocal->utc(), $endLocal->utc()];
+    }
 }
