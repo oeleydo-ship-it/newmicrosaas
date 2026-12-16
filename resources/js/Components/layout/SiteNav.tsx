@@ -20,15 +20,15 @@ export function SiteNav() {
 
     return (
         <header className="sticky top-0 z-40 border-b border-border bg-surface">
-            <div className="mx-auto flex h-16 max-w-[1160px] items-center gap-4 px-4 sm:px-6">
+            <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center gap-4 px-4 sm:px-6 lg:px-8 xl:px-10">
                 {/* Left: Logo + Search input */}
-                <div className="flex items-center gap-5">
+                <div className="flex min-w-0 items-center gap-4 lg:gap-6">
                     <Logo />
                     <SearchBox
                         variant="nav"
                         label="Search products"
                         placeholder="Search startups, tools, and founders..."
-                        className="hidden w-[250px] md:block lg:w-[320px]"
+                        className="hidden w-[240px] md:block lg:w-[320px] xl:w-[400px]"
                     />
                 </div>
 

@@ -127,8 +127,8 @@ export default function Show({
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured_data) }} />
             </Head>
 
-            <div className="mx-auto max-w-[1120px] px-4 py-8 sm:px-6">
-                <div className="grid gap-10 lg:grid-cols-[1fr_296px]">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
+                <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px] xl:gap-12">
                     {/* LEFT MAIN COLUMN */}
                     <div className="min-w-0 space-y-6">
                         {/* Header Row — Visit Website / Bookmark / Upvote button area preserved */}
@@ -242,7 +242,7 @@ export default function Show({
                                 {/* Screenshots Carousel Strip */}
                                 {galleryImages.length > 0 && (
                                     <div className="relative">
-                                        <div className="grid gap-3 sm:grid-cols-2">
+                                        <div className={galleryImages.length === 1 ? 'grid grid-cols-1' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
                                             {galleryImages.slice(slideIdx, slideIdx + 2).map((img) => (
                                                 <div
                                                     key={img.id}
@@ -252,7 +252,7 @@ export default function Show({
                                                         src={img.url}
                                                         alt={img.alt ?? `${product.name} screenshot`}
                                                         loading="lazy"
-                                                        className="aspect-[16/10] w-full object-cover"
+                                                        className={galleryImages.length === 1 ? 'max-h-[460px] w-full object-contain bg-surface' : 'aspect-[16/10] w-full object-cover'}
                                                     />
                                                 </div>
                                             ))}

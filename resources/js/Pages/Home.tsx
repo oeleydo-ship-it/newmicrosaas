@@ -138,7 +138,7 @@ function FeedRow({ product }: { product: ProductCardData }) {
             : [];
 
     return (
-        <article className="flex items-center justify-between gap-4 px-6 py-5 transition-colors hover:bg-background/60">
+        <article className="flex items-center justify-between gap-3 px-4 py-4 transition-colors hover:bg-background/60 sm:gap-4 sm:px-6 sm:py-5">
             <div className="flex min-w-0 items-start gap-4">
                 <Link href={`/products/${product.slug}`} className="shrink-0">
                     <ProductAvatar name={product.name} logoUrl={product.logo_url} size="md" />
@@ -298,7 +298,7 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
 
             {/* Hero Band */}
             <section className="border-b border-border bg-background">
-                <div className="mx-auto max-w-[1160px] px-4 py-10 sm:px-6 sm:py-11">
+                <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-11 lg:px-8 xl:px-10">
                     <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
                         {name}
                     </span>
@@ -316,7 +316,7 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
             {/* Category Filter Pills Band */}
             {feed.categories.length > 0 && (
                 <section aria-label="Categories" className="border-b border-border bg-background">
-                    <div className="mx-auto max-w-[1160px] px-4 py-3.5 sm:px-6">
+                    <div className="mx-auto w-full max-w-[1440px] px-4 py-3.5 sm:px-6 lg:px-8 xl:px-10">
                         <div className="flex flex-wrap items-center gap-2">
                             {feed.categories.slice(0, 8).map((cat) => {
                                 const active = selectedCategory === cat.slug;
@@ -343,14 +343,14 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
 
             {/* Optional Sponsored Strip (only renders when monetization is enabled & placements exist) */}
             {sponsored.length > 0 && (
-                <div className="mx-auto max-w-[1160px] px-4 pt-5 sm:px-6">
+                <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-6 lg:px-8 xl:px-10">
                     <SponsoredSlot items={sponsored} />
                 </div>
             )}
 
             {/* Main 2-Column Editorial Grid */}
-            <div className="mx-auto max-w-[1160px] px-4 sm:px-6">
-                <div className="grid border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px]">
+            <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 xl:px-10">
+                <div className="grid grid-cols-1 border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px]">
                     {/* Left Column: Today's Feed */}
                     <section aria-labelledby="today-feed-heading" className="min-w-0">
                         <div className="flex items-center justify-between border-b border-border px-6 py-3.5">
