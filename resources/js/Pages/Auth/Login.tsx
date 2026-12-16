@@ -104,6 +104,16 @@ export default function Login({
                         Log in
                     </PrimaryButton>
                 </div>
+
+                <div className="mt-6 border-t border-border pt-4 text-center text-sm text-muted-foreground">
+                    Don&apos;t have an account?{' '}
+                    <Link
+                        href={route('register')}
+                        className="font-medium text-primary hover:underline"
+                    >
+                        Create an account
+                    </Link>
+                </div>
             </form>
         </GuestLayout>
     );

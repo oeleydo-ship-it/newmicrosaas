@@ -23,6 +23,7 @@ use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\StaticPageController;
 use App\Http\Controllers\StripeWebhookController;
@@ -32,6 +33,8 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
+Route::get('/setup', [SetupController::class, 'show'])->name('setup.show');
+Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:10,1')->name('setup.store');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
 Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
@@ -198,9 +201,11 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Submission flow. The form is public (guests get a login prompt); saving requires a verified user with products.submit.
-Route::get('/submit', [SubmissionController::class, 'create'])->name('submit.create');
-Route::post('/submit/analyze', [SubmissionController::class, 'analyze'])->middleware('throttle:analyze-guest')->name('submit.analyze');
+// Submission flow: requires a signed-in user with a verified email address.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/submit', [SubmissionController::class, 'create'])->name('submit.create');
+    Route::post('/submit/analyze', [SubmissionController::class, 'analyze'])->middleware('throttle:analyze-guest')->name('submit.analyze');
+});
 Route::post('/submit', [SubmissionController::class, 'store'])
     ->middleware(['auth', 'verified', 'can:products.submit', 'throttle:submit'])
     ->name('submit');

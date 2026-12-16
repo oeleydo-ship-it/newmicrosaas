@@ -64,8 +64,14 @@ export function SiteNav() {
                         <UserMenu user={user} />
                     ) : (
                         <div className="hidden items-center gap-2 lg:flex">
-                            <Link href={route('login')} className="px-2 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
+                            <Link href={route('login')} className="px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
                                 Log in
+                            </Link>
+                            <Link
+                                href={route('register')}
+                                className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-surface px-3.5 text-[13.5px] font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                                Register
                             </Link>
                         </div>
                     )}
