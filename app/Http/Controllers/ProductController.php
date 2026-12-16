@@ -50,7 +50,7 @@ class ProductController extends Controller
                 'types' => array_column(ProductType::cases(), 'value'),
                 'sorts' => ProductDirectoryQuery::SORTS,
             ],
-            'seo' => ['canonical' => $baseUrl, 'noindex' => $noindex],
+            'seo' => \App\Support\Seo\SeoData::forDirectory('Browse AI and SaaS products', 'Discover and compare AI and SaaS products by category, pricing, and rating.', $baseUrl, $noindex),
         ];
     }
 
@@ -103,8 +103,8 @@ class ProductController extends Controller
                 'owner' => $username ? ['username' => $username, 'name' => PublicIdentity::name($product->owner)] : null,
             ],
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
-            'seo' => ['canonical' => url('/products/'.$product->slug), 'noindex' => false],
-            'structured_data' => ReviewListing::structuredData($product, url('/products/'.$product->slug)),
+            'seo' => \App\Support\Seo\SeoData::forProduct($product, url('/products/'.$product->slug)),
+            'structured_data' => \App\Support\Seo\StructuredData::product($product, url('/products/'.$product->slug)),
         ] + ReviewListing::props($product, $request->user()));
     }
 }

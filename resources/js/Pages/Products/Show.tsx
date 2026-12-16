@@ -64,7 +64,13 @@ const socialTypes = ['twitter', 'x', 'linkedin', 'github', 'facebook', 'youtube'
 interface ShowProps {
     product: ProductDetail;
     similar: ProductCardData[];
-    seo: { canonical: string };
+    seo: {
+        title?: string;
+        description?: string;
+        canonical: string;
+        robots?: string;
+        og?: { title: string; description: string; url: string; type: string; image?: string };
+    };
     structured_data: Record<string, unknown>;
     reviews: ReviewsProps['reviews'];
     my_review: ReviewsProps['myReview'];
@@ -82,9 +88,18 @@ export default function Show({ product, similar, seo, structured_data, reviews, 
 
     return (
         <PublicLayout>
-            <Head title={product.name}>
+            <Head title={seo.title ?? product.name}>
                 <link rel="canonical" href={seo.canonical} />
-                {product.tagline && <meta name="description" content={product.tagline} />}
+                {(seo.description ?? product.tagline) && <meta name="description" content={seo.description ?? product.tagline ?? ''} />}
+                {seo.og && (
+                    <>
+                        <meta property="og:title" content={seo.og.title} />
+                        <meta property="og:description" content={seo.og.description} />
+                        <meta property="og:url" content={seo.og.url} />
+                        <meta property="og:type" content={seo.og.type} />
+                        {seo.og.image && <meta property="og:image" content={seo.og.image} />}
+                    </>
+                )}
                 <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured_data) }} />
             </Head>
             <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">

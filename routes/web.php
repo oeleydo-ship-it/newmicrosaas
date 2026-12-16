@@ -21,6 +21,7 @@ use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionPreviewController;
@@ -28,6 +29,9 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
+Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
+Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');

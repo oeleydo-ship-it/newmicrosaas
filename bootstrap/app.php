@@ -39,7 +39,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // Path redirects (merged/renamed products): consulted ONLY when a GET request is about to render a 404.
         // Done here (not in a web middleware) because unmatched URLs never reach web middleware.
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, Request $request) {
-            return \App\Domain\Catalog\Models\Redirect::responseFor($request);
+            $redirect = \App\Domain\Catalog\Models\Redirect::responseFor($request);
+            if ($redirect !== null) {
+                return $redirect;
+            }
+            if (! $request->expectsJson() && ! $request->is('api/*') && ! $request->is('webhooks/*') && ! $request->is('badges/*') && ! $request->is('sitemaps/*')) {
+                return \Inertia\Inertia::render('Errors/NotFound')->toResponse($request)->setStatusCode(404);
+            }
+
+            return null;
         });
 
         $exceptions->shouldRenderJsonWhen(
