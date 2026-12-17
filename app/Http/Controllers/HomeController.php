@@ -107,6 +107,70 @@ class HomeController extends Controller
             ];
         }
 
+        $sponsored = SponsoredPlacementService::activeForSlot('home', 3);
+        $heroSponsor = null;
+
+        if ((bool) $settings->get('hero_sponsor_enabled', false)) {
+            $badge = trim((string) $settings->get('hero_sponsor_badge', 'Sponsored')) ?: 'Sponsored';
+            $cta = trim((string) $settings->get('hero_sponsor_cta_label', 'Visit site')) ?: 'Visit site';
+            $dofollow = (bool) $settings->get('hero_sponsor_dofollow', false);
+            $prodId = $settings->get('hero_sponsor_product_id');
+
+            if (is_numeric($prodId) && (int) $prodId > 0) {
+                $sp = Product::query()
+                    ->whereKey((int) $prodId)
+                    ->where('status', ProductStatus::Published->value)
+                    ->first();
+                if ($sp !== null) {
+                    $customUrl = trim((string) $settings->get('hero_sponsor_url', ''));
+                    $heroSponsor = [
+                        'name' => trim((string) $settings->get('hero_sponsor_name', '')) ?: $sp->name,
+                        'tagline' => trim((string) $settings->get('hero_sponsor_tagline', '')) ?: ($sp->tagline ?? ''),
+                        'url' => $customUrl !== '' ? $customUrl : url("/go/{$sp->slug}"),
+                        'internal_url' => "/products/{$sp->slug}",
+                        'logo_url' => trim((string) $settings->get('hero_sponsor_logo_url', '')) ?: \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($sp->logo_path),
+                        'cta_label' => $cta,
+                        'badge' => $badge,
+                        'dofollow' => $dofollow,
+                        'is_external' => true,
+                    ];
+                }
+            }
+
+            if ($heroSponsor === null) {
+                $customName = trim((string) $settings->get('hero_sponsor_name', ''));
+                $customUrl = trim((string) $settings->get('hero_sponsor_url', ''));
+                if ($customName !== '' && $customUrl !== '') {
+                    $heroSponsor = [
+                        'name' => $customName,
+                        'tagline' => trim((string) $settings->get('hero_sponsor_tagline', '')),
+                        'url' => $customUrl,
+                        'internal_url' => null,
+                        'logo_url' => trim((string) $settings->get('hero_sponsor_logo_url', '')) ?: null,
+                        'cta_label' => $cta,
+                        'badge' => $badge,
+                        'dofollow' => $dofollow,
+                        'is_external' => true,
+                    ];
+                }
+            }
+        }
+
+        if ($heroSponsor === null && count($sponsored) > 0) {
+            $first = $sponsored[0];
+            $heroSponsor = [
+                'name' => $first['name'],
+                'tagline' => $first['tagline'] ?? '',
+                'url' => url("/go/{$first['slug']}"),
+                'internal_url' => "/products/{$first['slug']}",
+                'logo_url' => $first['logo_url'] ?? null,
+                'cta_label' => 'Visit site',
+                'badge' => 'Sponsored',
+                'dofollow' => false,
+                'is_external' => true,
+            ];
+        }
+
         return Inertia::render('Home', [
             'feed' => $feed,
             'stats' => [
@@ -121,11 +185,12 @@ class HomeController extends Controller
                 'canonical' => url('/'),
                 'item_list' => $itemList,
             ],
+            'heroSponsor' => $heroSponsor,
             'upcomingLaunches' => $upcoming,
             // Real top queries once there are enough of them (SearchLogger), else the static defaults.
             'popularSearches' => SearchLogger::popularOrDefault(),
             // Separate array, never merged into organic rankings; empty when monetization is off.
-            'sponsored' => SponsoredPlacementService::activeForSlot('home', 3),
+            'sponsored' => $sponsored,
         ]);
     }
 

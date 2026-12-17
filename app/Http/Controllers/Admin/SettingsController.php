@@ -70,7 +70,22 @@ class SettingsController extends Controller
                 'stripe_secret_set' => $hasSecret('stripe_secret'),
                 'stripe_webhook_secret_set' => $hasSecret('stripe_webhook_secret'),
                 'monetization_currency' => (string) $settings->get('monetization_currency', config('monetization.currency', 'usd')),
+                'hero_sponsor_enabled' => (bool) $settings->get('hero_sponsor_enabled', false),
+                'hero_sponsor_product_id' => $settings->get('hero_sponsor_product_id') ? (int) $settings->get('hero_sponsor_product_id') : '',
+                'hero_sponsor_name' => (string) $settings->get('hero_sponsor_name', ''),
+                'hero_sponsor_tagline' => (string) $settings->get('hero_sponsor_tagline', ''),
+                'hero_sponsor_url' => (string) $settings->get('hero_sponsor_url', ''),
+                'hero_sponsor_logo_url' => (string) $settings->get('hero_sponsor_logo_url', ''),
+                'hero_sponsor_cta_label' => (string) $settings->get('hero_sponsor_cta_label', 'Visit site'),
+                'hero_sponsor_badge' => (string) $settings->get('hero_sponsor_badge', 'Sponsored'),
+                'hero_sponsor_dofollow' => (bool) $settings->get('hero_sponsor_dofollow', false),
             ],
+            'published_products' => \App\Domain\Catalog\Models\Product::query()
+                ->where('status', \App\Domain\Catalog\Enums\ProductStatus::Published->value)
+                ->orderBy('name')
+                ->limit(200)
+                ->get(['id', 'name', 'slug'])
+                ->all(),
             'ai' => [
                 'ai_driver' => (string) $settings->get('ai_driver', (string) config('ai.driver', 'fake')),
                 'ai_model' => (string) $settings->get('ai_model', (string) config('ai.model', 'gpt-4o-mini')),
@@ -152,6 +167,15 @@ class SettingsController extends Controller
             'stripe_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
             'stripe_webhook_secret' => ['sometimes', 'nullable', 'string', 'max:255'],
             'monetization_currency' => ['sometimes', 'string', Rule::in(['usd', 'eur', 'gbp', 'cad', 'aud'])],
+            'hero_sponsor_enabled' => ['sometimes', 'boolean'],
+            'hero_sponsor_product_id' => ['sometimes', 'nullable', 'integer', 'exists:products,id'],
+            'hero_sponsor_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'hero_sponsor_tagline' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'hero_sponsor_url' => ['sometimes', 'nullable', 'url:http,https', 'max:500'],
+            'hero_sponsor_logo_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'hero_sponsor_cta_label' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'hero_sponsor_badge' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'hero_sponsor_dofollow' => ['sometimes', 'boolean'],
 
             // AI & Screenshot API Configuration (Super Admin only)
             'ai_driver' => ['sometimes', 'string', Rule::in(['openai', 'none', 'fake'])],

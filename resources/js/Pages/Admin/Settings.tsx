@@ -50,7 +50,17 @@ interface Props {
         stripe_secret_set: boolean;
         stripe_webhook_secret_set: boolean;
         monetization_currency: string;
+        hero_sponsor_enabled?: boolean;
+        hero_sponsor_product_id?: number | '';
+        hero_sponsor_name?: string;
+        hero_sponsor_tagline?: string;
+        hero_sponsor_url?: string;
+        hero_sponsor_logo_url?: string;
+        hero_sponsor_cta_label?: string;
+        hero_sponsor_badge?: string;
+        hero_sponsor_dofollow?: boolean;
     };
+    published_products?: { id: number; name: string; slug: string }[];
     ai?: {
         ai_driver: string;
         ai_model: string;
@@ -101,7 +111,7 @@ interface Props {
 
 type TabKey = 'general' | 'seo' | 'ai' | 'oauth' | 'smtp' | 'payment' | 'platform';
 
-export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], oauth, seo, is_super_admin = false, flags }: Props) {
+export default function Settings({ settings_rows = [], general, mail, payment, published_products = [], ai, ai_presets = [], oauth, seo, is_super_admin = false, flags }: Props) {
     const [tab, setTab] = useState<TabKey>('general');
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
@@ -171,6 +181,19 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         stripe_secret: '',
         stripe_webhook_secret: '',
         monetization_currency: payment?.monetization_currency ?? 'usd',
+    });
+
+    // Homepage Hero Sponsored / Paid Link form
+    const heroSponsorForm = useForm({
+        hero_sponsor_enabled: payment?.hero_sponsor_enabled ?? false,
+        hero_sponsor_product_id: payment?.hero_sponsor_product_id ?? '',
+        hero_sponsor_name: payment?.hero_sponsor_name ?? '',
+        hero_sponsor_tagline: payment?.hero_sponsor_tagline ?? '',
+        hero_sponsor_url: payment?.hero_sponsor_url ?? '',
+        hero_sponsor_logo_url: payment?.hero_sponsor_logo_url ?? '',
+        hero_sponsor_cta_label: payment?.hero_sponsor_cta_label ?? 'Visit site',
+        hero_sponsor_badge: payment?.hero_sponsor_badge ?? 'Sponsored',
+        hero_sponsor_dofollow: payment?.hero_sponsor_dofollow ?? false,
     });
 
     // AI & Screenshot API form (Super Admin only)
@@ -1022,9 +1045,136 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                 </div>
             )}
 
-            {/* Payment Gateway */}
+            {/* Payment Gateway & Sponsored Hero Slot */}
             {tab === 'payment' && (
-                <Card className="max-w-2xl p-6">
+                <div className="max-w-2xl space-y-6">
+                <Card className="p-6">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-base font-semibold">Homepage Hero Sponsored / Paid Link Slot</h2>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                Displays 1 featured sponsored product or paid link directly in the homepage hero spotlight. Works with or without Stripe enabled.
+                            </p>
+                        </div>
+                        <Badge variant={heroSponsorForm.data.hero_sponsor_enabled ? 'success' : 'default'}>
+                            {heroSponsorForm.data.hero_sponsor_enabled ? 'Active' : 'Empty CTA'}
+                        </Badge>
+                    </div>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            heroSponsorForm.transform((d) => ({
+                                ...d,
+                                hero_sponsor_product_id: d.hero_sponsor_product_id === '' ? null : Number(d.hero_sponsor_product_id),
+                            }));
+                            heroSponsorForm.put('/admin/settings', { preserveScroll: true });
+                        }}
+                        className="space-y-4"
+                    >
+                        <label className="flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
+                            <input
+                                type="checkbox"
+                                checked={heroSponsorForm.data.hero_sponsor_enabled}
+                                onChange={(e) => heroSponsorForm.setData('hero_sponsor_enabled', e.target.checked)}
+                            />
+                            <span className="text-sm font-medium">Enable Homepage Hero Sponsored Product / Paid Link</span>
+                        </label>
+
+                        <div>
+                            <Label htmlFor="hero_sponsor_product_id">Pick an existing listed product (optional)</Label>
+                            <select
+                                id="hero_sponsor_product_id"
+                                value={heroSponsorForm.data.hero_sponsor_product_id}
+                                onChange={(e) => heroSponsorForm.setData('hero_sponsor_product_id', e.target.value ? Number(e.target.value) : '')}
+                                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                            >
+                                <option value="">— Custom external paid link (enter details below) —</option>
+                                {published_products.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                        {p.name} (/products/{p.slug})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <Label htmlFor="hero_sponsor_name">Sponsor / Product Name</Label>
+                                <Input
+                                    id="hero_sponsor_name"
+                                    placeholder="e.g. Acme AI"
+                                    value={heroSponsorForm.data.hero_sponsor_name}
+                                    onChange={(e) => heroSponsorForm.setData('hero_sponsor_name', e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <Label htmlFor="hero_sponsor_url">Paid Destination URL</Label>
+                                <Input
+                                    id="hero_sponsor_url"
+                                    type="url"
+                                    placeholder="https://sponsor-site.com/?ref=newmicrosaas"
+                                    value={heroSponsorForm.data.hero_sponsor_url}
+                                    onChange={(e) => heroSponsorForm.setData('hero_sponsor_url', e.target.value)}
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <Label htmlFor="hero_sponsor_tagline">Short Pitch / Tagline</Label>
+                            <Input
+                                id="hero_sponsor_tagline"
+                                placeholder="One-line pitch shown in the hero card"
+                                value={heroSponsorForm.data.hero_sponsor_tagline}
+                                onChange={(e) => heroSponsorForm.setData('hero_sponsor_tagline', e.target.value)}
+                            />
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <div>
+                                <Label htmlFor="hero_sponsor_logo_url">Logo URL (optional)</Label>
+                                <Input
+                                    id="hero_sponsor_logo_url"
+                                    placeholder="https://.../logo.png"
+                                    value={heroSponsorForm.data.hero_sponsor_logo_url}
+                                    onChange={(e) => heroSponsorForm.setData('hero_sponsor_logo_url', e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <Label htmlFor="hero_sponsor_badge">Badge Label</Label>
+                                <Input
+                                    id="hero_sponsor_badge"
+                                    placeholder="Sponsored"
+                                    value={heroSponsorForm.data.hero_sponsor_badge}
+                                    onChange={(e) => heroSponsorForm.setData('hero_sponsor_badge', e.target.value)}
+                                />
+                            </div>
+                            <div>
+                                <Label htmlFor="hero_sponsor_cta_label">Button Label</Label>
+                                <Input
+                                    id="hero_sponsor_cta_label"
+                                    placeholder="Visit site"
+                                    value={heroSponsorForm.data.hero_sponsor_cta_label}
+                                    onChange={(e) => heroSponsorForm.setData('hero_sponsor_cta_label', e.target.value)}
+                                />
+                            </div>
+                        </div>
+
+                        <label className="flex items-center gap-2.5 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={heroSponsorForm.data.hero_sponsor_dofollow}
+                                onChange={(e) => heroSponsorForm.setData('hero_sponsor_dofollow', e.target.checked)}
+                            />
+                            <span>Use direct <code>dofollow</code> link (unchecked uses <code>rel=&quot;sponsored&quot;</code>)</span>
+                        </label>
+
+                        <Button type="submit" disabled={heroSponsorForm.processing}>
+                            Save Hero Sponsor Slot
+                        </Button>
+                    </form>
+                </Card>
+
+                <Card className="p-6">
                     <h2 className="mb-2 text-base font-semibold">Payment Gateway (Stripe)</h2>
                     <p className="mb-4 text-sm text-muted-foreground">
                         Configure Stripe keys for sponsored placements and Owner Pro subscriptions. Secrets are encrypted at rest and never exposed to the browser.
@@ -1114,6 +1264,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                         </Button>
                     </form>
                 </Card>
+                </div>
             )}
 
             {/* SEO, Verification, Analytics, Scripts & Sitemap Tab */}

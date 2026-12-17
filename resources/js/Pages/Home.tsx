@@ -11,6 +11,7 @@ import {
     Cloud,
     Code2,
     Cpu,
+    ExternalLink,
     Eye,
     Globe,
     Landmark,
@@ -59,10 +60,23 @@ interface HomeSeo {
     canonical: string;
 }
 
+interface HeroSponsor {
+    name: string;
+    tagline: string;
+    url: string;
+    internal_url: string | null;
+    logo_url: string | null;
+    cta_label: string;
+    badge: string;
+    dofollow: boolean;
+    is_external: boolean;
+}
+
 interface Props {
     feed: Feed;
     stats?: HomeStats;
     seo?: HomeSeo;
+    heroSponsor?: HeroSponsor | null;
     upcomingLaunches?: UpcomingLaunchItem[];
     popularSearches: string[];
     sponsored?: SponsoredCard[];
@@ -267,7 +281,7 @@ function SidebarNewsletter() {
     );
 }
 
-export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsored = [] }: Props) {
+export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLaunches = [], sponsored = [] }: Props) {
     const { name } = useBranding();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
     const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
@@ -346,17 +360,110 @@ export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsore
             {/* Hero Band */}
             <section className="border-b border-border bg-background">
                 <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-11 lg:px-8 xl:px-10">
-                    <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                        {name}
-                    </span>
-                    <h1 className="mt-3 text-[30px] font-bold leading-[1.14] tracking-[-0.025em] text-foreground sm:text-[36px]">
-                        Discover the tomorrow of software.
-                        <br />
-                        Today.
-                    </h1>
-                    <p className="mt-3 text-[13.5px] text-muted-foreground">
-                        {todayLaunchesCount.toLocaleString()} new launches today &middot; {totalProductsCount.toLocaleString()} total products
-                    </p>
+                    <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="max-w-xl">
+                            <span className="inline-block rounded-md bg-muted px-2.5 py-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                                {name}
+                            </span>
+                            <h1 className="mt-3 text-[30px] font-bold leading-[1.14] tracking-[-0.025em] text-foreground sm:text-[36px]">
+                                Discover the tomorrow of software.
+                                <br />
+                                Today.
+                            </h1>
+                            <p className="mt-3 text-[13.5px] text-muted-foreground">
+                                {todayLaunchesCount.toLocaleString()} new launches today &middot; {totalProductsCount.toLocaleString()} total products
+                            </p>
+                        </div>
+
+                        {/* Hero Sponsored / Paid Link Spotlight Slot (1 Product) */}
+                        <div className="w-full lg:w-[400px] xl:w-[440px] shrink-0">
+                            {heroSponsor ? (
+                                <div className="rounded-xl border border-primary/25 bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
+                                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                            {heroSponsor.badge}
+                                        </span>
+                                        <Link
+                                            href="/contact"
+                                            className="text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                                        >
+                                            Advertise here
+                                        </Link>
+                                    </div>
+                                    <div className="flex items-start gap-3.5">
+                                        <a
+                                            href={heroSponsor.url}
+                                            target="_blank"
+                                            rel={heroSponsor.dofollow ? 'noopener' : 'noopener noreferrer sponsored'}
+                                            className="shrink-0"
+                                        >
+                                            <ProductAvatar name={heroSponsor.name} logoUrl={heroSponsor.logo_url} size="md" />
+                                        </a>
+                                        <div className="min-w-0 flex-1">
+                                            <a
+                                                href={heroSponsor.url}
+                                                target="_blank"
+                                                rel={heroSponsor.dofollow ? 'noopener' : 'noopener noreferrer sponsored'}
+                                                className="block truncate text-[15px] font-semibold text-foreground hover:text-primary"
+                                            >
+                                                {heroSponsor.name}
+                                            </a>
+                                            {heroSponsor.tagline && (
+                                                <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                                    {heroSponsor.tagline}
+                                                </p>
+                                            )}
+                                            <div className="mt-2.5 flex items-center gap-3">
+                                                <a
+                                                    href={heroSponsor.url}
+                                                    target="_blank"
+                                                    rel={heroSponsor.dofollow ? 'noopener' : 'noopener noreferrer sponsored'}
+                                                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+                                                >
+                                                    {heroSponsor.cta_label}
+                                                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                                </a>
+                                                {heroSponsor.internal_url && (
+                                                    <Link
+                                                        href={heroSponsor.internal_url}
+                                                        className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                                                    >
+                                                        Details
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="rounded-xl border border-dashed border-border bg-surface/60 p-4">
+                                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                                            Featured Sponsor Spot
+                                        </span>
+                                        <span className="text-[11px] text-muted-foreground">1 slot available</span>
+                                    </div>
+                                    <p className="text-sm font-semibold text-foreground">
+                                        Put your Micro-SaaS in front of founders &amp; buyers
+                                    </p>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                        Pin your product or paid link at the top of the homepage for maximum visibility and clicks.
+                                    </p>
+                                    <div className="mt-3">
+                                        <Link
+                                            href="/contact"
+                                            className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                                        >
+                                            Sponsor this spot
+                                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                        </Link>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </section>
 
