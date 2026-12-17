@@ -56,6 +56,19 @@ class OptimizeImages
         $this->candidates($submissionId, $meta, $deadline, $result);
         $result->chosenLogo = $this->chooseLogo($result->images);
 
+        // Tier-3 fallback: if live screenshot capture produced no desktop image, promote og:image if fetched.
+        if (! isset($result->screenshots['desktop']) && isset($result->images['og_image'])) {
+            $og = $result->images['og_image'];
+            $result->screenshots['desktop'] = [
+                'path' => $og['path'],
+                'width' => $og['width'],
+                'height' => $og['height'],
+                'bytes' => $og['bytes'],
+                'mime' => $og['mime'],
+                'origin' => 'og_image',
+            ];
+        }
+
         return $result;
     }
 

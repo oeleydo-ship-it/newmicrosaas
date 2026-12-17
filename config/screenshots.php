@@ -15,6 +15,10 @@ return [
     // Client-side wait for the service (it enforces its own 25s request budget).
     'timeout' => (int) env('SCREENSHOT_TIMEOUT', 30),
 
+    // Automatic live screenshot fallback (Microlink / mShots) when Playwright sidecar isn't running or fails.
+    // Disabled automatically under APP_ENV=testing so tests stay offline & deterministic.
+    'public_fallback' => filter_var(env('SCREENSHOT_PUBLIC_FALLBACK', env('APP_ENV') !== 'testing'), FILTER_VALIDATE_BOOLEAN),
+
     // Private disk for processed images (never public-read): uses S3 when configured, otherwise private local storage.
     'disk' => env('SCREENSHOT_DISK') ?: ((env('AWS_ACCESS_KEY_ID') && env('AWS_BUCKET')) ? 's3' : 'local'),
 

@@ -69,16 +69,25 @@ class AppServiceProvider extends ServiceProvider
         // (testing, no service URL configured) means "no screenshot". The service URL is operator config, never user input.
         $this->app->bind(ScreenshotServiceTransport::class, fn () => new CurlScreenshotServiceTransport((string) config('screenshots.service_url')));
         $this->app->bind(ScreenshotCapturer::class, function ($app) {
-            if (config('screenshots.driver') !== 'http' || ! config('screenshots.service_url') || ! config('screenshots.token')) {
-                return $app->make(NullScreenshotCapturer::class);
+            $primary = null;
+            if (config('screenshots.driver') === 'http' && config('screenshots.service_url') && config('screenshots.token')) {
+                $primary = new HttpScreenshotCapturer(
+                    $app->make(ScreenshotServiceTransport::class),
+                    $app->make(DnsResolver::class),
+                    token: (string) config('screenshots.token'),
+                    timeoutSeconds: (int) config('screenshots.timeout'),
+                );
             }
 
-            return new HttpScreenshotCapturer(
-                $app->make(ScreenshotServiceTransport::class),
-                $app->make(DnsResolver::class),
-                token: (string) config('screenshots.token'),
-                timeoutSeconds: (int) config('screenshots.timeout'),
-            );
+            if (config('screenshots.public_fallback') && ! app()->runningUnitTests()) {
+                return new \App\Domain\Extraction\Screenshot\PublicFallbackScreenshotCapturer(
+                    $primary,
+                    $app->make(DnsResolver::class),
+                    timeoutSeconds: (int) config('screenshots.timeout', 20),
+                );
+            }
+
+            return $primary ?? $app->make(NullScreenshotCapturer::class);
         });
         $this->app->bind(OptimizeImages::class, fn ($app) => new OptimizeImages(
             $app->make(ImageOptimizer::class),
