@@ -5,13 +5,21 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import ReactDOMServer from 'react-dom/server';
 import { route } from '../../vendor/tightenco/ziggy';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const defaultAppName = import.meta.env.VITE_APP_NAME || 'NewMicroSaaS';
 
-createServer((page) =>
-    createInertiaApp({
+createServer((page) => {
+    const settings = (page.props as { settings?: Record<string, unknown> })?.settings;
+    const siteName =
+        (typeof settings?.app_name === 'string' && settings.app_name.trim()) || defaultAppName;
+
+    return createInertiaApp({
         page,
         render: ReactDOMServer.renderToString,
-        title: (title) => `${title} - ${appName}`,
+        title: (title) => {
+            if (!title) return siteName;
+            if (title.toLowerCase().includes(siteName.toLowerCase())) return title;
+            return `${title} — ${siteName}`;
+        },
         resolve: (name) =>
             resolvePageComponent(
                 `./Pages/${name}.tsx`,
@@ -32,5 +40,5 @@ createServer((page) =>
                 </ToastProvider>
             );
         },
-    }),
-);
+    });
+});

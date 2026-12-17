@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Admin\Services\Settings;
 use App\Domain\Discovery\Jobs\SitemapGenerator;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
@@ -9,10 +10,18 @@ use Illuminate\Support\Facades\Storage;
 /** Serves robots.txt, the chunked sitemap index (/sitemap.xml), and individual sitemap chunks (/sitemaps/{file}.xml). */
 class SitemapController extends Controller
 {
-    public function robots(): Response
+    public function robots(Settings $settings): Response
     {
         $sitemap = url('/sitemap.xml');
-        $body = <<<TXT
+        $custom = trim((string) $settings->get('seo_robots_txt', ''));
+
+        if ($custom !== '') {
+            $body = $custom;
+            if (! preg_match('/^sitemap\s*:/im', $body)) {
+                $body .= "\n\nSitemap: {$sitemap}";
+            }
+        } else {
+            $body = <<<TXT
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -24,6 +33,7 @@ Disallow: /search
 
 Sitemap: {$sitemap}
 TXT;
+        }
 
         return response($body."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
@@ -45,7 +55,7 @@ TXT;
 
     public function chunk(string $file): Response
     {
-        if (! preg_match('/^(static|products|categories|collections|pages|blog)-\d+$/', $file)) {
+        if (! preg_match('/^(static|products|categories|collections|pages|blog|forum|alternatives)-\d+$/', $file)) {
             abort(404);
         }
 

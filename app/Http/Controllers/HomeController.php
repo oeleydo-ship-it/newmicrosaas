@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Admin\Services\Settings;
 use App\Domain\Billing\Services\SponsoredPlacementService;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
@@ -77,12 +78,48 @@ class HomeController extends Controller
         $todayLaunchesCount = $meta['todayLaunchesCount'];
         $upcoming = $meta['upcoming'];
 
+        $settings = app(Settings::class);
+        $siteName = trim((string) $settings->get('app_name', config('app.name', 'NewMicroSaaS'))) ?: 'NewMicroSaaS';
+        $seoTitle = trim((string) $settings->get('seo_home_title', ''))
+            ?: "{$siteName} — Discover & Launch the Best Micro-SaaS & AI Tools";
+        $seoDescription = trim((string) $settings->get('seo_home_description', ''))
+            ?: trim((string) $settings->get('app_description', ''))
+            ?: 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';
+        $rawOg = trim((string) $settings->get('seo_default_og_image', '')) ?: trim((string) $settings->get('app_logo_url', ''));
+        $seoOgImage = $rawOg !== ''
+            ? (str_starts_with($rawOg, 'http://') || str_starts_with($rawOg, 'https://') ? $rawOg : url($rawOg))
+            : null;
+
+        $schemaSource = array_slice(array_merge($feed['featured'] ?? [], $feed['recent'] ?? []), 0, 10);
+        $seenSchemaIds = [];
+        $itemList = [];
+        $pos = 1;
+        foreach ($schemaSource as $item) {
+            if (isset($seenSchemaIds[$item['id']])) {
+                continue;
+            }
+            $seenSchemaIds[$item['id']] = true;
+            $itemList[] = [
+                '@type' => 'ListItem',
+                'position' => $pos++,
+                'name' => $item['name'],
+                'url' => url('/products/'.$item['slug']),
+            ];
+        }
+
         return Inertia::render('Home', [
             'feed' => $feed,
             'stats' => [
                 'today_launches_count' => $todayLaunchesCount,
                 'total_products_count' => $totalProducts,
                 'today_date_label' => now()->format('F j'),
+            ],
+            'seo' => [
+                'title' => $seoTitle,
+                'description' => $seoDescription,
+                'og_image' => $seoOgImage,
+                'canonical' => url('/'),
+                'item_list' => $itemList,
             ],
             'upcomingLaunches' => $upcoming,
             // Real top queries once there are enough of them (SearchLogger), else the static defaults.

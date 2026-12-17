@@ -93,6 +93,26 @@ class SettingsController extends Controller
                 'oauth_github_client_secret_set' => $hasSecret('oauth_github_client_secret'),
                 'github_callback_url' => route('oauth.callback', ['provider' => 'github']),
             ],
+            'seo' => [
+                'seo_home_title' => (string) $settings->get(
+                    'seo_home_title',
+                    (string) $settings->get('app_name', config('app.name', 'NewMicroSaaS')).' — Discover & Launch the Best Micro-SaaS & AI Tools'
+                ),
+                'seo_home_description' => (string) $settings->get(
+                    'seo_home_description',
+                    (string) $settings->get('app_description', 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.')
+                ),
+                'seo_default_og_image' => (string) $settings->get('seo_default_og_image', ''),
+                'seo_google_site_verification' => (string) $settings->get('seo_google_site_verification', ''),
+                'seo_bing_site_verification' => (string) $settings->get('seo_bing_site_verification', ''),
+                'seo_google_analytics_id' => (string) $settings->get('seo_google_analytics_id', ''),
+                'seo_google_tag_manager_id' => (string) $settings->get('seo_google_tag_manager_id', ''),
+                'seo_bing_uet_tag_id' => (string) $settings->get('seo_bing_uet_tag_id', ''),
+                'seo_clarity_id' => (string) $settings->get('seo_clarity_id', ''),
+                'seo_custom_head_scripts' => (string) $settings->get('seo_custom_head_scripts', ''),
+                'seo_custom_body_scripts' => (string) $settings->get('seo_custom_body_scripts', ''),
+                'seo_robots_txt' => (string) $settings->get('seo_robots_txt', ''),
+            ],
             'is_super_admin' => (bool) request()->user()?->hasRole('super_admin'),
             'flags' => [
                 'maintenance_mode' => (bool) $settings->get('maintenance_mode', false),
@@ -155,6 +175,20 @@ class SettingsController extends Controller
             'ai_search_enabled' => ['sometimes', 'boolean'],
             'launch_timezone' => ['sometimes', 'timezone'],
             'analytics_retention_days' => ['sometimes', 'integer', 'min:7', 'max:730'],
+
+            // SEO, Verification, Analytics & Custom Scripts
+            'seo_home_title' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'seo_home_description' => ['sometimes', 'nullable', 'string', 'max:320'],
+            'seo_default_og_image' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'seo_google_site_verification' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'seo_bing_site_verification' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'seo_google_analytics_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'seo_google_tag_manager_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'seo_bing_uet_tag_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'seo_clarity_id' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'seo_custom_head_scripts' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'seo_custom_body_scripts' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'seo_robots_txt' => ['sometimes', 'nullable', 'string', 'max:10000'],
         ]);
 
         $superAdminOnlyKeys = [
@@ -167,13 +201,25 @@ class SettingsController extends Controller
             'screenshot_enabled',
             'screenshot_service_url',
             'screenshot_service_token',
+            'seo_custom_head_scripts',
+            'seo_custom_body_scripts',
         ];
 
         if (array_intersect(array_keys($validated), $superAdminOnlyKeys) !== [] && ! $request->user()->hasRole('super_admin')) {
-            abort(403, 'Only Super Admins can update AI and Screenshot API configuration.');
+            abort(403, 'Only Super Admins can update AI, Screenshot API, or custom external script settings.');
         }
 
-        $publicKeys = ['app_name', 'app_tagline', 'app_description', 'app_logo_height', 'oauth_google_enabled', 'oauth_github_enabled'];
+        $publicKeys = [
+            'app_name',
+            'app_tagline',
+            'app_description',
+            'app_logo_height',
+            'oauth_google_enabled',
+            'oauth_github_enabled',
+            'seo_home_title',
+            'seo_home_description',
+            'seo_default_og_image',
+        ];
         $secretKeys = [
             'smtp_password',
             'stripe_secret',
@@ -365,6 +411,19 @@ class SettingsController extends Controller
         return back()->with('toast', [
             'id' => uniqid('t', true),
             'message' => "AI API connected ({$model}): {$reply}",
+            'variant' => 'success',
+        ]);
+    }
+
+    public function regenerateSitemap(Request $request): RedirectResponse
+    {
+        $chunks = (new \App\Domain\Discovery\Jobs\SitemapGenerator)->handle();
+
+        AuditLog::record($request->user(), 'seo.sitemap_regenerated', $request->user(), ['chunks' => count($chunks)]);
+
+        return back()->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => 'Sitemap regenerated ('.count($chunks).' XML chunk'.(count($chunks) === 1 ? '' : 's').').',
             'variant' => 'success',
         ]);
     }

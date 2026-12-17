@@ -4,7 +4,7 @@ import { Card } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Camera, CreditCard, Globe, Image as ImageIcon, KeyRound, Lock, Mail, Send, Settings as SettingsIcon, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Camera, Code2, CreditCard, ExternalLink, Globe, Image as ImageIcon, KeyRound, Lock, Mail, RefreshCw, Search, Send, Settings as SettingsIcon, Sparkles, Trash2, Upload } from 'lucide-react';
 import { FormEvent, useRef, useState } from 'react';
 
 interface SettingRow {
@@ -73,6 +73,20 @@ interface Props {
         oauth_github_client_secret_set: boolean;
         github_callback_url: string;
     };
+    seo?: {
+        seo_home_title: string;
+        seo_home_description: string;
+        seo_default_og_image: string;
+        seo_google_site_verification: string;
+        seo_bing_site_verification: string;
+        seo_google_analytics_id: string;
+        seo_google_tag_manager_id: string;
+        seo_bing_uet_tag_id: string;
+        seo_clarity_id: string;
+        seo_custom_head_scripts: string;
+        seo_custom_body_scripts: string;
+        seo_robots_txt: string;
+    };
     is_super_admin?: boolean;
     flags?: {
         maintenance_mode: boolean;
@@ -83,9 +97,9 @@ interface Props {
     };
 }
 
-type TabKey = 'general' | 'ai' | 'oauth' | 'smtp' | 'payment' | 'platform';
+type TabKey = 'general' | 'seo' | 'ai' | 'oauth' | 'smtp' | 'payment' | 'platform';
 
-export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], oauth, is_super_admin = false, flags }: Props) {
+export default function Settings({ settings_rows = [], general, mail, payment, ai, ai_presets = [], oauth, seo, is_super_admin = false, flags }: Props) {
     const [tab, setTab] = useState<TabKey>('general');
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
@@ -107,6 +121,23 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         oauth_github_client_id: oauth?.oauth_github_client_id ?? '',
         oauth_github_client_secret: '',
     });
+
+    // SEO, Verification, Analytics & Custom Scripts form
+    const seoForm = useForm({
+        seo_home_title: seo?.seo_home_title ?? '',
+        seo_home_description: seo?.seo_home_description ?? '',
+        seo_default_og_image: seo?.seo_default_og_image ?? '',
+        seo_google_site_verification: seo?.seo_google_site_verification ?? '',
+        seo_bing_site_verification: seo?.seo_bing_site_verification ?? '',
+        seo_google_analytics_id: seo?.seo_google_analytics_id ?? '',
+        seo_google_tag_manager_id: seo?.seo_google_tag_manager_id ?? '',
+        seo_bing_uet_tag_id: seo?.seo_bing_uet_tag_id ?? '',
+        seo_clarity_id: seo?.seo_clarity_id ?? '',
+        seo_custom_head_scripts: seo?.seo_custom_head_scripts ?? '',
+        seo_custom_body_scripts: seo?.seo_custom_body_scripts ?? '',
+        seo_robots_txt: seo?.seo_robots_txt ?? '',
+    });
+    const [regeneratingSitemap, setRegeneratingSitemap] = useState(false);
 
     // Logo upload & size forms
     const logoForm = useForm<{ logo: File | null }>({ logo: null });
@@ -239,8 +270,40 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         flagsForm.put('/admin/settings', { preserveScroll: true });
     };
 
+    const submitSeo = (e: FormEvent) => {
+        e.preventDefault();
+        const payload = is_super_admin
+            ? seoForm.data
+            : {
+                  seo_home_title: seoForm.data.seo_home_title,
+                  seo_home_description: seoForm.data.seo_home_description,
+                  seo_default_og_image: seoForm.data.seo_default_og_image,
+                  seo_google_site_verification: seoForm.data.seo_google_site_verification,
+                  seo_bing_site_verification: seoForm.data.seo_bing_site_verification,
+                  seo_google_analytics_id: seoForm.data.seo_google_analytics_id,
+                  seo_google_tag_manager_id: seoForm.data.seo_google_tag_manager_id,
+                  seo_bing_uet_tag_id: seoForm.data.seo_bing_uet_tag_id,
+                  seo_clarity_id: seoForm.data.seo_clarity_id,
+                  seo_robots_txt: seoForm.data.seo_robots_txt,
+              };
+        router.put('/admin/settings', payload, { preserveScroll: true });
+    };
+
+    const regenerateSitemap = () => {
+        setRegeneratingSitemap(true);
+        router.post(
+            '/admin/settings/sitemap/regenerate',
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setRegeneratingSitemap(false),
+            },
+        );
+    };
+
     const tabs: { key: TabKey; label: string; icon: JSX.Element }[] = [
         { key: 'general', label: 'General & Logo', icon: <Globe className="h-4 w-4" aria-hidden="true" /> },
+        { key: 'seo', label: 'SEO & Tracking', icon: <Search className="h-4 w-4" aria-hidden="true" /> },
         { key: 'ai', label: 'AI & Screenshots', icon: <Sparkles className="h-4 w-4" aria-hidden="true" /> },
         { key: 'oauth', label: 'OAuth (Google & GitHub)', icon: <KeyRound className="h-4 w-4" aria-hidden="true" /> },
         { key: 'smtp', label: 'SMTP & Verification', icon: <Mail className="h-4 w-4" aria-hidden="true" /> },
@@ -997,6 +1060,252 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                         </Button>
                     </form>
                 </Card>
+            )}
+
+            {/* SEO, Verification, Analytics, Scripts & Sitemap Tab */}
+            {tab === 'seo' && (
+                <form onSubmit={submitSeo} className="max-w-3xl space-y-6">
+                    {/* Homepage SEO */}
+                    <Card className="p-6">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                            <div>
+                                <h2 className="text-base font-semibold">Homepage SEO &amp; OpenGraph</h2>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Controls the homepage &lt;title&gt;, meta description, OpenGraph, Twitter Card, and Organization/WebSite JSON-LD schema.
+                                </p>
+                            </div>
+                            <Badge variant="success">Schema Active</Badge>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="seo_home_title">Homepage SEO Title</Label>
+                                    <span className="text-xs text-muted-foreground">{seoForm.data.seo_home_title.length} / 60-70 chars recommended</span>
+                                </div>
+                                <Input
+                                    id="seo_home_title"
+                                    value={seoForm.data.seo_home_title}
+                                    onChange={(e) => seoForm.setData('seo_home_title', e.target.value)}
+                                    placeholder="NewMicroSaaS — Discover & Launch the Best Micro-SaaS & AI Tools"
+                                    maxLength={160}
+                                />
+                            </div>
+
+                            <div>
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="seo_home_description">Homepage Meta Description</Label>
+                                    <span className="text-xs text-muted-foreground">{seoForm.data.seo_home_description.length} / 150-160 chars recommended</span>
+                                </div>
+                                <textarea
+                                    id="seo_home_description"
+                                    rows={3}
+                                    maxLength={320}
+                                    value={seoForm.data.seo_home_description}
+                                    onChange={(e) => seoForm.setData('seo_home_description', e.target.value)}
+                                    placeholder="Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches."
+                                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                />
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_default_og_image">Default OpenGraph / Social Share Image URL (optional)</Label>
+                                <Input
+                                    id="seo_default_og_image"
+                                    value={seoForm.data.seo_default_og_image}
+                                    onChange={(e) => seoForm.setData('seo_default_og_image', e.target.value)}
+                                    placeholder="https://newmicrosaas.com/og-cover.png (defaults to site logo if blank)"
+                                />
+                            </div>
+
+                            {/* Live Google SERP Preview */}
+                            <div className="rounded-lg border border-border bg-muted/30 p-4">
+                                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Google Search Preview</p>
+                                <p className="truncate text-base font-medium text-[#1a0dab] dark:text-blue-400">
+                                    {seoForm.data.seo_home_title || `${general?.app_name ?? 'NewMicroSaaS'} — Discover & Launch the Best Micro-SaaS & AI Tools`}
+                                </p>
+                                <p className="text-xs text-emerald-700 dark:text-emerald-400">{typeof window !== 'undefined' ? window.location.origin : 'https://newmicrosaas.com'}/</p>
+                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                    {seoForm.data.seo_home_description || 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.'}
+                                </p>
+                            </div>
+                        </div>
+                    </Card>
+
+                    {/* Google & Bing Verification + Analytics Tags */}
+                    <Card className="p-6">
+                        <h2 className="mb-1 text-base font-semibold">Google &amp; Bing Verification and Tags</h2>
+                        <p className="mb-4 text-xs text-muted-foreground">
+                            Enter your verification tokens and tag IDs. They are automatically injected into every page&apos;s &lt;head&gt; (and &lt;body&gt; noscript for GTM).
+                        </p>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div>
+                                <Label htmlFor="seo_google_site_verification">Google Search Console Verification</Label>
+                                <Input
+                                    id="seo_google_site_verification"
+                                    value={seoForm.data.seo_google_site_verification}
+                                    onChange={(e) => seoForm.setData('seo_google_site_verification', e.target.value)}
+                                    placeholder="google-site-verification content token"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Outputs &lt;meta name=&quot;google-site-verification&quot; content=&quot;...&quot;&gt;</p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_bing_site_verification">Bing Webmaster Verification</Label>
+                                <Input
+                                    id="seo_bing_site_verification"
+                                    value={seoForm.data.seo_bing_site_verification}
+                                    onChange={(e) => seoForm.setData('seo_bing_site_verification', e.target.value)}
+                                    placeholder="msvalidate.01 content token"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Outputs &lt;meta name=&quot;msvalidate.01&quot; content=&quot;...&quot;&gt;</p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_google_analytics_id">Google Tag / GA4 Measurement ID</Label>
+                                <Input
+                                    id="seo_google_analytics_id"
+                                    value={seoForm.data.seo_google_analytics_id}
+                                    onChange={(e) => seoForm.setData('seo_google_analytics_id', e.target.value)}
+                                    placeholder="G-XXXXXXXXXX or AW-XXXXXXXXX"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Injects official Google gtag.js snippet.</p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_google_tag_manager_id">Google Tag Manager (GTM) ID</Label>
+                                <Input
+                                    id="seo_google_tag_manager_id"
+                                    value={seoForm.data.seo_google_tag_manager_id}
+                                    onChange={(e) => seoForm.setData('seo_google_tag_manager_id', e.target.value)}
+                                    placeholder="GTM-XXXXXXX"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Injects GTM head script + body noscript iframe.</p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_bing_uet_tag_id">Bing / Microsoft Ads UET Tag ID</Label>
+                                <Input
+                                    id="seo_bing_uet_tag_id"
+                                    value={seoForm.data.seo_bing_uet_tag_id}
+                                    onChange={(e) => seoForm.setData('seo_bing_uet_tag_id', e.target.value)}
+                                    placeholder="e.g. 123456789"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Injects Microsoft Advertising bat.bing.com UET script.</p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_clarity_id">Microsoft Clarity Project ID (optional)</Label>
+                                <Input
+                                    id="seo_clarity_id"
+                                    value={seoForm.data.seo_clarity_id}
+                                    onChange={(e) => seoForm.setData('seo_clarity_id', e.target.value)}
+                                    placeholder="e.g. abcd1234ef"
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">Injects Microsoft Clarity heatmaps &amp; session recordings.</p>
+                            </div>
+                        </div>
+                    </Card>
+
+                    {/* External Custom Scripts (Super Admin Only) */}
+                    <Card className="p-6">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <Code2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                                <h2 className="text-base font-semibold">External Custom Scripts (Analytics, Pixels, Chat)</h2>
+                            </div>
+                            <Badge variant={is_super_admin ? 'primary' : 'warning'}>
+                                <Lock className="mr-1 h-3 w-3" aria-hidden="true" />
+                                Super Admin Only
+                            </Badge>
+                        </div>
+                        <p className="mb-4 text-xs text-muted-foreground">
+                            Paste external analytics or tracking code (e.g. Plausible, Umami, PostHog, Fathom, Meta Pixel, Ahrefs, Crisp). Rendered verbatim on all pages.
+                        </p>
+
+                        <div className="space-y-4">
+                            <div>
+                                <Label htmlFor="seo_custom_head_scripts">Custom &lt;head&gt; Script Code</Label>
+                                <textarea
+                                    id="seo_custom_head_scripts"
+                                    rows={4}
+                                    disabled={!is_super_admin}
+                                    value={seoForm.data.seo_custom_head_scripts}
+                                    onChange={(e) => seoForm.setData('seo_custom_head_scripts', e.target.value)}
+                                    placeholder={'<script defer data-domain="newmicrosaas.com" src="https://plausible.io/js/script.js"></script>'}
+                                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                                />
+                            </div>
+
+                            <div>
+                                <Label htmlFor="seo_custom_body_scripts">Custom Footer (&lt;/body&gt;) Script Code</Label>
+                                <textarea
+                                    id="seo_custom_body_scripts"
+                                    rows={4}
+                                    disabled={!is_super_admin}
+                                    value={seoForm.data.seo_custom_body_scripts}
+                                    onChange={(e) => seoForm.setData('seo_custom_body_scripts', e.target.value)}
+                                    placeholder="<!-- Optional scripts loaded before </body> -->"
+                                    className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                                />
+                            </div>
+                        </div>
+                    </Card>
+
+                    {/* Robots.txt, Sitemap.xml & Structured Schema */}
+                    <Card className="p-6">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="text-base font-semibold">Robots.txt, Sitemap.xml &amp; Schema</h2>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Chunked XML sitemap covers products, categories, launches, deals, alternatives, blog posts, CMS pages, and forum threads.
+                                </p>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={regeneratingSitemap}
+                                onClick={regenerateSitemap}
+                            >
+                                <RefreshCw className={`h-3.5 w-3.5 ${regeneratingSitemap ? 'animate-spin' : ''}`} aria-hidden="true" />
+                                {regeneratingSitemap ? 'Regenerating…' : 'Regenerate Sitemap'}
+                            </Button>
+                        </div>
+
+                        <div className="mb-4 flex flex-wrap gap-3 text-xs">
+                            <a href="/robots.txt" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
+                                /robots.txt <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
+                                /sitemap.xml <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <a href="/llms.txt" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
+                                /llms.txt <ExternalLink className="h-3 w-3" />
+                            </a>
+                        </div>
+
+                        <div>
+                            <Label htmlFor="seo_robots_txt">Custom robots.txt (leave blank to use smart default)</Label>
+                            <textarea
+                                id="seo_robots_txt"
+                                rows={6}
+                                value={seoForm.data.seo_robots_txt}
+                                onChange={(e) => seoForm.setData('seo_robots_txt', e.target.value)}
+                                placeholder={"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /dashboard\nDisallow: /owner\nDisallow: /login\nDisallow: /register\nDisallow: /search"}
+                                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                            />
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                                Your <code>Sitemap: .../sitemap.xml</code> line is automatically appended if omitted.
+                            </p>
+                        </div>
+                    </Card>
+
+                    <div className="flex items-center gap-3">
+                        <Button type="submit">Save SEO &amp; Tracking Settings</Button>
+                    </div>
+                </form>
             )}
 
             {/* Platform Flags & Raw Settings Table */}

@@ -6,10 +6,18 @@ import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const getSiteName = (): string => {
+    const win = window as unknown as { __SITE_NAME__?: string };
+    return (win.__SITE_NAME__ && win.__SITE_NAME__.trim()) || import.meta.env.VITE_APP_NAME || 'NewMicroSaaS';
+};
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => {
+        const siteName = getSiteName();
+        if (!title) return siteName;
+        if (title.toLowerCase().includes(siteName.toLowerCase())) return title;
+        return `${title} — ${siteName}`;
+    },
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.tsx`,

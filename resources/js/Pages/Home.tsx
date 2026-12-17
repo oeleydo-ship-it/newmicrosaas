@@ -51,9 +51,17 @@ interface UpcomingLaunchItem {
     href: string;
 }
 
+interface HomeSeo {
+    title: string;
+    description: string;
+    og_image: string | null;
+    canonical: string;
+}
+
 interface Props {
     feed: Feed;
     stats?: HomeStats;
+    seo?: HomeSeo;
     upcomingLaunches?: UpcomingLaunchItem[];
     popularSearches: string[];
     sponsored?: SponsoredCard[];
@@ -247,7 +255,7 @@ function SidebarNewsletter() {
     );
 }
 
-export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [] }: Props) {
+export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsored = [] }: Props) {
     const { name } = useBranding();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
     const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
@@ -303,9 +311,25 @@ export default function Home({ feed, stats, upcomingLaunches = [], sponsored = [
         setNotifiedIds((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
+    const pageTitle = seo?.title || `${name} — Discover & Launch the Best Micro-SaaS & AI Tools`;
+    const pageDescription =
+        seo?.description ||
+        'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';
+
     return (
         <PublicLayout>
-            <Head title="Discover the tomorrow of software. Today." />
+            <Head title={pageTitle}>
+                <meta head-key="description" name="description" content={pageDescription} />
+                {seo?.canonical && <link head-key="canonical" rel="canonical" href={seo.canonical} />}
+                <meta head-key="og:type" property="og:type" content="website" />
+                <meta head-key="og:title" property="og:title" content={pageTitle} />
+                <meta head-key="og:description" property="og:description" content={pageDescription} />
+                {seo?.canonical && <meta head-key="og:url" property="og:url" content={seo.canonical} />}
+                {seo?.og_image && <meta head-key="og:image" property="og:image" content={seo.og_image} />}
+                <meta head-key="twitter:title" name="twitter:title" content={pageTitle} />
+                <meta head-key="twitter:description" name="twitter:description" content={pageDescription} />
+                {seo?.og_image && <meta head-key="twitter:image" name="twitter:image" content={seo.og_image} />}
+            </Head>
 
             {/* Hero Band */}
             <section className="border-b border-border bg-background">

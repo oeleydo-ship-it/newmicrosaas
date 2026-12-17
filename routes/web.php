@@ -257,6 +257,7 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::delete('/settings/logo', [Admin\SettingsController::class, 'removeLogo'])->name('settings.logo.remove');
     Route::post('/settings/smtp/test', [Admin\SettingsController::class, 'testSmtp'])->name('settings.smtp.test');
     Route::post('/settings/ai/test', [Admin\SettingsController::class, 'testAi'])->name('settings.ai.test');
+    Route::post('/settings/sitemap/regenerate', [Admin\SettingsController::class, 'regenerateSitemap'])->name('settings.sitemap.regenerate');
     Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
     Route::post('/users', [Admin\UserController::class, 'store'])->name('users.store');
     Route::put('/users/{user}/role', [Admin\UserController::class, 'updateRole'])->name('users.role');

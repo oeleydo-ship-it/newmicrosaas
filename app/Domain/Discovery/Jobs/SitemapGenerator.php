@@ -8,12 +8,14 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\Page;
 use App\Domain\Discovery\Models\ProductCollection;
+use App\Domain\Forum\Models\ForumPost;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Generates chunked XML sitemaps and a sitemap index under storage/app/sitemaps/.
@@ -49,8 +51,11 @@ class SitemapGenerator implements ShouldQueue
             ['loc' => url('/products'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/categories'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/launches'), 'lastmod' => now()->toAtomString()],
+            ['loc' => url('/deals'), 'lastmod' => now()->toAtomString()],
+            ['loc' => url('/alternatives'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/collections'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/blog'), 'lastmod' => now()->toAtomString()],
+            ['loc' => url('/forum'), 'lastmod' => now()->toAtomString()],
         ];
         $this->writeUrlSet($disk, 'static-1.xml', $staticUrls);
         $chunks[] = 'static-1.xml';
@@ -156,7 +161,57 @@ class SitemapGenerator implements ShouldQueue
                 $chunks[] = $file;
             });
 
-        // 7. Write sitemap index.
+        // 7. Public Forum threads (non-hidden).
+        $fChunk = 0;
+        ForumPost::query()
+            ->whereNull('hidden_at')
+            ->orderBy('id')
+            ->select(['id', 'slug', 'updated_at'])
+            ->chunkById($chunkSize, function ($rows) use ($disk, &$fChunk, &$chunks) {
+                $fChunk++;
+                $file = "forum-{$fChunk}.xml";
+                $urls = [];
+                foreach ($rows as $fp) {
+                    $urls[] = [
+                        'loc' => url("/forum/{$fp->slug}"),
+                        'lastmod' => $fp->updated_at?->toAtomString(),
+                    ];
+                }
+                $this->writeUrlSet($disk, $file, $urls);
+                $chunks[] = $file;
+            });
+
+        // 8. Programmatic "Alternative To" tool pages.
+        $altSlugs = [];
+        Product::query()
+            ->where('status', ProductStatus::Published->value)
+            ->whereNotNull('alternatives_to')
+            ->select(['alternatives_to', 'updated_at'])
+            ->get()
+            ->each(function (Product $p) use (&$altSlugs) {
+                foreach ((array) ($p->alternatives_to ?? []) as $tool) {
+                    $slug = Str::slug(trim((string) $tool));
+                    if ($slug !== '') {
+                        $ts = $p->updated_at?->toAtomString();
+                        if (! isset($altSlugs[$slug]) || ($ts !== null && $ts > $altSlugs[$slug])) {
+                            $altSlugs[$slug] = $ts;
+                        }
+                    }
+                }
+            });
+        if ($altSlugs !== []) {
+            $altUrls = [];
+            foreach ($altSlugs as $slug => $lastmod) {
+                $altUrls[] = [
+                    'loc' => url("/alternatives/{$slug}"),
+                    'lastmod' => $lastmod,
+                ];
+            }
+            $this->writeUrlSet($disk, 'alternatives-1.xml', $altUrls);
+            $chunks[] = 'alternatives-1.xml';
+        }
+
+        // 9. Write sitemap index.
         $now = now()->toAtomString();
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
