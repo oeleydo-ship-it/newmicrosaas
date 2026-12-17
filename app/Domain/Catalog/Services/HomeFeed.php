@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
 
 class HomeFeed
 {
-    public const KEY = 'home:feed:v4';
+    public const KEY = 'home:feed:v5';
 
     public const TTL = 300;
 
@@ -42,29 +42,22 @@ class HomeFeed
             );
         }
 
-        $weekCol = TrendingWindow::Week->column();
         $lastWeek = self::cards(
-            self::published()
-                ->where(function (Builder $q) {
-                    $q->where('published_at', '>=', now()->subDays(7))
-                        ->orWhere(function (Builder $sub) {
-                            $sub->whereNull('published_at')->where('created_at', '>=', now()->subDays(7));
-                        });
-                })
-                ->orderByDesc('votes_count')
-                ->orderByDesc($weekCol)
-                ->orderByRaw('published_at desc nulls last')
-                ->orderByDesc('id'),
+            self::rankedOrder(
+                self::published()
+                    ->where(function (Builder $q) {
+                        $q->where('published_at', '>=', now()->subDays(7))
+                            ->orWhere(function (Builder $sub) {
+                                $sub->whereNull('published_at')->where('created_at', '>=', now()->subDays(7));
+                            });
+                    })
+            ),
             6,
         );
 
         if (count($lastWeek) < 3) {
             $lastWeek = self::cards(
-                self::published()
-                    ->orderByDesc('votes_count')
-                    ->orderByDesc($weekCol)
-                    ->orderByRaw('published_at desc nulls last')
-                    ->orderByDesc('id'),
+                self::rankedOrder(self::published()),
                 6,
             );
         }
@@ -74,22 +67,24 @@ class HomeFeed
         $weekEnd = now()->endOfWeek();
 
         $topThisWeek = self::cards(
-            self::published()
-                ->where(function (Builder $q) use ($isoWeek, $weekStart, $weekEnd) {
-                    $q->where('iso_week', $isoWeek)
-                        ->orWhereBetween('published_at', [$weekStart, $weekEnd])
-                        ->orWhere(function (Builder $sub) use ($weekStart, $weekEnd) {
-                            $sub->whereNull('published_at')->whereBetween('created_at', [$weekStart, $weekEnd]);
-                        });
-                })
-                ->orderByDesc('votes_count')
-                ->orderByDesc('reviews_count')
-                ->orderByDesc('id'),
+            self::rankedOrder(
+                self::published()
+                    ->where(function (Builder $q) use ($isoWeek, $weekStart, $weekEnd) {
+                        $q->where('iso_week', $isoWeek)
+                            ->orWhereBetween('published_at', [$weekStart, $weekEnd])
+                            ->orWhere(function (Builder $sub) use ($weekStart, $weekEnd) {
+                                $sub->whereNull('published_at')->whereBetween('created_at', [$weekStart, $weekEnd]);
+                            });
+                    })
+            ),
             12,
         );
 
+        $ranked = self::cards(self::rankedOrder(self::published()), 24);
+
         return [
-            'featured' => self::cards(self::published()->where('is_featured', true)->orderByRaw('featured_at desc nulls last')->orderByRaw('published_at desc nulls last')->orderByDesc('id')),
+            'ranked' => $ranked,
+            'featured' => self::cards(self::rankedOrder(self::published()->where('is_featured', true))),
             'trending' => $trending,
             // Launches table arrives with the launches task.
             'todayLaunches' => [],
@@ -108,12 +103,31 @@ class HomeFeed
         ];
     }
 
-    /** Shared with the directory's "trending" sort: highest stored window score first (default window: ranking.default_window). */
+    /** Deterministic engagement ranking: Votes (10x) + Outbound Site Clicks (3x) + Views (1x), never random. */
+    public static function rankedOrder(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('(votes_count * 10 + outbound_clicks_count * 3 + views_count) desc')
+            ->orderByDesc('votes_count')
+            ->orderByDesc('outbound_clicks_count')
+            ->orderByDesc('views_count')
+            ->orderByRaw('published_at desc nulls last')
+            ->orderByDesc('id');
+    }
+
+    /** Shared with the directory's "trending" sort: highest stored window score first, then deterministic engagement score. */
     public static function trendingOrder(Builder $query, ?TrendingWindow $window = null): Builder
     {
         $window ??= TrendingWindow::fromConfig(null);
 
-        return $query->orderByDesc($window->column())->orderByDesc('votes_count')->orderByRaw('published_at desc nulls last')->orderByDesc('id');
+        return $query
+            ->orderByDesc($window->column())
+            ->orderByRaw('(votes_count * 10 + outbound_clicks_count * 3 + views_count) desc')
+            ->orderByDesc('votes_count')
+            ->orderByDesc('outbound_clicks_count')
+            ->orderByDesc('views_count')
+            ->orderByRaw('published_at desc nulls last')
+            ->orderByDesc('id');
     }
 
     /** Top rated: Bayesian weighted_rating, only products with enough visible reviews (ranking.top_rated.min_reviews). */

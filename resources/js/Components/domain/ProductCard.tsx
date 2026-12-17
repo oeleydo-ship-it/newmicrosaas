@@ -19,6 +19,9 @@ export interface ProductCardData {
     backlink_verified_at?: string | null;
     dofollow_enabled?: boolean;
     votes_count: number;
+    views_count?: number;
+    outbound_clicks_count?: number;
+    ranking_score?: number;
     viewer_voted?: boolean;
     viewer_bookmarked?: boolean;
     rating_avg: number | null;

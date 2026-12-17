@@ -133,6 +133,7 @@ class HomeController extends Controller
     private static function withViewerVotes(array $feed, Request $request): array
     {
         $groups = [
+            'ranked' => $feed['ranked'] ?? [],
             'featured' => $feed['featured'],
             'todayLaunches' => $feed['todayLaunches'],
             'recent' => $feed['recent'],
@@ -146,7 +147,7 @@ class HomeController extends Controller
         }
         $marked = ViewerVotes::markGroups($groups, $request->user());
 
-        foreach (['featured', 'todayLaunches', 'recent', 'topRated', 'topThisWeek', 'topLastWeek', 'recentlyUpdated'] as $k) {
+        foreach (['ranked', 'featured', 'todayLaunches', 'recent', 'topRated', 'topThisWeek', 'topLastWeek', 'recentlyUpdated'] as $k) {
             $feed[$k] = $marked[$k];
         }
         foreach (array_keys($feed['trending']) as $window) {

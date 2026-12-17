@@ -28,12 +28,19 @@ class OutboundController extends Controller
             abort(404);
         }
 
+        $visitorHash = VisitorHasher::fromRequest($request);
+
         TrackEvent::dispatch(
             $product->id,
             TrackEvent::OUTBOUND_CLICK,
-            VisitorHasher::fromRequest($request),
+            $visitorHash,
             now()->toIso8601String(),
         );
+
+        if (\Illuminate\Support\Facades\Cache::add("product:click:{$product->id}:{$visitorHash}", 1, 300)) {
+            $product->incrementQuietly('outbound_clicks_count');
+            \App\Domain\Catalog\Services\HomeFeed::forget();
+        }
 
         return redirect()->away($target, 302);
     }

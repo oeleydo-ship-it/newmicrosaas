@@ -16,14 +16,15 @@ import {
     Landmark,
     Layers,
     MessageSquare,
+    MousePointerClick,
     PenTool,
     Sparkles,
-    TrendingUp,
     Wrench,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 
 interface Feed {
+    ranked?: ProductCardData[];
     featured: ProductCardData[];
     trending: Record<'today' | 'week' | 'month' | 'all', ProductCardData[]>;
     todayLaunches: ProductCardData[];
@@ -114,7 +115,7 @@ function ProductAvatar({ name, logoUrl, size = 'md' }: { name: string; logoUrl: 
     );
 }
 
-function FeedRow({ product }: { product: ProductCardData }) {
+function FeedRow({ product, rank }: { product: ProductCardData; rank?: number }) {
     const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
     const [voted, setVoted] = useState(Boolean(product.viewer_voted));
     const [count, setCount] = useState(product.votes_count);
@@ -142,7 +143,8 @@ function FeedRow({ product }: { product: ProductCardData }) {
         }
     };
 
-    const estimatedViews = Math.max(product.votes_count * 3 + product.reviews_count * 14 + 48, 48);
+    const realViews = product.views_count ?? 0;
+    const realClicks = product.outbound_clicks_count ?? 0;
     const tags = product.tags && product.tags.length > 0
         ? product.tags.slice(0, 2).map((t) => `#${t.name}`)
         : product.category
@@ -151,7 +153,12 @@ function FeedRow({ product }: { product: ProductCardData }) {
 
     return (
         <article className="flex items-center justify-between gap-3 px-4 py-4 transition-colors hover:bg-background/60 sm:gap-4 sm:px-6 sm:py-5">
-            <div className="flex min-w-0 items-start gap-4">
+            <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+                {rank !== undefined && (
+                    <span className="mt-3 w-5 shrink-0 text-right text-xs font-semibold tabular-nums text-muted-foreground">
+                        {rank}
+                    </span>
+                )}
                 <Link href={`/products/${product.slug}`} className="shrink-0">
                     <ProductAvatar name={product.name} logoUrl={product.logo_url} size="md" />
                 </Link>
@@ -176,14 +183,19 @@ function FeedRow({ product }: { product: ProductCardData }) {
                             </span>
                         ))}
 
-                        <span className="inline-flex items-center gap-1 tabular-nums">
+                        <span className="inline-flex items-center gap-1 tabular-nums" title="Reviews">
                             <MessageSquare className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
                             {product.reviews_count}
                         </span>
 
-                        <span className="inline-flex items-center gap-1 tabular-nums">
+                        <span className="inline-flex items-center gap-1 tabular-nums" title="Product page views">
                             <Eye className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                            {estimatedViews}
+                            {realViews.toLocaleString()}
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 tabular-nums" title="Website visits (clicks)">
+                            <MousePointerClick className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                            {realClicks.toLocaleString()}
                         </span>
                     </div>
                 </div>
@@ -261,11 +273,11 @@ export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsore
     const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
     const [notifiedIds, setNotifiedIds] = useState<Record<number, boolean>>({});
 
-    // Combine today's launches, featured, and recent into a rich de-duplicated main daily feed.
+    // Deterministic ranked feed ordered by Votes (10x) + Site Clicks (3x) + Views (1x) from backend.
     const allFeedItems = useMemo(() => {
         const seen = new Set<number>();
         const merged: ProductCardData[] = [];
-        for (const list of [feed.todayLaunches, feed.featured, feed.recent, feed.topRated]) {
+        for (const list of [feed.ranked ?? [], feed.todayLaunches, feed.featured, feed.recent, feed.topRated]) {
             for (const item of list) {
                 if (!seen.has(item.id)) {
                     seen.add(item.id);
@@ -463,8 +475,8 @@ export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsore
                             </div>
                         ) : (
                             <div className="divide-y divide-border">
-                                {visibleItems.map((product) => (
-                                    <FeedRow key={product.id} product={product} />
+                                {visibleItems.map((product, idx) => (
+                                    <FeedRow key={product.id} product={product} rank={idx + 1} />
                                 ))}
                             </div>
                         )}
@@ -490,13 +502,13 @@ export default function Home({ feed, stats, seo, upcomingLaunches = [], sponsore
                                                 {item.name}
                                             </Link>
                                             <div className="mt-0.5 flex items-center gap-2.5 text-[11px] text-muted-foreground">
-                                                <span className="inline-flex items-center gap-1 tabular-nums">
-                                                    <TrendingUp className="h-3 w-3 opacity-70" aria-hidden="true" />
-                                                    {Math.max(item.votes_count * 4, 12)}
+                                                <span className="inline-flex items-center gap-1 tabular-nums" title="Website clicks">
+                                                    <MousePointerClick className="h-3 w-3 opacity-70" aria-hidden="true" />
+                                                    {(item.outbound_clicks_count ?? 0).toLocaleString()}
                                                 </span>
-                                                <span className="inline-flex items-center gap-1 tabular-nums">
+                                                <span className="inline-flex items-center gap-1 tabular-nums" title="Page views">
                                                     <Eye className="h-3 w-3 opacity-70" aria-hidden="true" />
-                                                    {Math.max(item.reviews_count * 15 + item.votes_count * 2, 20)}
+                                                    {(item.views_count ?? 0).toLocaleString()}
                                                 </span>
                                             </div>
                                         </div>

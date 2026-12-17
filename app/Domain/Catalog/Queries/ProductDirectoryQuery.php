@@ -79,7 +79,7 @@ class ProductDirectoryQuery
             ->when($filters['min_rating'] ?? null, fn (Builder $q, int $v) => $q->where('rating_avg', '>=', $v));
 
         match (self::normalizeSort($sort)) {
-            'popular' => $query->orderByRaw('(votes_count + reviews_count) desc')->orderByRaw('published_at desc nulls last')->orderByDesc('id'),
+            'popular' => HomeFeed::rankedOrder($query),
             'rated' => HomeFeed::topRatedOrder($query),
             'trending' => HomeFeed::trendingOrder($query),
             'updated' => $query->orderByRaw('COALESCE(last_activity_at, published_at, created_at) desc')->orderByDesc('id'),

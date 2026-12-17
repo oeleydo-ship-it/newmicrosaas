@@ -72,12 +72,20 @@ class ProductController extends Controller
 
         $categoryIds = $product->categories->pluck('id');
 
+        $visitorHash = VisitorHasher::fromRequest($request);
+
         TrackEvent::dispatch(
             $product->id,
             TrackEvent::PAGE_VIEW,
-            VisitorHasher::fromRequest($request),
+            $visitorHash,
             now()->toIso8601String(),
         );
+
+        if (\Illuminate\Support\Facades\Cache::add("product:view:{$product->id}:{$visitorHash}", 1, 900)) {
+            $product->incrementQuietly('views_count');
+            $product->views_count = (int) $product->views_count + 1;
+            HomeFeed::forget();
+        }
 
         $similar = $categoryIds->isEmpty() ? collect() : HomeFeed::trendingOrder(
             HomeFeed::published()
@@ -90,7 +98,10 @@ class ProductController extends Controller
         $viewer = $request->user();
         $isMod = (bool) $viewer?->hasAnyRole(['moderator', 'admin', 'super_admin']);
 
-        $rank = HomeFeed::published()->where('votes_count', '>', $product->votes_count)->count() + 1;
+        $myScore = ((int) $product->votes_count * 10) + ((int) ($product->outbound_clicks_count ?? 0) * 3) + (int) ($product->views_count ?? 0);
+        $rank = HomeFeed::published()
+            ->whereRaw('(votes_count * 10 + outbound_clicks_count * 3 + views_count) > ?', [$myScore])
+            ->count() + 1;
 
         $allComments = ProductComment::query()
             ->where('product_id', $product->id)
