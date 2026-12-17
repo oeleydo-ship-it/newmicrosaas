@@ -91,14 +91,118 @@ interface Props {
     draft: Draft;
     provenance: Record<string, Provenance>;
     unmatched_categories: string[];
-    assets: { logo_url: string | null; screenshot_url: string | null };
+    assets: {
+        logo_url: string | null;
+        screenshot_url: string | null;
+        gallery?: { index: number; url: string }[];
+    };
     options: { categories: { id: number; name: string }[]; pricing: string[] };
     uploads: { logo_max_bytes: number; screenshot_max_bytes: number; mimes: string[] };
-    urls: { submit: string; logo: string; screenshot: string; progress: string };
+    urls: { submit: string; logo: string; screenshot: string; gallery?: string; progress: string };
     duplicate?: { message: string } | null;
 }
 
 type Uploads = Props['uploads']; // limits and types come from the server config (config/submission.php), never hard-coded here
+
+function ExtraScreenshotsUpload({
+    submissionId,
+    uploadUrl,
+    initial,
+}: {
+    submissionId: number;
+    uploadUrl: string;
+    initial: { index: number; url: string }[];
+}) {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [items, setItems] = useState<{ index: number; url: string }[]>(initial);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | undefined>();
+
+    const onPick = async (files: FileList | null) => {
+        if (!files || files.length === 0) return;
+        setError(undefined);
+        setBusy(true);
+        try {
+            for (const file of Array.from(files)) {
+                const fd = new FormData();
+                fd.append('file', file);
+                const res = await axios.post<{ gallery?: { index: number; url: string }[] }>(uploadUrl, fd, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (res.data?.gallery) {
+                    setItems(res.data.gallery);
+                }
+            }
+        } catch (err: unknown) {
+            const msg =
+                axios.isAxiosError(err) && err.response?.data?.errors?.file?.[0]
+                    ? String(err.response.data.errors.file[0])
+                    : 'Could not upload screenshot. Try PNG, JPEG, WebP, or SVG.';
+            setError(msg);
+        } finally {
+            setBusy(false);
+            if (inputRef.current) inputRef.current.value = '';
+        }
+    };
+
+    const removeItem = async (idx: number) => {
+        setError(undefined);
+        try {
+            const res = await axios.delete<{ gallery?: { index: number; url: string }[] }>(
+                `/submissions/${submissionId}/assets/gallery/${idx}`,
+                { headers: { Accept: 'application/json' } },
+            );
+            if (res.data?.gallery) {
+                setItems(res.data.gallery);
+            }
+        } catch {
+            setError('Could not remove screenshot.');
+        }
+    };
+
+    return (
+        <div className="border-t border-border pt-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-foreground">Additional screenshots ({items.length} / 7)</p>
+                <input
+                    ref={inputRef}
+                    type="file"
+                    multiple
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
+                    className="sr-only"
+                    onChange={(e) => onPick(e.target.files)}
+                />
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || items.length >= 7}
+                    onClick={() => inputRef.current?.click()}
+                >
+                    {busy ? 'Uploading...' : '+ Add screenshots'}
+                </Button>
+            </div>
+            {items.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                    {items.map((item) => (
+                        <div key={item.url} className="relative overflow-hidden rounded-md border border-border bg-muted">
+                            <img src={item.url} alt={`Additional screenshot ${item.index + 1}`} className="aspect-[16/10] w-full object-cover" />
+                            <button
+                                type="button"
+                                aria-label="Remove screenshot"
+                                onClick={() => removeItem(item.index)}
+                                className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-destructive"
+                            >
+                                ×
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+        </div>
+    );
+}
 
 /** "Replace" control for the logo / screenshot: client checks are UX only, the server re-validates and re-encodes. */
 function ImageUpload({ kind, label, url, src, alt, source, errors, onAttempt, uploads }: {
@@ -764,6 +868,13 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                             <CardContent className="space-y-5 pt-5">
                                 <ImageUpload uploads={uploads} kind="logo" label="Logo" url={urls.logo} src={assets.logo_url} alt={`Logo for ${values.name || submission.domain}`} source={provenance.logo} errors={lastUpload === 'logo' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('logo')} />
                                 <ImageUpload uploads={uploads} kind="screenshot" label="Screenshot" url={urls.screenshot} src={assets.screenshot_url} alt={`Screenshot of ${submission.domain}`} source={provenance.screenshot} errors={lastUpload === 'screenshot' ? serverErrors.file : undefined} onAttempt={() => setLastUpload('screenshot')} />
+                                {urls.gallery && (
+                                    <ExtraScreenshotsUpload
+                                        submissionId={submission.id}
+                                        uploadUrl={urls.gallery}
+                                        initial={assets.gallery ?? []}
+                                    />
+                                )}
                             </CardContent>
                         </Card>
                         <Card aria-label="How your listing will look">

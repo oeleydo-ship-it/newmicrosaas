@@ -114,6 +114,13 @@ class UploadSubmissionAsset
                     $obsolete[] = $assets['images']['logo']['path'] ?? null;
                     $assets['images']['logo'] = $stored + ['source_url' => null, 'origin' => 'upload'];
                     $assets['chosen_logo'] = ['kind' => 'logo', 'reason' => 'user_upload'];
+                } elseif ($slot === 'gallery') {
+                    $gallery = is_array($assets['screenshots']['gallery'] ?? null) ? array_values($assets['screenshots']['gallery']) : [];
+                    if (count($gallery) >= 7) {
+                        throw ValidationException::withMessages(['file' => 'You can add up to 7 additional screenshots (8 total).']);
+                    }
+                    $gallery[] = $stored + ['origin' => 'upload'];
+                    $assets['screenshots']['gallery'] = $gallery;
                 } else {
                     $obsolete[] = $assets['screenshots']['desktop']['path'] ?? null;
                     $obsolete[] = $assets['screenshots']['desktop_thumb']['path'] ?? null;
@@ -130,6 +137,31 @@ class UploadSubmissionAsset
 
         // Only user uploads are removed here; the pipeline's own objects stay (a retry or admin review may need them).
         $this->forget(array_filter($obsolete, fn ($p) => is_string($p) && str_contains($p, '/upload-') && ! in_array($p, [$stored['path'], $storedThumb['path'] ?? null], true)));
+    }
+
+    public function deleteGallery(Submission $submission, int $index): void
+    {
+        $removedPath = null;
+        DB::transaction(function () use ($submission, $index, &$removedPath) {
+            $locked = Submission::query()->lockForUpdate()->findOrFail($submission->id);
+            $result = ExtractionResult::query()->where('submission_id', $locked->id)->lockForUpdate()->first();
+            if ($result === null) {
+                return;
+            }
+            $assets = (array) $result->assets;
+            $gallery = is_array($assets['screenshots']['gallery'] ?? null) ? array_values($assets['screenshots']['gallery']) : [];
+            if (! isset($gallery[$index])) {
+                return;
+            }
+            $removedPath = $gallery[$index]['path'] ?? null;
+            array_splice($gallery, $index, 1);
+            $assets['screenshots']['gallery'] = array_values($gallery);
+            $result->forceFill(['assets' => $assets])->save();
+        });
+
+        if (is_string($removedPath) && str_contains($removedPath, '/upload-')) {
+            $this->forget([$removedPath]);
+        }
     }
 
     /** @param  array<int, ?string>  $paths */

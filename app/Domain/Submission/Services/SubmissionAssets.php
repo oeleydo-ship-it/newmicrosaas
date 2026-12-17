@@ -19,6 +19,13 @@ class SubmissionAssets
     {
         $assets = (array) ($result?->assets ?? []);
 
+        if (preg_match('/^gallery-(\d+)$/', $slot, $m)) {
+            $idx = (int) $m[1];
+            $entry = $assets['screenshots']['gallery'][$idx] ?? null;
+
+            return is_array($entry) && is_string($entry['path'] ?? null) && str_starts_with($entry['path'], 'submissions/') ? $entry : null;
+        }
+
         $entry = match ($slot) {
             'logo' => (function () use ($assets) {
                 $kind = $assets['chosen_logo']['kind'] ?? null;
@@ -42,5 +49,38 @@ class SubmissionAssets
         }
 
         return route('submissions.assets.show', [$submission, $slot], false).'?v='.substr(hash('sha256', $entry['path']), 0, 12);
+    }
+
+    /** @return list<array{path: string, width?: int, height?: int, bytes?: int, mime?: string}> */
+    public static function galleryEntries(?ExtractionResult $result): array
+    {
+        $assets = (array) ($result?->assets ?? []);
+        $raw = $assets['screenshots']['gallery'] ?? [];
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_values($raw) as $entry) {
+            if (is_array($entry) && is_string($entry['path'] ?? null) && str_starts_with($entry['path'], 'submissions/')) {
+                $out[] = $entry;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return list<array{index: int, url: string}> */
+    public static function galleryUrls(Submission $submission, ?ExtractionResult $result): array
+    {
+        $out = [];
+        foreach (self::galleryEntries($result) as $idx => $entry) {
+            $out[] = [
+                'index' => $idx,
+                'url' => route('submissions.assets.show', [$submission, "gallery-{$idx}"], false).'?v='.substr(hash('sha256', $entry['path']), 0, 12),
+            ];
+        }
+
+        return $out;
     }
 }

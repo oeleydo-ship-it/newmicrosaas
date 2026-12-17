@@ -6,6 +6,7 @@ import { Button } from '@/Components/ui/Button';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { FOUNDER_BADGE_MAP } from '@/lib/founderBadges';
 import { Head, Link, router } from '@inertiajs/react';
+import axios from 'axios';
 import {
     BarChart3,
     Calendar,
@@ -15,13 +16,17 @@ import {
     ExternalLink,
     FolderPlus,
     Globe,
+    ImagePlus,
+    Loader2,
     MessageSquare,
     Share2,
     Star,
     Tag,
+    Trash2,
     Users,
+    X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChangelogEntry, LinkedForumDiscussion, LinkedForumThread, ProductChangelogsPanel } from './partials/ProductChangelogAndForum';
 import { ProductCommentNode, ProductComments } from './partials/ProductComments';
 import { Reviews, ReviewsProps } from './partials/Reviews';
@@ -73,6 +78,8 @@ interface ShowProps {
     comments?: ProductCommentNode[];
     changelogs?: ChangelogEntry[];
     can_post_changelog?: boolean;
+    gallery_upload_url?: string | null;
+    delete_image_base_url?: string | null;
     linked_forum_thread?: LinkedForumThread | null;
     similar: ProductCardData[];
     seo: {
@@ -99,6 +106,8 @@ export default function Show({
     comments = [],
     changelogs = [],
     can_post_changelog = false,
+    gallery_upload_url = null,
+    delete_image_base_url = null,
     linked_forum_thread = null,
     similar,
     seo,
@@ -111,11 +120,62 @@ export default function Show({
     const [activeTab, setActiveTab] = useState<TabKey>('overview');
     const [slideIdx, setSlideIdx] = useState(0);
     const [copied, setCopied] = useState(false);
+    const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+    const [galleryImages, setGalleryImages] = useState<{ id: number; url: string; alt: string | null }[]>(
+        product.images.filter((i): i is { id: number; url: string; alt: string | null } => Boolean(i.url)),
+    );
+    const [uploadingShot, setUploadingShot] = useState(false);
+    const [shotError, setShotError] = useState<string | null>(null);
+    const galleryFileRef = useRef<HTMLInputElement>(null);
 
     const social = product.links.filter((l) => l.type && socialTypes.includes(l.type.toLowerCase()));
     const pricing = product.pricing_model ? label(product.pricing_model) : 'Unknown';
-    const galleryImages = product.images.filter((i): i is { id: number; url: string; alt: string | null } => Boolean(i.url));
     const year = launchYear(product.published_at ?? product.created_at);
+
+    const handleUploadMoreShots = async (files: FileList | null) => {
+        if (!files || files.length === 0 || !gallery_upload_url) return;
+        setShotError(null);
+        setUploadingShot(true);
+        try {
+            for (const file of Array.from(files)) {
+                const fd = new FormData();
+                fd.append('file', file);
+                const res = await axios.post<{ id?: number | null; url?: string | null; alt?: string | null }>(gallery_upload_url, fd, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (res.data?.id && res.data?.url) {
+                    setGalleryImages((prev) => [
+                        ...prev,
+                        { id: res.data.id!, url: res.data.url!, alt: res.data.alt ?? `${product.name} screenshot` },
+                    ]);
+                }
+            }
+        } catch (err: unknown) {
+            const msg =
+                axios.isAxiosError(err) && err.response?.data?.errors?.file?.[0]
+                    ? String(err.response.data.errors.file[0])
+                    : 'Could not upload screenshot. Try PNG, JPEG, WebP, or SVG.';
+            setShotError(msg);
+        } finally {
+            setUploadingShot(false);
+            if (galleryFileRef.current) galleryFileRef.current.value = '';
+        }
+    };
+
+    const handleDeleteShot = async (imageId: number) => {
+        if (!delete_image_base_url) return;
+        setShotError(null);
+        try {
+            await axios.delete(`${delete_image_base_url}/${imageId}`, { headers: { Accept: 'application/json' } });
+            setGalleryImages((prev) => {
+                const next = prev.filter((img) => img.id !== imageId);
+                setSlideIdx((cur) => Math.min(cur, Math.max(0, next.length - 2)));
+                return next;
+            });
+        } catch {
+            setShotError('Could not remove screenshot.');
+        }
+    };
 
     const handleShare = () => {
         if (typeof window !== 'undefined' && navigator.clipboard) {
@@ -260,24 +320,79 @@ export default function Show({
                         {/* OVERVIEW TAB */}
                         {activeTab === 'overview' && (
                             <div className="space-y-6">
-                                {/* Screenshots Carousel Strip */}
-                                {galleryImages.length > 0 && (
-                                    <div className="relative">
-                                        <div className={galleryImages.length === 1 ? 'grid grid-cols-1' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
-                                            {galleryImages.slice(slideIdx, slideIdx + 2).map((img) => (
-                                                <div
-                                                    key={img.id}
-                                                    className="overflow-hidden rounded-xl border border-border bg-surface"
-                                                >
-                                                    <img
-                                                        src={img.url}
-                                                        alt={img.alt ?? `${product.name} screenshot`}
-                                                        loading="lazy"
-                                                        className={galleryImages.length === 1 ? 'max-h-[460px] w-full object-contain bg-surface' : 'aspect-[16/10] w-full object-cover'}
+                                {/* Screenshots Carousel Strip + Inline Add Screenshot for Owner/Admin */}
+                                {(galleryImages.length > 0 || gallery_upload_url) && (
+                                    <div className="relative space-y-3">
+                                        {gallery_upload_url && (
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-xs font-medium text-muted-foreground">
+                                                    Screenshots ({galleryImages.length} / 8)
+                                                </span>
+                                                <div>
+                                                    <input
+                                                        ref={galleryFileRef}
+                                                        type="file"
+                                                        multiple
+                                                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
+                                                        className="sr-only"
+                                                        onChange={(e) => handleUploadMoreShots(e.target.files)}
                                                     />
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="secondary"
+                                                        disabled={uploadingShot || galleryImages.length >= 8}
+                                                        onClick={() => galleryFileRef.current?.click()}
+                                                    >
+                                                        {uploadingShot ? (
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                                        ) : (
+                                                            <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        )}
+                                                        {uploadingShot ? 'Uploading...' : 'Add screenshot'}
+                                                    </Button>
                                                 </div>
-                                            ))}
-                                        </div>
+                                            </div>
+                                        )}
+                                        {shotError && <p className="text-xs text-destructive">{shotError}</p>}
+
+                                        {galleryImages.length > 0 && (
+                                            <div className={galleryImages.length === 1 ? 'grid grid-cols-1' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+                                                {galleryImages.slice(slideIdx, slideIdx + 2).map((img, localIdx) => {
+                                                    const absIdx = slideIdx + localIdx;
+                                                    return (
+                                                        <div
+                                                            key={img.id}
+                                                            className="group relative overflow-hidden rounded-xl border border-border bg-surface"
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setLightboxIdx(absIdx)}
+                                                                className="block w-full text-left"
+                                                                aria-label={`View screenshot ${absIdx + 1} full size`}
+                                                            >
+                                                                <img
+                                                                    src={img.url}
+                                                                    alt={img.alt ?? `${product.name} screenshot`}
+                                                                    loading="lazy"
+                                                                    className={galleryImages.length === 1 ? 'max-h-[460px] w-full bg-surface object-contain' : 'aspect-[16/10] w-full object-cover'}
+                                                                />
+                                                            </button>
+                                                            {delete_image_base_url && (
+                                                                <button
+                                                                    type="button"
+                                                                    aria-label="Delete screenshot"
+                                                                    onClick={() => handleDeleteShot(img.id)}
+                                                                    className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white opacity-0 transition-opacity hover:bg-destructive group-hover:opacity-100"
+                                                                >
+                                                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
 
                                         {galleryImages.length > 2 && (
                                             <div className="mt-3 flex items-center justify-center gap-3">
@@ -312,6 +427,55 @@ export default function Show({
                                                 >
                                                     <ChevronRight className="h-4 w-4" />
                                                 </button>
+                                            </div>
+                                        )}
+
+                                        {/* Lightbox modal */}
+                                        {lightboxIdx !== null && galleryImages[lightboxIdx] && (
+                                            <div
+                                                className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+                                                onClick={() => setLightboxIdx(null)}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    aria-label="Close preview"
+                                                    onClick={() => setLightboxIdx(null)}
+                                                    className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+                                                >
+                                                    <X className="h-5 w-5" />
+                                                </button>
+                                                {galleryImages.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Previous image"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setLightboxIdx((i) => (i === null ? 0 : (i - 1 + galleryImages.length) % galleryImages.length));
+                                                        }}
+                                                        className="absolute left-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+                                                    >
+                                                        <ChevronLeft className="h-6 w-6" />
+                                                    </button>
+                                                )}
+                                                <img
+                                                    src={galleryImages[lightboxIdx].url}
+                                                    alt={galleryImages[lightboxIdx].alt ?? `${product.name} screenshot`}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+                                                />
+                                                {galleryImages.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Next image"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setLightboxIdx((i) => (i === null ? 0 : (i + 1) % galleryImages.length));
+                                                        }}
+                                                        className="absolute right-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+                                                    >
+                                                        <ChevronRight className="h-6 w-6" />
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                     </div>

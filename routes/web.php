@@ -190,8 +190,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
         Route::put('/owner/products/{product}', [Owner\DashboardController::class, 'updateProduct'])->name('owner.products.update');
         Route::post('/owner/products/{product}/assets/{slot}', [Owner\DashboardController::class, 'uploadAsset'])
-            ->whereIn('slot', ['logo', 'screenshot'])
+            ->whereIn('slot', ['logo', 'screenshot', 'gallery'])
             ->name('owner.products.assets.upload');
+        Route::delete('/owner/products/{product}/images/{image}', [Owner\DashboardController::class, 'destroyImage'])
+            ->name('owner.products.images.destroy');
         Route::post('/owner/products/{product}/updates', [Owner\DashboardController::class, 'storeUpdate'])->name('owner.updates.store');
         Route::delete('/owner/updates/{update}', [Owner\DashboardController::class, 'destroyUpdate'])->name('owner.updates.destroy');
     });
@@ -245,8 +247,9 @@ Route::middleware('auth')->prefix('submissions/{submission}')->name('submissions
 
     Route::get('/preview', [SubmissionPreviewController::class, 'show'])->name('preview');
     Route::post('/submit', [SubmissionPreviewController::class, 'submit'])->middleware(['verified', 'throttle:submission-write'])->name('submit');
-    Route::get('/assets/{slot}', [SubmissionPreviewController::class, 'asset'])->whereIn('slot', ['logo', 'screenshot', 'thumb'])->name('assets.show');
-    Route::post('/assets/{slot}', [SubmissionPreviewController::class, 'upload'])->whereIn('slot', ['logo', 'screenshot'])->middleware(['verified', 'throttle:submission-upload'])->name('assets.upload');
+    Route::get('/assets/{slot}', [SubmissionPreviewController::class, 'asset'])->where('slot', 'logo|screenshot|thumb|gallery-\d+')->name('assets.show');
+    Route::post('/assets/{slot}', [SubmissionPreviewController::class, 'upload'])->whereIn('slot', ['logo', 'screenshot', 'gallery'])->middleware(['verified', 'throttle:submission-upload'])->name('assets.upload');
+    Route::delete('/assets/gallery/{index}', [SubmissionPreviewController::class, 'deleteGallery'])->whereNumber('index')->middleware(['verified', 'throttle:submission-upload'])->name('assets.gallery.delete');
 });
 
 Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -275,8 +278,10 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/products/{product}/edit', [Admin\ProductController::class, 'edit'])->name('products.edit');
     Route::put('/products/{product}', [Admin\ProductController::class, 'update'])->name('products.update');
     Route::post('/products/{product}/assets/{slot}', [Admin\ProductController::class, 'uploadAsset'])
-        ->whereIn('slot', ['logo', 'screenshot'])
+        ->whereIn('slot', ['logo', 'screenshot', 'gallery'])
         ->name('products.assets.upload');
+    Route::delete('/products/{product}/images/{image}', [Admin\ProductController::class, 'destroyImage'])
+        ->name('products.images.destroy');
     Route::post('/products/{product}/feature', [Admin\ProductController::class, 'feature'])->name('products.feature');
     Route::delete('/products/{product}/feature', [Admin\ProductController::class, 'unfeature'])->name('products.unfeature');
     Route::post('/products/{product}/merge', [Admin\ProductController::class, 'merge'])->name('products.merge');

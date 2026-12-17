@@ -49,12 +49,22 @@ class PublishSubmissionAssets implements ShouldQueue
         }
 
         if (($shot = SubmissionAssets::slot($result, 'screenshot')) !== null) {
-            $ext = str_ends_with(strtolower((string) $shot['path']), '.svg') ? 'svg' : 'webp';
+            $ext = pathinfo((string) $shot['path'], PATHINFO_EXTENSION) ?: 'webp';
             $dest = "{$prefix}/screenshot-".substr(hash('sha256', $shot['path']), 0, 16).".{$ext}";
             $this->copy($disk, $shot['path'], $dest);
             ProductImage::query()->firstOrCreate(
                 ['product_id' => $product->id, 'path' => $dest],
                 ['alt' => 'Screenshot of '.$product->name, 'sort_order' => 0],
+            );
+        }
+
+        foreach (SubmissionAssets::galleryEntries($result) as $idx => $extra) {
+            $ext = pathinfo((string) $extra['path'], PATHINFO_EXTENSION) ?: 'webp';
+            $dest = "{$prefix}/gallery-".substr(hash('sha256', $extra['path']), 0, 16).".{$ext}";
+            $this->copy($disk, $extra['path'], $dest);
+            ProductImage::query()->firstOrCreate(
+                ['product_id' => $product->id, 'path' => $dest],
+                ['alt' => 'Screenshot '.($idx + 2).' of '.$product->name, 'sort_order' => $idx + 1],
             );
         }
     }

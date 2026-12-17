@@ -92,6 +92,7 @@ class SubmissionPreviewController extends Controller
             'assets' => [
                 'logo_url' => $logoUrl,
                 'screenshot_url' => $screenshotUrl,
+                'gallery' => SubmissionAssets::galleryUrls($submission, $result),
             ],
             'options' => [
                 'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
@@ -106,6 +107,7 @@ class SubmissionPreviewController extends Controller
                 'submit' => route('submissions.submit', $submission, false),
                 'logo' => route('submissions.assets.upload', [$submission, 'logo'], false),
                 'screenshot' => route('submissions.assets.upload', [$submission, 'screenshot'], false),
+                'gallery' => route('submissions.assets.upload', [$submission, 'gallery'], false),
                 'progress' => route('submissions.progress', $submission, false),
             ],
             'duplicate' => $request->session()->get('duplicate'),
@@ -119,6 +121,12 @@ class SubmissionPreviewController extends Controller
 
         if ($request->wantsJson()) {
             $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+            if ($slot === 'gallery') {
+                return response()->json([
+                    'gallery' => SubmissionAssets::galleryUrls($submission, $result),
+                    'message' => 'Additional screenshot uploaded.',
+                ]);
+            }
             $url = SubmissionAssets::url($submission, $result, $slot);
             $sep = $url && str_contains($url, '?') ? '&' : '?';
 
@@ -130,6 +138,23 @@ class SubmissionPreviewController extends Controller
 
         return redirect()->route('submissions.preview', $submission)
             ->with('toast', ['id' => Str::random(8), 'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.', 'variant' => 'success']);
+    }
+
+    public function deleteGallery(Request $request, Submission $submission, int $index, UploadSubmissionAsset $upload): RedirectResponse|JsonResponse
+    {
+        $this->owned($request, $submission);
+        $upload->deleteGallery($submission, $index);
+
+        if ($request->wantsJson()) {
+            $result = ExtractionResult::query()->where('submission_id', $submission->id)->first();
+
+            return response()->json([
+                'gallery' => SubmissionAssets::galleryUrls($submission, $result),
+                'message' => 'Screenshot removed.',
+            ]);
+        }
+
+        return redirect()->route('submissions.preview', $submission);
     }
 
     public function submit(ListingEditRequest $request, Submission $submission, SubmitForReview $action): RedirectResponse|JsonResponse

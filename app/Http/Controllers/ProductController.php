@@ -261,6 +261,16 @@ class ProductController extends Controller
             ],
             'changelogs' => $changelogs,
             'can_post_changelog' => $canPostChangelog,
+            'gallery_upload_url' => $viewer !== null && ($isMod || $product->owner_id === $viewer->id || $product->submitted_by === $viewer->id)
+                ? ($viewer->hasAnyRole(['admin', 'super_admin'])
+                    ? "/admin/products/{$product->id}/assets/gallery"
+                    : "/owner/products/{$product->id}/assets/gallery")
+                : null,
+            'delete_image_base_url' => $viewer !== null && ($isMod || $product->owner_id === $viewer->id || $product->submitted_by === $viewer->id)
+                ? ($viewer->hasAnyRole(['admin', 'super_admin'])
+                    ? "/admin/products/{$product->id}/images"
+                    : "/owner/products/{$product->id}/images")
+                : null,
             'linked_forum_thread' => $linkedThread,
             'comments' => $buildComments(0),
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),

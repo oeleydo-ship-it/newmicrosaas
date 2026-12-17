@@ -96,6 +96,11 @@ class DashboardController extends Controller
                     'status' => $p->status->value,
                     'logo_url' => ProductCardPresenter::logoUrl($p->logo_path),
                     'screenshot_url' => ProductCardPresenter::logoUrl($firstImage?->path),
+                    'images' => $p->images->sortBy('sort_order')->values()->map(fn ($img) => [
+                        'id' => $img->id,
+                        'url' => ProductCardPresenter::logoUrl($img->path),
+                        'alt' => $img->alt,
+                    ])->all(),
                     'pending_edits' => ProductEditRequest::query()
                         ->where('product_id', $p->id)
                         ->where('status', 'pending')
@@ -152,12 +157,34 @@ class DashboardController extends Controller
 
         if ($request->wantsJson()) {
             return response()->json([
+                'id' => $stored['id'],
                 'url' => $stored['url'],
-                'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.',
+                'alt' => $stored['alt'],
+                'message' => match ($slot) {
+                    'logo' => 'Logo updated.',
+                    'gallery' => 'Screenshot added to gallery.',
+                    default => 'Screenshot updated.',
+                },
             ]);
         }
 
         return back()->with('toast', ['id' => uniqid('t', true), 'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.', 'variant' => 'success']);
+    }
+
+    public function destroyImage(
+        Request $request,
+        Product $product,
+        \App\Domain\Catalog\Models\ProductImage $image,
+        \App\Domain\Catalog\Actions\UploadProductAsset $upload,
+    ): \Illuminate\Http\JsonResponse|RedirectResponse {
+        $this->assertOwns($request->user(), $product);
+        $upload->deleteImage($request->user(), $product, $image);
+
+        if ($request->wantsJson()) {
+            return response()->json(['deleted' => true]);
+        }
+
+        return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Screenshot removed.', 'variant' => 'success']);
     }
 
     public function analytics(Request $request): Response

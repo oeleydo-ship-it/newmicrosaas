@@ -114,6 +114,11 @@ class ProductController extends AdminController
                 'is_featured' => $product->is_featured,
                 'logo_url' => \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($product->logo_path),
                 'screenshot_url' => \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($firstImage?->path),
+                'images' => $product->images->sortBy('sort_order')->values()->map(fn ($img) => [
+                    'id' => $img->id,
+                    'url' => \App\Domain\Catalog\Presenters\ProductCardPresenter::logoUrl($img->path),
+                    'alt' => $img->alt,
+                ])->all(),
                 'categories' => $product->categories->pluck('id')->all(),
                 'tags' => $product->tags->pluck('id')->all(),
                 'features' => $product->features->map->only(['id', 'title', 'description'])->values()->all(),
@@ -132,12 +137,34 @@ class ProductController extends AdminController
 
         if ($request->wantsJson()) {
             return response()->json([
+                'id' => $stored['id'],
                 'url' => $stored['url'],
-                'message' => ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.',
+                'alt' => $stored['alt'],
+                'message' => match ($slot) {
+                    'logo' => 'Logo updated.',
+                    'gallery' => 'Screenshot added to gallery.',
+                    default => 'Screenshot updated.',
+                },
             ]);
         }
 
         return $this->toast(redirect()->route('admin.products.edit', $product), ($slot === 'logo' ? 'Logo' : 'Screenshot').' updated.');
+    }
+
+    public function destroyImage(
+        Request $request,
+        Product $product,
+        \App\Domain\Catalog\Models\ProductImage $image,
+        \App\Domain\Catalog\Actions\UploadProductAsset $upload,
+    ): JsonResponse|RedirectResponse {
+        $this->authorize('update', $product);
+        $upload->deleteImage($request->user(), $product, $image);
+
+        if ($request->wantsJson()) {
+            return response()->json(['deleted' => true]);
+        }
+
+        return $this->toast(redirect()->route('admin.products.edit', $product), 'Screenshot removed.');
     }
 
     public function update(ProductRequest $request, Product $product, UpdateProduct $update): RedirectResponse

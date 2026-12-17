@@ -32,18 +32,27 @@ class UploadProductAsset
         'animated_gif' => "Animated images aren't supported.",
     ];
 
+    public const MAX_GALLERY_IMAGES = 8;
+
     public function __construct(private readonly ImageOptimizer $optimizer) {}
 
     /**
-     * @return array{path: string, url: string|null}
+     * @return array{id: ?int, path: string, url: string|null, alt: ?string}
      *
      * @throws ValidationException
      */
     public function handle(User $actor, Product $product, string $slot, UploadedFile $file): array
     {
+        if ($slot === 'gallery' && $product->images()->count() >= self::MAX_GALLERY_IMAGES) {
+            throw ValidationException::withMessages([
+                'file' => 'You can upload up to '.self::MAX_GALLERY_IMAGES.' screenshots per product.',
+            ]);
+        }
+
         $bytes = (string) $file->get();
         $profile = $slot === 'logo' ? 'logo' : 'screenshot';
         $prefix = trim((string) config('submission.public_media_prefix', 'products'), '/');
+        $fileKind = $slot === 'gallery' ? 'gallery' : $profile;
 
         if (\App\Support\Security\SvgSanitizer::isSvg($bytes)) {
             $cleanSvg = \App\Support\Security\SvgSanitizer::sanitize($bytes);
@@ -51,22 +60,33 @@ class UploadProductAsset
                 throw ValidationException::withMessages(['file' => "We couldn't read that SVG image. Try a different file."]);
             }
             $hash = substr(hash('sha256', $cleanSvg), 0, 16);
-            $path = sprintf('%s/%d/%s-%s.svg', $prefix, $product->id, $profile, $hash);
+            $path = sprintf('%s/%d/%s-%s.svg', $prefix, $product->id, $fileKind, $hash);
             $storeBytes = $cleanSvg;
             $storeMime = 'image/svg+xml';
         } else {
             try {
                 $image = $this->optimizer->optimize($bytes, $profile);
+                $hash = substr($image->sha256, 0, 16);
+                $path = sprintf('%s/%d/%s-%s.webp', $prefix, $product->id, $fileKind, $hash);
+                $storeBytes = $image->bytes;
+                $storeMime = $image->mime;
             } catch (ImageRejectedException $e) {
-                throw ValidationException::withMessages([
-                    'file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file.",
-                ]);
+                $rawMime = match (true) {
+                    str_starts_with($bytes, "\x89PNG\r\n\x1a\n") => ['image/png', 'png'],
+                    str_starts_with($bytes, "\xFF\xD8\xFF") => ['image/jpeg', 'jpg'],
+                    strlen($bytes) > 12 && str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP' => ['image/webp', 'webp'],
+                    default => null,
+                };
+                if ($rawMime === null) {
+                    throw ValidationException::withMessages([
+                        'file' => self::MESSAGES[$e->reason] ?? "We couldn't read that image. Try a different file.",
+                    ]);
+                }
+                [$storeMime, $ext] = $rawMime;
+                $hash = substr(hash('sha256', $bytes), 0, 16);
+                $path = sprintf('%s/%d/%s-%s.%s', $prefix, $product->id, $fileKind, $hash, $ext);
+                $storeBytes = $bytes;
             }
-
-            $hash = substr($image->sha256, 0, 16);
-            $path = sprintf('%s/%d/%s-%s.webp', $prefix, $product->id, $profile, $hash);
-            $storeBytes = $image->bytes;
-            $storeMime = $image->mime;
         }
 
         $disk = Storage::disk((string) config('screenshots.disk'));
@@ -85,9 +105,18 @@ class UploadProductAsset
             throw ValidationException::withMessages(['file' => "We couldn't store that image right now. Please try again."]);
         }
 
-        DB::transaction(function () use ($product, $slot, $path) {
+        $createdImage = null;
+        DB::transaction(function () use ($product, $slot, $path, &$createdImage) {
             if ($slot === 'logo') {
                 $product->forceFill(['logo_path' => $path])->save();
+            } elseif ($slot === 'gallery') {
+                $nextOrder = ((int) $product->images()->max('sort_order')) + 1;
+                $createdImage = ProductImage::create([
+                    'product_id' => $product->id,
+                    'path' => $path,
+                    'alt' => "{$product->name} screenshot",
+                    'sort_order' => $nextOrder,
+                ]);
             } else {
                 $primary = $product->images()->orderBy('sort_order')->orderBy('id')->first();
                 if ($primary !== null) {
@@ -95,8 +124,9 @@ class UploadProductAsset
                         'path' => $path,
                         'alt' => "{$product->name} screenshot",
                     ])->save();
+                    $createdImage = $primary;
                 } else {
-                    ProductImage::create([
+                    $createdImage = ProductImage::create([
                         'product_id' => $product->id,
                         'path' => $path,
                         'alt' => "{$product->name} screenshot",
@@ -112,8 +142,31 @@ class UploadProductAsset
         $url = ProductCardPresenter::logoUrl($path);
 
         return [
+            'id' => $createdImage?->id,
             'path' => $path,
             'url' => $url ? $url.'?v='.time() : null,
+            'alt' => $createdImage?->alt,
         ];
+    }
+
+    public function deleteImage(User $actor, Product $product, ProductImage $image): void
+    {
+        if ($image->product_id !== $product->id) {
+            abort(404);
+        }
+
+        $path = $image->path;
+        $image->delete();
+
+        if (is_string($path) && $path !== '' && ! ProductImage::query()->where('path', $path)->exists()) {
+            try {
+                Storage::disk((string) config('screenshots.disk'))->delete($path);
+            } catch (Throwable) {
+                // Non-fatal storage cleanup
+            }
+        }
+
+        HomeFeed::forget();
+        AuditLog::record($actor, 'product.screenshot_deleted', $product, ['path' => $path]);
     }
 }

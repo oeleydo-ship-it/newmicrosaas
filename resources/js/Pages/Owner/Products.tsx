@@ -22,6 +22,7 @@ interface OwnedProduct {
     status: string;
     logo_url?: string | null;
     screenshot_url?: string | null;
+    images?: { id: number; url: string | null; alt?: string | null }[];
     pending_edits: { id: number; proposed_changes: Record<string, string>; created_at: string }[];
 }
 
@@ -71,6 +72,9 @@ function ProductEditor({ product, options }: { product: OwnedProduct; options: P
                 screenshotUrl={product.screenshot_url ?? null}
                 logoUploadUrl={`/owner/products/${product.id}/assets/logo`}
                 screenshotUploadUrl={`/owner/products/${product.id}/assets/screenshot`}
+                images={product.images ?? []}
+                galleryUploadUrl={`/owner/products/${product.id}/assets/gallery`}
+                deleteImageBaseUrl={`/owner/products/${product.id}/images`}
             />
 
             <form onSubmit={submit} className="space-y-4">
