@@ -226,10 +226,23 @@ class BlogController extends Controller
         } else {
             try {
                 $opt = $optimizer->optimize($bytes, 'screenshot');
-                $outBytes = $opt['bytes'];
+                $outBytes = $opt->bytes;
                 $outExt = 'webp';
             } catch (\Throwable) {
-                return response()->json(['message' => 'Image could not be processed. Try a PNG, JPEG, WebP, or SVG file.'], 422);
+                // Fallback if WebP encoder is unavailable on host PHP: validate raster image & store original format.
+                $info = @getimagesizefromstring($bytes);
+                $detectedMime = is_array($info) ? strtolower((string) ($info['mime'] ?? '')) : '';
+                $outExt = match ($detectedMime) {
+                    'image/png' => 'png',
+                    'image/jpeg' => 'jpg',
+                    'image/webp' => 'webp',
+                    'image/gif' => 'gif',
+                    default => null,
+                };
+                if ($outExt === null) {
+                    return response()->json(['message' => 'Image could not be processed. Try a PNG, JPEG, WebP, GIF, or SVG file.'], 422);
+                }
+                $outBytes = $bytes;
             }
         }
 

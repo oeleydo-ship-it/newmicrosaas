@@ -206,6 +206,23 @@ it('uploads and streams blog cover/inline images (PNG and sanitized SVG)', funct
     expect($stream->headers->get('Content-Type'))->toContain('image/svg+xml');
     expect($stream->headers->get('Content-Security-Policy'))->toContain('sandbox');
 
+    // Also test raster PNG upload & streaming
+    $im = imagecreatetruecolor(200, 120);
+    imagefilledrectangle($im, 0, 0, 200, 120, imagecolorallocate($im, 241, 90, 41));
+    ob_start();
+    imagepng($im);
+    $pngBytes = (string) ob_get_clean();
+    imagedestroy($im);
+
+    $pngFile = \Illuminate\Http\UploadedFile::fake()->createWithContent('cover.png', $pngBytes);
+    $pngUpload = $this->actingAs($admin)
+        ->postJson('/admin/blog/upload-image', ['file' => $pngFile])
+        ->assertOk()
+        ->assertJsonStructure(['url', 'message']);
+    $pngUrl = (string) $pngUpload->json('url');
+    expect($pngUrl)->toStartWith('/media/blog/img-');
+    $this->get($pngUrl)->assertOk();
+
     // Can save a blog post with rich text HTML + uploaded /media/blog/... cover image, stripping scripts/XSS
     $this->actingAs($admin)
         ->post('/admin/blog', [
