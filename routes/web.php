@@ -124,7 +124,11 @@ Route::get('/forum/t/{topic}', [ForumController::class, 'index'])->name('forum.t
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/forum/create', [ForumController::class, 'create'])->name('forum.create');
     Route::post('/forum', [ForumController::class, 'store'])->middleware('throttle:review-create')->name('forum.store');
+    Route::get('/forum/{slug}/edit', [ForumController::class, 'edit'])->name('forum.edit');
+    Route::put('/forum/{slug}', [ForumController::class, 'update'])->middleware('throttle:review')->name('forum.update');
+    Route::post('/forum/{slug}/flag', [ForumController::class, 'flagPost'])->middleware('throttle:review')->name('forum.flag');
     Route::post('/forum/{slug}/comments', [ForumController::class, 'storeComment'])->middleware('throttle:review')->name('forum.comments.store');
+    Route::post('/forum/comments/{comment}/flag', [ForumController::class, 'flagComment'])->middleware('throttle:review')->name('forum.comments.flag');
     Route::delete('/forum/{slug}', [ForumController::class, 'destroyPost'])->name('forum.destroy');
     Route::delete('/forum/comments/{comment}', [ForumController::class, 'destroyComment'])->name('forum.comments.destroy');
 });
@@ -311,6 +315,14 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/blog/{post}/edit', [Admin\BlogController::class, 'edit'])->name('blog.edit');
     Route::put('/blog/{post}', [Admin\BlogController::class, 'update'])->name('blog.update');
     Route::delete('/blog/{post}', [Admin\BlogController::class, 'destroy'])->name('blog.destroy');
+
+    // Admin Forum Management (Categories, Spam Flags & Forum Settings)
+    Route::get('/forum', [Admin\ForumController::class, 'index'])->name('forum.index');
+    Route::post('/forum/topics', [Admin\ForumController::class, 'storeTopic'])->name('forum.topics.store');
+    Route::put('/forum/topics/{topic}', [Admin\ForumController::class, 'updateTopic'])->name('forum.topics.update');
+    Route::delete('/forum/topics/{topic}', [Admin\ForumController::class, 'destroyTopic'])->name('forum.topics.destroy');
+    Route::post('/forum/flags/{flag}/resolve', [Admin\ForumController::class, 'resolveFlag'])->name('forum.flags.resolve');
+    Route::put('/forum/settings', [Admin\ForumController::class, 'updateSettings'])->name('forum.settings.update');
 });
 
 // Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).

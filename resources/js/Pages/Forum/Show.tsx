@@ -9,8 +9,10 @@ import {
     ArrowBigUp,
     ArrowLeft,
     ExternalLink,
+    Flag,
     Lock,
     MessageSquare,
+    Pencil,
     Pin,
     Reply,
     Trash2,
@@ -47,24 +49,30 @@ interface PostDetail {
     author: string;
     author_username: string | null;
     product: { name: string; slug: string } | null;
+    can_edit?: boolean;
     can_delete: boolean;
     can_moderate: boolean;
+    viewer_flagged?: boolean;
 }
 
 interface Props {
     post: PostDetail;
     comments: ForumCommentNode[];
+    allow_comments?: boolean;
+    flag_reasons?: Record<string, string>;
 }
 
 function CommentItem({
     comment,
     postSlug,
     isLocked,
+    allowComments,
     canModerate,
 }: {
     comment: ForumCommentNode;
     postSlug: string;
     isLocked: boolean;
+    allowComments: boolean;
     canModerate: boolean;
 }) {
     const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
@@ -72,6 +80,7 @@ function CommentItem({
     const [vote, setVote] = useState(comment.viewer_vote);
     const [busy, setBusy] = useState(false);
     const [replying, setReplying] = useState(false);
+    const [flagged, setFlagged] = useState(false);
 
     const replyForm = useForm({
         body: '',
@@ -110,6 +119,21 @@ function CommentItem({
 
     const deleteComment = () => {
         router.delete(`/forum/comments/${comment.id}`, { preserveScroll: true });
+    };
+
+    const flagComment = () => {
+        if (!auth?.user) {
+            router.visit('/login');
+            return;
+        }
+        router.post(
+            `/forum/comments/${comment.id}/flag`,
+            { reason: 'spam' },
+            {
+                preserveScroll: true,
+                onSuccess: () => setFlagged(true),
+            },
+        );
     };
 
     return (
@@ -157,7 +181,7 @@ function CommentItem({
                     </button>
                 </div>
 
-                {(!isLocked || canModerate) && Boolean(auth?.user) && (
+                {((!isLocked && allowComments) || canModerate) && Boolean(auth?.user) && (
                     <button
                         type="button"
                         onClick={() => setReplying((v) => !v)}
@@ -165,6 +189,18 @@ function CommentItem({
                     >
                         <Reply className="h-3.5 w-3.5" aria-hidden="true" />
                         Reply
+                    </button>
+                )}
+
+                {Boolean(auth?.user) && (
+                    <button
+                        type="button"
+                        onClick={flagComment}
+                        disabled={flagged}
+                        className="inline-flex items-center gap-1 font-medium hover:text-destructive disabled:opacity-60"
+                    >
+                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                        {flagged ? 'Reported' : 'Report spam'}
                     </button>
                 )}
 
@@ -209,6 +245,7 @@ function CommentItem({
                             comment={reply}
                             postSlug={postSlug}
                             isLocked={isLocked}
+                            allowComments={allowComments}
                             canModerate={canModerate}
                         />
                     ))}
@@ -218,13 +255,30 @@ function CommentItem({
     );
 }
 
-export default function ForumShow({ post, comments }: Props) {
+export default function ForumShow({
+    post,
+    comments,
+    allow_comments = true,
+    flag_reasons = {
+        spam: 'Spam / scam',
+        self_promotion: 'Excessive self-promotion',
+        harassment: 'Harassment or abuse',
+        off_topic: 'Off-topic',
+        other: 'Other',
+    },
+}: Props) {
     const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
     const [score, setScore] = useState(post.score);
     const [vote, setVote] = useState(post.viewer_vote);
     const [busy, setBusy] = useState(false);
+    const [showFlagForm, setShowFlagForm] = useState(false);
+    const [postFlagged, setPostFlagged] = useState(Boolean(post.viewer_flagged));
 
     const commentForm = useForm({ body: '' });
+    const flagForm = useForm({
+        reason: 'spam',
+        details: '',
+    });
 
     const castPostVote = async (next: 1 | -1) => {
         if (!auth?.user) {
@@ -248,6 +302,18 @@ export default function ForumShow({ post, comments }: Props) {
         commentForm.post(`/forum/${post.slug}/comments`, {
             preserveScroll: true,
             onSuccess: () => commentForm.reset('body'),
+        });
+    };
+
+    const submitFlag = (e: FormEvent) => {
+        e.preventDefault();
+        flagForm.post(`/forum/${post.slug}/flag`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setPostFlagged(true);
+                setShowFlagForm(false);
+                flagForm.reset('details');
+            },
         });
     };
 
@@ -376,6 +442,27 @@ export default function ForumShow({ post, comments }: Props) {
                                         </Button>
                                     </>
                                 )}
+                                {post.can_edit && (
+                                    <Link
+                                        href={`/forum/${post.slug}/edit`}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Edit
+                                    </Link>
+                                )}
+                                {Boolean(auth?.user) && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={postFlagged}
+                                        onClick={() => setShowFlagForm((v) => !v)}
+                                    >
+                                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                                        {postFlagged ? 'Reported' : 'Report'}
+                                    </Button>
+                                )}
                                 {post.can_delete && (
                                     <Button
                                         type="button"
@@ -389,6 +476,54 @@ export default function ForumShow({ post, comments }: Props) {
                                 )}
                             </div>
                         </div>
+
+                        {showFlagForm && !postFlagged && (
+                            <form
+                                onSubmit={submitFlag}
+                                className="mt-4 space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3.5"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-xs font-semibold text-foreground">
+                                        Report this post to moderators
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowFlagForm(false)}
+                                        className="text-xs text-muted-foreground hover:text-foreground"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    <select
+                                        value={flagForm.data.reason}
+                                        onChange={(e) => flagForm.setData('reason', e.target.value)}
+                                        className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                                    >
+                                        {Object.entries(flag_reasons).map(([key, label]) => (
+                                            <option key={key} value={key}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        type="text"
+                                        placeholder="Optional details (e.g. spam link)"
+                                        value={flagForm.data.details}
+                                        onChange={(e) => flagForm.setData('details', e.target.value)}
+                                        className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                                    />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Button type="submit" size="sm" disabled={flagForm.processing}>
+                                        Submit report
+                                    </Button>
+                                    <span className="text-[11px] text-muted-foreground">
+                                        Posts with multiple spam flags are automatically hidden for review.
+                                    </span>
+                                </div>
+                            </form>
+                        )}
                     </div>
                 </Card>
 
@@ -398,6 +533,11 @@ export default function ForumShow({ post, comments }: Props) {
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Lock className="h-4 w-4" aria-hidden="true" />
                             This discussion has been locked by a moderator. New comments are disabled.
+                        </p>
+                    ) : !allow_comments && !post.can_moderate ? (
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Lock className="h-4 w-4" aria-hidden="true" />
+                            New forum comments are currently disabled by site administrators.
                         </p>
                     ) : auth?.user ? (
                         <form onSubmit={submitComment} className="space-y-3">
@@ -439,6 +579,7 @@ export default function ForumShow({ post, comments }: Props) {
                                 comment={comment}
                                 postSlug={post.slug}
                                 isLocked={post.is_locked}
+                                allowComments={allow_comments}
                                 canModerate={post.can_moderate}
                             />
                         ))

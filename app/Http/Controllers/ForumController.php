@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Admin\Services\Settings;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Forum\Actions\VoteForumComment;
 use App\Domain\Forum\Actions\VoteForumPost;
 use App\Domain\Forum\Models\ForumComment;
 use App\Domain\Forum\Models\ForumCommentVote;
+use App\Domain\Forum\Models\ForumFlag;
 use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
 use App\Domain\Forum\Models\ForumVote;
@@ -30,6 +32,8 @@ class ForumController extends Controller
 {
     public function index(Request $request, ?string $topicSlug = null): Response
     {
+        $this->ensureForumEnabled($request);
+
         $topics = Cache::remember('forum:topics:v1', 60, function () {
             return ForumTopic::query()
                 ->withCount(['posts' => fn ($q) => $q->whereNull('hidden_at')])
@@ -182,6 +186,12 @@ class ForumController extends Controller
 
     public function create(Request $request): Response
     {
+        $this->ensureForumEnabled($request);
+        $settings = app(Settings::class);
+        if (! filter_var($settings->get('forum_allow_posts', true), FILTER_VALIDATE_BOOLEAN) && ! $request->user()->hasAnyRole(['admin', 'super_admin'])) {
+            abort(403, 'New forum posts are currently paused by an administrator.');
+        }
+
         $topics = ForumTopic::query()
             ->orderBy('sort_order')
             ->orderBy('name')
@@ -205,6 +215,13 @@ class ForumController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->ensureForumEnabled($request);
+        $settings = app(Settings::class);
+        $isAdmin = $request->user()->hasAnyRole(['admin', 'super_admin']);
+        if (! $isAdmin && ! filter_var($settings->get('forum_allow_posts', true), FILTER_VALIDATE_BOOLEAN)) {
+            abort(403, 'New forum posts are currently paused by an administrator.');
+        }
+
         $validated = $request->validate([
             'topic_id' => ['required', 'integer', 'exists:forum_topics,id'],
             'title' => ['required', 'string', 'min:4', 'max:180'],
@@ -218,6 +235,14 @@ class ForumController extends Controller
                 Rule::exists('products', 'id')->where('status', ProductStatus::Published->value),
             ],
         ]);
+
+        if (! $isAdmin && ! empty($validated['link_url']) && ! filter_var($settings->get('forum_allow_external_links', true), FILTER_VALIDATE_BOOLEAN)) {
+            return back()->withErrors(['link_url' => 'External links in forum posts are disabled by the administrator.'])->withInput();
+        }
+
+        if (! $isAdmin && ($blocked = $this->findBlockedKeyword($validated['title'].' '.$validated['body'], $settings)) !== null) {
+            return back()->withErrors(['body' => 'Your post triggered the community spam filter. Please revise and try again.'])->withInput();
+        }
 
         $baseSlug = Str::slug($validated['title']) ?: 'post';
         $slug = Str::limit($baseSlug, 180, '').'-'.Str::lower(Str::random(6));
@@ -311,6 +336,12 @@ class ForumController extends Controller
             return $nodes;
         };
 
+        $viewerFlagged = $viewer !== null && ForumFlag::query()
+            ->where('flaggable_type', 'post')
+            ->where('flaggable_id', $post->id)
+            ->where('user_id', $viewer->id)
+            ->exists();
+
         return Inertia::render('Forum/Show', [
             'post' => [
                 'id' => $post->id,
@@ -323,16 +354,137 @@ class ForumController extends Controller
                 'is_pinned' => (bool) $post->is_pinned,
                 'is_locked' => (bool) $post->is_locked,
                 'viewer_vote' => $viewerPostVote,
+                'viewer_flagged' => $viewerFlagged,
                 'created_at' => $post->created_at?->toIso8601String(),
                 'topic' => $post->topic ? ['name' => $post->topic->name, 'slug' => $post->topic->slug] : null,
                 'author' => $this->authorName($post->author),
                 'author_username' => $post->author?->profile?->username,
                 'product' => $post->product ? ['name' => $post->product->name, 'slug' => $post->product->slug] : null,
+                'can_edit' => $viewer !== null && ($isModerator || $post->user_id === $viewer->id),
                 'can_delete' => $viewer !== null && ($isModerator || $post->user_id === $viewer->id),
                 'can_moderate' => $isModerator,
             ],
             'comments' => $buildTree(0),
+            'allow_comments' => filter_var(app(Settings::class)->get('forum_allow_comments', true), FILTER_VALIDATE_BOOLEAN),
+            'flag_reasons' => ForumFlag::REASONS,
         ]);
+    }
+
+    public function edit(Request $request, string $slug): Response
+    {
+        $post = ForumPost::query()->where('slug', $slug)->whereNull('hidden_at')->firstOrFail();
+        $user = $request->user();
+        abort_unless($user->hasAnyRole(['moderator', 'admin', 'super_admin']) || $post->user_id === $user->id, 403);
+
+        $topics = ForumTopic::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name', 'slug', 'description'])->all();
+
+        return Inertia::render('Forum/Edit', [
+            'post' => [
+                'id' => $post->id,
+                'slug' => $post->slug,
+                'topic_id' => $post->topic_id,
+                'title' => $post->title,
+                'body' => $post->body,
+                'link_url' => $post->link_url ?? '',
+                'status_badges' => array_values(array_filter((array) ($post->status_badges ?? []))),
+            ],
+            'topics' => $topics,
+        ]);
+    }
+
+    public function update(Request $request, string $slug): RedirectResponse
+    {
+        $post = ForumPost::query()->where('slug', $slug)->whereNull('hidden_at')->firstOrFail();
+        $user = $request->user();
+        $isAdmin = $user->hasAnyRole(['admin', 'super_admin']);
+        abort_unless($user->hasAnyRole(['moderator', 'admin', 'super_admin']) || $post->user_id === $user->id, 403);
+
+        $validated = $request->validate([
+            'topic_id' => ['required', 'integer', 'exists:forum_topics,id'],
+            'title' => ['required', 'string', 'min:4', 'max:180'],
+            'body' => ['required', 'string', 'min:10', 'max:10000'],
+            'link_url' => ['nullable', 'url:http,https', 'max:255'],
+            'status_badges' => ['sometimes', 'array', 'max:4'],
+            'status_badges.*' => ['string', Rule::in(\App\Domain\Catalog\Support\FounderBadges::keys())],
+        ]);
+
+        $settings = app(Settings::class);
+        if (! $isAdmin && ($this->findBlockedKeyword($validated['title'].' '.$validated['body'], $settings) !== null)) {
+            return back()->withErrors(['body' => 'Your edit triggered the community spam filter.'])->withInput();
+        }
+
+        $post->update([
+            'topic_id' => (int) $validated['topic_id'],
+            'title' => trim($validated['title']),
+            'body' => trim($validated['body']),
+            'link_url' => ! empty($validated['link_url']) ? trim($validated['link_url']) : null,
+            'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($validated['status_badges'] ?? [])),
+        ]);
+
+        $this->flushForumCache($post->topic?->slug);
+
+        return redirect()->route('forum.show', $post->slug)
+            ->with('toast', ['id' => Str::random(8), 'message' => 'Forum post updated.', 'variant' => 'success']);
+    }
+
+    public function flagPost(Request $request, string $slug): RedirectResponse
+    {
+        $post = ForumPost::query()->where('slug', $slug)->whereNull('hidden_at')->firstOrFail();
+        $validated = $request->validate([
+            'reason' => ['required', 'string', Rule::in(array_keys(ForumFlag::REASONS))],
+            'details' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        ForumFlag::query()->updateOrCreate(
+            ['flaggable_type' => 'post', 'flaggable_id' => $post->id, 'user_id' => $request->user()->id],
+            ['reason' => $validated['reason'], 'details' => trim((string) ($validated['details'] ?? '')) ?: null, 'status' => 'open']
+        );
+
+        $threshold = (int) app(Settings::class)->get('forum_auto_hide_flags_threshold', 3);
+        if ($threshold > 0) {
+            $openCount = ForumFlag::query()
+                ->where('flaggable_type', 'post')
+                ->where('flaggable_id', $post->id)
+                ->where('status', 'open')
+                ->count();
+            if ($openCount >= $threshold) {
+                $post->forceFill(['hidden_at' => now()])->save();
+                $this->flushForumCache($post->topic?->slug);
+
+                return redirect()->route('forum.index')
+                    ->with('toast', ['id' => Str::random(8), 'message' => 'Post flagged as spam and automatically hidden pending moderator review.', 'variant' => 'success']);
+            }
+        }
+
+        return back()->with('toast', ['id' => Str::random(8), 'message' => 'Report submitted. Moderators will review this post.', 'variant' => 'success']);
+    }
+
+    public function flagComment(Request $request, ForumComment $comment): RedirectResponse
+    {
+        abort_if($comment->hidden_at !== null, 404);
+        $validated = $request->validate([
+            'reason' => ['required', 'string', Rule::in(array_keys(ForumFlag::REASONS))],
+            'details' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        ForumFlag::query()->updateOrCreate(
+            ['flaggable_type' => 'comment', 'flaggable_id' => $comment->id, 'user_id' => $request->user()->id],
+            ['reason' => $validated['reason'], 'details' => trim((string) ($validated['details'] ?? '')) ?: null, 'status' => 'open']
+        );
+
+        $threshold = (int) app(Settings::class)->get('forum_auto_hide_flags_threshold', 3);
+        if ($threshold > 0) {
+            $openCount = ForumFlag::query()
+                ->where('flaggable_type', 'comment')
+                ->where('flaggable_id', $comment->id)
+                ->where('status', 'open')
+                ->count();
+            if ($openCount >= $threshold) {
+                $comment->forceFill(['hidden_at' => now()])->save();
+            }
+        }
+
+        return back()->with('toast', ['id' => Str::random(8), 'message' => 'Comment reported to moderators.', 'variant' => 'success']);
     }
 
     public function votePost(Request $request, string $slug, VoteForumPost $voteAction): JsonResponse
@@ -350,6 +502,13 @@ class ForumController extends Controller
 
     public function storeComment(Request $request, string $slug): RedirectResponse
     {
+        $this->ensureForumEnabled($request);
+        $settings = app(Settings::class);
+        $isAdmin = $request->user()->hasAnyRole(['admin', 'super_admin']);
+        if (! $isAdmin && ! filter_var($settings->get('forum_allow_comments', true), FILTER_VALIDATE_BOOLEAN)) {
+            abort(403, 'Forum comments are currently paused by an administrator.');
+        }
+
         $post = ForumPost::query()->where('slug', $slug)->whereNull('hidden_at')->firstOrFail();
 
         if ($post->is_locked && ! $request->user()->hasAnyRole(['moderator', 'admin', 'super_admin'])) {
@@ -360,6 +519,10 @@ class ForumController extends Controller
             'body' => ['required', 'string', 'min:2', 'max:4000'],
             'parent_id' => ['nullable', 'integer'],
         ]);
+
+        if (! $isAdmin && $this->findBlockedKeyword($validated['body'], $settings) !== null) {
+            return back()->withErrors(['body' => 'Your comment triggered the community spam filter.'])->withInput();
+        }
 
         $parentId = null;
         if (! empty($validated['parent_id'])) {
@@ -467,6 +630,29 @@ class ForumController extends Controller
             'message' => $post->is_locked ? 'Post locked.' : 'Post unlocked.',
             'variant' => 'success',
         ]);
+    }
+
+    private function ensureForumEnabled(Request $request): void
+    {
+        $enabled = filter_var(app(Settings::class)->get('forum_enabled', true), FILTER_VALIDATE_BOOLEAN);
+        if (! $enabled && ! $request->user()?->hasAnyRole(['admin', 'super_admin'])) {
+            abort(404, 'The community forum is currently disabled.');
+        }
+    }
+
+    private function findBlockedKeyword(string $text, Settings $settings): ?string
+    {
+        $raw = (string) $settings->get('forum_blocked_keywords', '');
+        $keywords = array_filter(array_map('trim', preg_split('/[\r\n,]+/', $raw) ?: []));
+        $haystack = mb_strtolower($text);
+
+        foreach ($keywords as $kw) {
+            if ($kw !== '' && str_contains($haystack, mb_strtolower($kw))) {
+                return $kw;
+            }
+        }
+
+        return null;
     }
 
     private function flushForumCache(?string $topicSlug = null): void
