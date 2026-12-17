@@ -102,11 +102,13 @@ export default function Show({ post, related }: Props) {
                     {post.excerpt && <p className="mt-3 text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>}
 
                     {post.cover_image_url && (
-                        <img
-                            src={post.cover_image_url}
-                            alt={post.title}
-                            className="mt-6 max-h-[420px] w-full rounded-xl border border-border object-cover"
-                        />
+                        <div className="mt-6 overflow-hidden rounded-xl border border-border bg-muted/30">
+                            <img
+                                src={post.cover_image_url}
+                                alt={post.title}
+                                className="mx-auto max-h-[520px] w-full object-contain"
+                            />
+                        </div>
                     )}
                 </header>
 

@@ -130,11 +130,13 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                 </div>
                                 {featured.cover_image_url && (
                                     <div className="lg:col-span-5">
-                                        <img
-                                            src={featured.cover_image_url}
-                                            alt={featured.title}
-                                            className="h-56 w-full rounded-lg border border-border object-cover"
-                                        />
+                                        <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-border bg-muted/30">
+                                            <img
+                                                src={featured.cover_image_url}
+                                                alt={featured.title}
+                                                className="h-full w-full object-contain"
+                                            />
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -154,11 +156,13 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                             <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
                                 <Card className="flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md">
                                     {post.cover_image_url && (
-                                        <img
-                                            src={post.cover_image_url}
-                                            alt={post.title}
-                                            className="h-44 w-full border-b border-border object-cover"
-                                        />
+                                        <div className="aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted/30">
+                                            <img
+                                                src={post.cover_image_url}
+                                                alt={post.title}
+                                                className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+                                            />
+                                        </div>
                                     )}
                                     <div className="flex flex-1 flex-col p-5">
                                         <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
