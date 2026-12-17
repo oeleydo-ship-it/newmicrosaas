@@ -142,7 +142,7 @@ export default function ForumIndex({ topics, active_topic, sort, q, badge = '', 
         <PublicLayout>
             <Head title={active_topic ? `${active_topic.name} — Community Forum` : 'Community Forum'} />
 
-            <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight">

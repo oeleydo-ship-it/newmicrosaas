@@ -285,7 +285,7 @@ export default function Show({ launch, product, comments, timezone }: Props) {
     return (
         <PublicLayout>
             <Head title={`${product.name} Launch (${launch.launch_date})`} />
-            <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <AdminFlash />
                 <div className="mb-4 text-sm text-muted-foreground">
                     <Link href="/launches" className="hover:underline">

@@ -18,7 +18,7 @@ export default function Show({
     return (
         <PublicLayout>
             <Head title={`${category.name} products`} />
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <h1 className="text-3xl font-semibold tracking-tight">{category.name}</h1>
                 {category.description && <p className="mt-2 max-w-2xl text-muted-foreground">{category.description}</p>}
                 <div className="mt-6">

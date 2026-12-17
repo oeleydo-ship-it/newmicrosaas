@@ -17,7 +17,7 @@ export default function Index(props: {
     return (
         <PublicLayout>
             <Head title="Browse AI and SaaS products" />
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <h1 className="mb-6 text-3xl font-semibold tracking-tight">Browse products</h1>
                 <SponsoredSlot items={props.sponsored} className="mb-6" />
                 <ProductListing {...props} action="/products" />

@@ -10,7 +10,7 @@ export default function Index({ categories, seo }: { categories: CategoryCardDat
             <Head title="Categories">
                 <link rel="canonical" href={seo.canonical} />
             </Head>
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <h1 className="mb-6 text-3xl font-semibold tracking-tight">Categories</h1>
                 {categories.length === 0 ? (
                     <EmptyState icon={<Folder className="h-6 w-6" aria-hidden="true" />} title="No categories yet" description="Categories will appear here soon." />

@@ -31,7 +31,7 @@ export default function Alternatives({ product, alternatives, seo }: Props) {
             <Head title={`Best ${product.name} Alternatives`}>
                 <link rel="canonical" href={seo.canonical} />
             </Head>
-            <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <div className="mb-4 text-sm text-muted-foreground">
                     <Link href="/alternatives" className="hover:underline">
                         Alternatives
