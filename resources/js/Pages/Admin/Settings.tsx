@@ -59,6 +59,8 @@ interface Props {
         ai_temperature: number;
         ai_enrichment_instructions: string;
         screenshot_enabled: boolean;
+        screenshot_provider?: string;
+        screenshot_api_key_set?: boolean;
         screenshot_service_url: string;
         screenshot_service_token_set: boolean;
     };
@@ -180,6 +182,8 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
         ai_temperature: ai?.ai_temperature ?? 0.2,
         ai_enrichment_instructions: ai?.ai_enrichment_instructions ?? '',
         screenshot_enabled: ai?.screenshot_enabled ?? true,
+        screenshot_provider: ai?.screenshot_provider ?? 'auto',
+        screenshot_api_key: '',
         screenshot_service_url: ai?.screenshot_service_url ?? 'http://screenshot-service:3000',
         screenshot_service_token: '',
     });
@@ -249,6 +253,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
             preserveScroll: true,
             onSuccess: () => {
                 aiForm.setData('openai_api_key', '');
+                aiForm.setData('screenshot_api_key', '');
                 aiForm.setData('screenshot_service_token', '');
             },
         });
@@ -655,10 +660,49 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                             </div>
 
                             <div className="border-t border-border pt-5">
-                                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                                     <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
                                     Automatic Website Screenshot Capture
                                 </h3>
+                                <p className="mb-4 text-xs text-muted-foreground">
+                                    Choose <strong>Auto (Free)</strong> for zero-key capture (Microlink → Thum.io → WordPress mShots → OG Image), or select <strong>ApiFlash</strong> / <strong>ScreenshotOne</strong> / <strong>Microlink Pro</strong> with an API key for guaranteed production capture.
+                                </p>
+
+                                <div className="mb-4 grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <Label htmlFor="screenshot_provider">Screenshot Provider</Label>
+                                        <select
+                                            id="screenshot_provider"
+                                            disabled={!is_super_admin}
+                                            value={aiForm.data.screenshot_provider}
+                                            onChange={(e) => aiForm.setData('screenshot_provider', e.target.value)}
+                                            className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+                                        >
+                                            <option value="auto">Auto Free (Playwright → Microlink → Thum.io → mShots)</option>
+                                            <option value="apiflash">ApiFlash.com API (100 free/mo — recommended for VPS)</option>
+                                            <option value="screenshotone">ScreenshotOne.com API (100 free/mo)</option>
+                                            <option value="microlink">Microlink.io API (optional Pro key)</option>
+                                            <option value="playwright">Self-Hosted Playwright Service Only</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="screenshot_api_key">
+                                            Screenshot API Key{' '}
+                                            {ai?.screenshot_api_key_set && (
+                                                <Badge variant="default" className="ml-1">Configured</Badge>
+                                            )}
+                                        </Label>
+                                        <Input
+                                            id="screenshot_api_key"
+                                            type="password"
+                                            autoComplete="new-password"
+                                            disabled={!is_super_admin}
+                                            placeholder={ai?.screenshot_api_key_set ? '•••••••• (leave blank to keep)' : 'ApiFlash / ScreenshotOne / Microlink key'}
+                                            value={aiForm.data.screenshot_api_key}
+                                            onChange={(e) => aiForm.setData('screenshot_api_key', e.target.value)}
+                                        />
+                                    </div>
+                                </div>
 
                                 <label className="mb-4 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
                                     <input
@@ -668,13 +712,13 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                         onChange={(e) => aiForm.setData('screenshot_enabled', e.target.checked)}
                                     />
                                     <span className="text-sm font-medium">
-                                        Capture live Playwright screenshots automatically during website submission
+                                        Also enable self-hosted Playwright sidecar (Docker only)
                                     </span>
                                 </label>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <Label htmlFor="screenshot_service_url">Screenshot Service URL</Label>
+                                        <Label htmlFor="screenshot_service_url">Self-Hosted Playwright URL (optional)</Label>
                                         <Input
                                             id="screenshot_service_url"
                                             type="url"
@@ -686,7 +730,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                     </div>
                                     <div>
                                         <Label htmlFor="screenshot_service_token">
-                                            Screenshot Service Token{' '}
+                                            Playwright Service Token{' '}
                                             {ai?.screenshot_service_token_set && (
                                                 <Badge variant="default" className="ml-1">Configured</Badge>
                                             )}
@@ -709,14 +753,24 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                                     Save AI &amp; Screenshot configuration
                                 </Button>
                                 {is_super_admin && (
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        onClick={() => router.post('/admin/settings/ai/test', {}, { preserveScroll: true })}
-                                    >
-                                        <Send className="h-4 w-4" aria-hidden="true" />
-                                        Test AI connection
-                                    </Button>
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            onClick={() => router.post('/admin/settings/ai/test', {}, { preserveScroll: true })}
+                                        >
+                                            <Send className="h-4 w-4" aria-hidden="true" />
+                                            Test AI connection
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            onClick={() => router.post('/admin/settings/screenshot/test', { url: 'https://example.com' }, { preserveScroll: true })}
+                                        >
+                                            <Camera className="h-4 w-4" aria-hidden="true" />
+                                            Test Screenshot
+                                        </Button>
+                                    </>
                                 )}
                             </div>
                         </form>

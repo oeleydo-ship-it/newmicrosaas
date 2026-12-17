@@ -79,6 +79,8 @@ class SettingsController extends Controller
                 'ai_temperature' => (float) $settings->get('ai_temperature', (float) config('ai.temperature', 0.2)),
                 'ai_enrichment_instructions' => (string) $settings->get('ai_enrichment_instructions', (string) config('ai.enrichment_instructions', '')),
                 'screenshot_enabled' => (bool) $settings->get('screenshot_enabled', config('screenshots.driver') === 'http'),
+                'screenshot_provider' => (string) $settings->get('screenshot_provider', (string) config('screenshots.provider', 'auto')),
+                'screenshot_api_key_set' => $hasSecret('screenshot_api_key') || trim((string) config('screenshots.api_key', '')) !== '',
                 'screenshot_service_url' => (string) $settings->get('screenshot_service_url', (string) config('screenshots.service_url', 'http://screenshot-service:3000')),
                 'screenshot_service_token_set' => $hasSecret('screenshot_service_token') || trim((string) config('screenshots.token', '')) !== '',
             ],
@@ -159,6 +161,8 @@ class SettingsController extends Controller
             'ai_temperature' => ['sometimes', 'numeric', 'min:0', 'max:1'],
             'ai_enrichment_instructions' => ['sometimes', 'nullable', 'string', 'max:1500'],
             'screenshot_enabled' => ['sometimes', 'boolean'],
+            'screenshot_provider' => ['sometimes', 'string', Rule::in(['auto', 'apiflash', 'screenshotone', 'microlink', 'playwright'])],
+            'screenshot_api_key' => ['sometimes', 'nullable', 'string', 'max:255'],
             'screenshot_service_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],
             'screenshot_service_token' => ['sometimes', 'nullable', 'string', 'max:255'],
 
@@ -199,6 +203,8 @@ class SettingsController extends Controller
             'ai_temperature',
             'ai_enrichment_instructions',
             'screenshot_enabled',
+            'screenshot_provider',
+            'screenshot_api_key',
             'screenshot_service_url',
             'screenshot_service_token',
             'seo_custom_head_scripts',
@@ -225,6 +231,7 @@ class SettingsController extends Controller
             'stripe_secret',
             'stripe_webhook_secret',
             'openai_api_key',
+            'screenshot_api_key',
             'screenshot_service_token',
             'oauth_google_client_secret',
             'oauth_github_client_secret',
@@ -424,6 +431,40 @@ class SettingsController extends Controller
         return back()->with('toast', [
             'id' => uniqid('t', true),
             'message' => 'Sitemap regenerated ('.count($chunks).' XML chunk'.(count($chunks) === 1 ? '' : 's').').',
+            'variant' => 'success',
+        ]);
+    }
+
+    public function testScreenshot(Request $request, Settings $settings, RuntimeConfig $runtimeConfig): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('super_admin'), 403);
+
+        $runtimeConfig->apply($settings);
+
+        $testUrl = trim((string) $request->input('url', 'https://example.com')) ?: 'https://example.com';
+        if (! str_starts_with($testUrl, 'http://') && ! str_starts_with($testUrl, 'https://')) {
+            $testUrl = 'https://'.$testUrl;
+        }
+
+        $capturer = app(\App\Domain\Extraction\Screenshot\ScreenshotCapturer::class);
+        $res = $capturer->capture($testUrl);
+
+        if ($res->images === []) {
+            return back()->with('toast', [
+                'id' => uniqid('t', true),
+                'message' => 'Screenshot test failed ('.($res->error ?? 'unavailable').'). Configure an ApiFlash or ScreenshotOne API key for guaranteed capture.',
+                'variant' => 'error',
+            ]);
+        }
+
+        $kb = round(strlen($res->images['desktop'] ?? '') / 1024, 1);
+        $provider = property_exists($capturer, 'lastProviderUsed') && $capturer->lastProviderUsed
+            ? $capturer->lastProviderUsed
+            : (string) config('screenshots.provider', 'auto');
+
+        return back()->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => "Screenshot captured via {$provider} ({$kb} KB) for {$testUrl}.",
             'variant' => 'success',
         ]);
     }

@@ -146,6 +146,16 @@ class RuntimeConfig
             config(['screenshots.driver' => $enabled ? 'http' : 'null']);
         }
 
+        $provider = $settings->get('screenshot_provider');
+        if (is_string($provider) && in_array($provider, ['auto', 'apiflash', 'screenshotone', 'microlink', 'playwright'], true)) {
+            config(['screenshots.provider' => $provider]);
+        }
+
+        $apiKey = $settings->get('screenshot_api_key');
+        if (is_string($apiKey) && trim($apiKey) !== '') {
+            config(['screenshots.api_key' => trim($apiKey)]);
+        }
+
         $serviceUrl = $settings->get('screenshot_service_url');
         if (is_string($serviceUrl) && trim($serviceUrl) !== '') {
             config(['screenshots.service_url' => trim($serviceUrl)]);

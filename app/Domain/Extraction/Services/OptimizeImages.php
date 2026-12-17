@@ -80,13 +80,21 @@ class OptimizeImages
                 continue;
             }
             $kind = "screenshot_{$viewport}";
+            $main = null;
+            $thumb = null;
             try {
                 $main = $this->optimizer->optimize($raw, 'screenshot');
                 $thumb = $viewport === 'desktop' ? $this->optimizer->thumbnail($raw, 640) : null;
             } catch (ImageRejectedException $e) {
-                $result->skipped[] = ['kind' => $kind, 'url' => null, 'reason' => $e->reason];
+                // Fallback for production servers whose GD lacks WebP support or hits memory limits:
+                // store the verified PNG/JPEG/WebP screenshot bytes directly.
+                $fallback = $this->rawRasterFallback($raw);
+                if ($fallback === null) {
+                    $result->skipped[] = ['kind' => $kind, 'url' => null, 'reason' => $e->reason];
 
-                continue;
+                    continue;
+                }
+                $main = $fallback;
             }
             if (($stored = $this->store($id, "screenshot-{$viewport}", $main)) === null) {
                 $result->skipped[] = ['kind' => $kind, 'url' => null, 'reason' => 'storage_failed'];
@@ -190,7 +198,12 @@ class OptimizeImages
     /** @return array{path: string, width: int, height: int, bytes: int, mime: string}|null */
     private function store(int $submissionId, string $kind, OptimizedImage $image): ?array
     {
-        $path = sprintf('submissions/%d/%s-%s.webp', $submissionId, $kind, substr($image->sha256, 0, 16));
+        $ext = match ($image->mime) {
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            default => 'webp',
+        };
+        $path = sprintf('submissions/%d/%s-%s.%s', $submissionId, $kind, substr($image->sha256, 0, 16), $ext);
         try {
             $ok = Storage::disk((string) config('screenshots.disk'))->put($path, $image->bytes, ['visibility' => 'private', 'mimetype' => $image->mime]);
         } catch (Throwable) {
@@ -198,5 +211,23 @@ class OptimizeImages
         }
 
         return $ok === false ? null : ['path' => $path, 'width' => $image->width, 'height' => $image->height, 'bytes' => $image->size(), 'mime' => $image->mime];
+    }
+
+    private function rawRasterFallback(string $raw): ?OptimizedImage
+    {
+        $mime = match (true) {
+            str_starts_with($raw, "\x89PNG\r\n\x1a\n") => 'image/png',
+            str_starts_with($raw, "\xFF\xD8\xFF") => 'image/jpeg',
+            strlen($raw) > 12 && str_starts_with($raw, 'RIFF') && substr($raw, 8, 4) === 'WEBP' => 'image/webp',
+            default => null,
+        };
+        if ($mime === null) {
+            return null;
+        }
+        $info = @getimagesizefromstring($raw);
+        $w = is_array($info) && ($info[0] ?? 0) > 0 ? (int) $info[0] : 1280;
+        $h = is_array($info) && ($info[1] ?? 0) > 0 ? (int) $info[1] : 800;
+
+        return new OptimizedImage($raw, $w, $h, $mime);
     }
 }

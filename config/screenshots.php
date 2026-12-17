@@ -9,6 +9,8 @@
 */
 return [
     'driver' => env('SCREENSHOT_DRIVER') ?: (env('APP_ENV') === 'testing' ? 'null' : (env('SCREENSHOT_SERVICE_URL') ? 'http' : 'null')),
+    'provider' => env('SCREENSHOT_PROVIDER', 'auto'),
+    'api_key' => env('SCREENSHOT_API_KEY'),
     'service_url' => env('SCREENSHOT_SERVICE_URL'),
     'token' => env('SCREENSHOT_SERVICE_TOKEN'),
 
