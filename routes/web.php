@@ -37,13 +37,27 @@ use Inertia\Inertia;
 Route::get('/', App\Http\Controllers\HomeController::class)->name('home');
 Route::get('/setup', [SetupController::class, 'show'])->name('setup.show');
 Route::post('/setup', [SetupController::class, 'store'])->middleware('throttle:10,1')->name('setup.store');
-Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
-Route::get('/llms.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsTxt'])->name('seo.llms');
+Route::withoutMiddleware([
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    \App\Http\Middleware\HandleInertiaRequests::class,
+    \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+    \App\Http\Middleware\EnsureInstalled::class,
+    \App\Http\Middleware\CheckMaintenanceMode::class,
+])->group(function () {
+    Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
+    Route::get('/llms.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsTxt'])->name('seo.llms');
+    Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
+    Route::get('/sitemap-all.xml', [SitemapController::class, 'all'])->name('seo.sitemap.all');
+    Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
+});
 Route::get('/api/v1/feed.json', [App\Http\Controllers\DiscoveryFeedController::class, 'jsonFeed'])->name('api.feed.json');
 Route::get('/random', [App\Http\Controllers\DiscoveryFeedController::class, 'random'])->name('products.random');
 Route::get('/deals', [App\Http\Controllers\DealsController::class, 'index'])->name('products.deals');
-Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
-Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/discover', [ProductController::class, 'index'])->name('discover');

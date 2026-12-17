@@ -1335,6 +1335,9 @@ export default function Settings({ settings_rows = [], general, mail, payment, a
                             <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
                                 /sitemap.xml <ExternalLink className="h-3 w-3" />
                             </a>
+                            <a href="/sitemap-all.xml" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
+                                /sitemap-all.xml <ExternalLink className="h-3 w-3" />
+                            </a>
                             <a href="/llms.txt" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
                                 /llms.txt <ExternalLink className="h-3 w-3" />
                             </a>

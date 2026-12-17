@@ -44,10 +44,18 @@ class SitemapGenerator implements ShouldQueue
 
         $chunkSize = max(1, min($this->chunkSize, 50000));
         $chunks = [];
+        $allUrls = [];
+        $record = function (string $file, array $urls) use ($disk, &$chunks, &$allUrls): void {
+            $this->writeUrlSet($disk, $file, $urls);
+            $chunks[] = $file;
+            foreach ($urls as $u) {
+                $allUrls[] = $u;
+            }
+        };
 
         // 1. Static core pages.
         $staticUrls = [
-            ['loc' => url('/'), 'lastmod' => now()->toAtomString()],
+            ['loc' => rtrim(url('/'), '/').'/', 'lastmod' => now()->toAtomString()],
             ['loc' => url('/products'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/categories'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/launches'), 'lastmod' => now()->toAtomString()],
@@ -57,8 +65,7 @@ class SitemapGenerator implements ShouldQueue
             ['loc' => url('/blog'), 'lastmod' => now()->toAtomString()],
             ['loc' => url('/forum'), 'lastmod' => now()->toAtomString()],
         ];
-        $this->writeUrlSet($disk, 'static-1.xml', $staticUrls);
-        $chunks[] = 'static-1.xml';
+        $record('static-1.xml', $staticUrls);
 
         // 2. Published products (chunked).
         $pChunk = 0;
@@ -66,7 +73,7 @@ class SitemapGenerator implements ShouldQueue
             ->where('status', ProductStatus::Published->value)
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$pChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$pChunk, $record) {
                 $pChunk++;
                 $file = "products-{$pChunk}.xml";
                 $urls = [];
@@ -76,8 +83,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $p->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 3. Categories (chunked).
@@ -85,7 +91,7 @@ class SitemapGenerator implements ShouldQueue
         Category::query()
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$cChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$cChunk, $record) {
                 $cChunk++;
                 $file = "categories-{$cChunk}.xml";
                 $urls = [];
@@ -95,8 +101,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $c->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 4. Public collections ONLY (never private collections).
@@ -105,7 +110,7 @@ class SitemapGenerator implements ShouldQueue
             ->where('is_public', true)
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$colChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$colChunk, $record) {
                 $colChunk++;
                 $file = "collections-{$colChunk}.xml";
                 $urls = [];
@@ -115,8 +120,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $c->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 5. Published CMS pages (excluding noindex).
@@ -126,7 +130,7 @@ class SitemapGenerator implements ShouldQueue
             ->where('noindex', false)
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$pgChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$pgChunk, $record) {
                 $pgChunk++;
                 $file = "pages-{$pgChunk}.xml";
                 $urls = [];
@@ -136,8 +140,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $pg->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 6. Published Blog posts (excluding noindex).
@@ -147,7 +150,7 @@ class SitemapGenerator implements ShouldQueue
             ->where('noindex', false)
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$bChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$bChunk, $record) {
                 $bChunk++;
                 $file = "blog-{$bChunk}.xml";
                 $urls = [];
@@ -157,8 +160,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $bp->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 7. Public Forum threads (non-hidden).
@@ -167,7 +169,7 @@ class SitemapGenerator implements ShouldQueue
             ->whereNull('hidden_at')
             ->orderBy('id')
             ->select(['id', 'slug', 'updated_at'])
-            ->chunkById($chunkSize, function ($rows) use ($disk, &$fChunk, &$chunks) {
+            ->chunkById($chunkSize, function ($rows) use (&$fChunk, $record) {
                 $fChunk++;
                 $file = "forum-{$fChunk}.xml";
                 $urls = [];
@@ -177,8 +179,7 @@ class SitemapGenerator implements ShouldQueue
                         'lastmod' => $fp->updated_at?->toAtomString(),
                     ];
                 }
-                $this->writeUrlSet($disk, $file, $urls);
-                $chunks[] = $file;
+                $record($file, $urls);
             });
 
         // 8. Programmatic "Alternative To" tool pages.
@@ -207,11 +208,13 @@ class SitemapGenerator implements ShouldQueue
                     'lastmod' => $lastmod,
                 ];
             }
-            $this->writeUrlSet($disk, 'alternatives-1.xml', $altUrls);
-            $chunks[] = 'alternatives-1.xml';
+            $record('alternatives-1.xml', $altUrls);
         }
 
-        // 9. Write sitemap index.
+        // 9. Write flat combined sitemap (up to 50,000 URLs) for single-file submission (/sitemap-all.xml).
+        $this->writeUrlSet($disk, 'sitemap-all.xml', array_slice($allUrls, 0, 50000));
+
+        // 10. Write sitemap index (/sitemap.xml).
         $now = now()->toAtomString();
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";

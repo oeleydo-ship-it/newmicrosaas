@@ -47,10 +47,19 @@ TXT;
             (new SitemapGenerator)->handle();
         }
 
-        return response((string) $disk->get($path), 200, [
-            'Content-Type' => 'application/xml; charset=utf-8',
-            'Cache-Control' => 'public, max-age=3600',
-        ]);
+        return $this->xmlResponse((string) $disk->get($path));
+    }
+
+    public function all(): Response
+    {
+        $disk = Storage::disk('local');
+        $path = SitemapGenerator::DIR.'/sitemap-all.xml';
+
+        if (! $disk->exists($path)) {
+            (new SitemapGenerator)->handle();
+        }
+
+        return $this->xmlResponse((string) $disk->get($path));
     }
 
     public function chunk(string $file): Response
@@ -62,12 +71,25 @@ TXT;
         $disk = Storage::disk('local');
         $path = SitemapGenerator::DIR.'/'.$file.'.xml';
         if (! $disk->exists($path)) {
-            abort(404);
+            // If no sitemap has been generated yet, generate once before deciding 404.
+            if (! $disk->exists(SitemapGenerator::DIR.'/sitemap.xml')) {
+                (new SitemapGenerator)->handle();
+            }
+            if (! $disk->exists($path)) {
+                abort(404);
+            }
         }
 
-        return response((string) $disk->get($path), 200, [
+        return $this->xmlResponse((string) $disk->get($path));
+    }
+
+    private function xmlResponse(string $xml): Response
+    {
+        return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=utf-8',
+            'Content-Length' => (string) strlen($xml),
             'Cache-Control' => 'public, max-age=3600',
+            'X-Robots-Tag' => 'noindex, follow',
         ]);
     }
 }
