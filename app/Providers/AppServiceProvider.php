@@ -50,6 +50,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ExtractionConcurrency::class);
 
+        // Per-request/per-job memo of billing plans (PlanCatalog): scoped, so queue workers re-read after admin edits.
+        $this->app->scoped('billing.plans.memo', fn () => new \ArrayObject());
+
         // SSRF guard (docs/SECURITY-SSRF.md): SafeFetcher is auto-resolved with these production collaborators.
         $this->app->bind(DnsResolver::class, SystemDnsResolver::class);
         $this->app->bind(\App\Domain\Owner\Services\DnsTxtResolver::class, \App\Domain\Owner\Services\SystemDnsTxtResolver::class);

@@ -61,7 +61,7 @@ final class PlanFeatures
 
     private function compute(User $user): array
     {
-        $plans = array_keys((array) config('monetization.features', []));
+        $plans = PlanCatalog::featureKeys();
 
         if ($user->hasAnyRole([Role::ADMIN, Role::SUPER_ADMIN])) {
             return ['plan' => 'admin'] + $this->resolve($plans);
@@ -108,7 +108,7 @@ final class PlanFeatures
         ];
 
         foreach ($planKeys as $key) {
-            $f = (array) config("monetization.features.{$key}", []);
+            $f = PlanCatalog::features($key);
             foreach (['uptime_monitoring', 'widget_unbranded', 'seo_audits'] as $flag) {
                 $out[$flag] = $out[$flag] || (bool) ($f[$flag] ?? false);
             }

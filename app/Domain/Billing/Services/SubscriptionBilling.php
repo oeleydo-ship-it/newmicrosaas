@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
- * Owner subscriptions to the plans in config('monetization.subscription_plans'): Stripe Checkout for new plans,
+ * Owner subscriptions to the subscription plans in PlanCatalog (Admin → Plans & pricing): Stripe Checkout for new plans,
  * cancel at period end / resume, and the Stripe customer portal for cards and invoices. The webhook
  * (StripeWebhookProcessor) is what actually activates or ends a subscription; nothing here grants features.
  */
@@ -18,7 +18,7 @@ class SubscriptionBilling
     /** @return array<string, array<string, mixed>> */
     public static function plans(): array
     {
-        return (array) config('monetization.subscription_plans', []);
+        return PlanCatalog::subscriptionPlans();
     }
 
     /** The user's live paid subscription (active/trialing/past_due and not yet expired), newest first. */
@@ -26,7 +26,8 @@ class SubscriptionBilling
     {
         return Subscription::query()
             ->where('user_id', $user->id)
-            ->whereIn('plan', array_keys(self::plans()))
+            // Retired (inactive) plans still count: their subscribers keep the plan until it ends.
+            ->whereIn('plan', array_keys(PlanCatalog::subscriptionPlans(activeOnly: false)))
             ->whereIn('status', ['active', 'trialing', 'past_due'])
             ->where(fn ($q) => $q->whereNull('current_period_end')->orWhere('current_period_end', '>', now()))
             ->latest('id')

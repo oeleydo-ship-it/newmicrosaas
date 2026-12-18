@@ -82,6 +82,7 @@ Route::middleware('throttle:site-tools')->group(function () {
     Route::post('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoCheck'])->name('tools.seo.check');
 });
 
+Route::get('/pricing', App\Http\Controllers\PricingController::class)->name('pricing');
 Route::get('/about', [StaticPageController::class, 'about'])->name('static.about');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('static.contact');
 Route::post('/contact', [StaticPageController::class, 'sendContact'])->middleware('throttle:5,1')->name('static.contact.send');
@@ -234,10 +235,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/owner/products/{product}/seo-monitor', [Owner\SeoController::class, 'disableMonitor'])->name('owner.seo.monitor.disable');
     });
     Route::post('/owner/products/{product}/seo-audit', [Owner\SeoController::class, 'audit'])->middleware('throttle:seo-audit')->name('owner.seo.audit');
-    Route::middleware('monetization')->group(function () {
-        Route::get('/owner/billing', [BillingController::class, 'index'])->name('owner.billing');
-        Route::post('/owner/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:dashboard-write')->name('owner.billing.checkout');
-    });
+    // Sponsored placements: always viewable (shows "not on sale yet" while monetization is off); checkout checks it.
+    Route::get('/owner/billing', [BillingController::class, 'index'])->name('owner.billing');
+    Route::post('/owner/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:dashboard-write')->name('owner.billing.checkout');
     Route::middleware('throttle:dashboard-write')->group(function () {
         Route::post('/products/{slug}/claim', [Owner\ClaimController::class, 'store'])->name('owner.claim.store');
         Route::post('/owner/claims/{claim}/verify', [Owner\ClaimController::class, 'verify'])->name('owner.claim.verify');
@@ -343,10 +343,9 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::post('/products/{product}/alternatives', [AlternativesController::class, 'pin'])->name('products.alternatives.pin');
     Route::delete('/products/{product}/alternatives/{alternative}', [AlternativesController::class, 'unpin'])->name('products.alternatives.unpin');
 
-    Route::middleware('monetization')->group(function () {
-        Route::get('/featured', [Admin\BillingController::class, 'featured'])->name('featured');
-        Route::get('/payments', [Admin\BillingController::class, 'payments'])->name('payments');
-    });
+    // Billing history stays visible to admins even while monetization is switched off.
+    Route::get('/featured', [Admin\BillingController::class, 'featured'])->name('featured');
+    Route::get('/payments', [Admin\BillingController::class, 'payments'])->name('payments');
 
     Route::get('/categories', [Admin\CategoryController::class, 'index'])->name('categories.index');
     Route::post('/categories', [Admin\CategoryController::class, 'store'])->name('categories.store');
@@ -393,6 +392,17 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
 });
 
 // Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).
+// Plans & pricing: super admins only (prices, plan features, sponsored placement offers).
+Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('admin/billing/plans')->name('admin.billing.plans.')->group(function () {
+    Route::get('/', [Admin\BillingPlanController::class, 'index'])->name('index');
+    Route::get('/create', [Admin\BillingPlanController::class, 'create'])->name('create');
+    Route::post('/', [Admin\BillingPlanController::class, 'store'])->name('store');
+    Route::get('/{plan}/edit', [Admin\BillingPlanController::class, 'edit'])->name('edit');
+    Route::put('/{plan}', [Admin\BillingPlanController::class, 'update'])->name('update');
+    Route::post('/{plan}/toggle', [Admin\BillingPlanController::class, 'toggle'])->name('toggle');
+    Route::delete('/{plan}', [Admin\BillingPlanController::class, 'destroy'])->name('destroy');
+});
+
 Route::middleware(['auth', 'verified', 'role:moderator,admin,super_admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/products', [Admin\ProductController::class, 'index'])->name('products.index');
     Route::post('/products/{product}/approve', [Admin\ProductController::class, 'approve'])->name('products.approve');

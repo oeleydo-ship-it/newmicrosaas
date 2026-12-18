@@ -2,7 +2,10 @@ import { AdminFlash } from '@/Components/admin/AdminFlash';
 import { SidebarShell } from '@/Components/layout/SidebarShell';
 import { usePage } from '@inertiajs/react';
 import {
+    BadgeDollarSign,
     BarChart3,
+    CreditCard,
+    Megaphone,
     BookOpen,
     FileCode2,
     FileText,
@@ -25,8 +28,9 @@ import PublicLayout from './PublicLayout';
 const icon = 'h-4 w-4';
 
 export default function AdminLayout({ children }: PropsWithChildren) {
-    const { auth } = usePage().props as unknown as { auth: { is_admin?: boolean } };
+    const { auth } = usePage().props as unknown as { auth: { is_admin?: boolean; is_super_admin?: boolean } };
     const isAdmin = !!auth?.is_admin;
+    const isSuperAdmin = !!auth?.is_super_admin;
 
     // Moderators only get the pages they can use; admin-only links are hidden (the server still enforces it).
     const items = [
@@ -44,6 +48,9 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                   { label: 'Blog & SEO', href: '/admin/blog', icon: <BookOpen className={icon} aria-hidden="true" /> },
                   { label: 'Forum', href: '/admin/forum', icon: <MessageSquare className={icon} aria-hidden="true" /> },
                   { label: 'Users', href: '/admin/users', icon: <Users className={icon} aria-hidden="true" /> },
+                  ...(isSuperAdmin ? [{ label: 'Plans & pricing', href: '/admin/billing/plans', icon: <BadgeDollarSign className={icon} aria-hidden="true" /> }] : []),
+                  { label: 'Payments', href: '/admin/payments', icon: <CreditCard className={icon} aria-hidden="true" /> },
+                  { label: 'Sponsored', href: '/admin/featured', icon: <Megaphone className={icon} aria-hidden="true" /> },
                   { label: 'Analytics', href: '/admin/analytics', icon: <BarChart3 className={icon} aria-hidden="true" /> },
                   { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className={icon} aria-hidden="true" /> },
               ]

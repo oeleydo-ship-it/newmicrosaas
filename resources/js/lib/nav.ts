@@ -54,6 +54,7 @@ export const footerGroups: { title: string; links: NavItem[] }[] = [
         title: 'Company',
         links: [
             { label: 'About', href: '/about' },
+            { label: 'Pricing', href: '/pricing' },
             { label: 'Contact', href: '/contact' },
         ],
     },

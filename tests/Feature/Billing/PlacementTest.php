@@ -5,7 +5,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-it('returns 404 for all billing routes and leaves directory unaffected when monetization flag is off', function () {
+it('blocks purchases and hides sponsored items while monetization is off, but keeps billing pages viewable', function () {
     config(['monetization.enabled' => false]);
 
     $owner = User::factory()->create();
@@ -24,11 +24,16 @@ it('returns 404 for all billing routes and leaves directory unaffected when mone
         'currency' => 'usd',
     ]);
 
-    $this->actingAs($owner)->get('/owner/billing')->assertNotFound();
-    $this->actingAs($owner)->post('/owner/billing/checkout', ['product_id' => $product->id, 'plan' => 'sponsored_home'])->assertNotFound();
+    // Owners can see prices ("not on sale yet"), but checkout is refused and creates nothing.
+    $this->actingAs($owner)->get('/owner/billing')->assertOk()
+        ->assertInertia(fn ($p) => $p->where('can_purchase', false)->where('monetization_enabled', false));
+    $this->actingAs($owner)->post('/owner/billing/checkout', ['product_id' => $product->id, 'plan' => 'sponsored_home'])
+        ->assertSessionHasErrors('billing');
+    expect(SponsoredPlacement::query()->count())->toBe(1);
     $this->post('/webhooks/stripe')->assertNotFound();
-    $this->actingAs($admin)->get('/admin/featured')->assertNotFound();
-    $this->actingAs($admin)->get('/admin/payments')->assertNotFound();
+    // Admins keep access to billing history while it is switched off.
+    $this->actingAs($admin)->get('/admin/featured')->assertOk();
+    $this->actingAs($admin)->get('/admin/payments')->assertOk();
 
     $this->get('/products')
         ->assertOk()

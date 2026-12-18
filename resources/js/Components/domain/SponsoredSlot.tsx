@@ -25,6 +25,9 @@ export function SponsoredSlot({ items = [], className = '' }: { items?: Sponsore
         <aside aria-label="Sponsored placements" className={className}>
             <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sponsored</span>
+                <Link href="/pricing#sponsored" className="text-xs text-muted-foreground hover:text-foreground">
+                    Advertise here
+                </Link>
             </div>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((item) => (

@@ -112,7 +112,11 @@ interface Props {
 type TabKey = 'general' | 'seo' | 'ai' | 'oauth' | 'smtp' | 'payment' | 'platform';
 
 export default function Settings({ settings_rows = [], general, mail, payment, published_products = [], ai, ai_presets = [], oauth, seo, is_super_admin = false, flags }: Props) {
-    const [tab, setTab] = useState<TabKey>('general');
+    const [tab, setTab] = useState<TabKey>(() => {
+        const requested = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
+        const tabs: TabKey[] = ['general', 'seo', 'ai', 'oauth', 'smtp', 'payment', 'platform'];
+        return tabs.includes(requested as TabKey) ? (requested as TabKey) : 'general';
+    });
     const logoInputRef = useRef<HTMLInputElement | null>(null);
     const { auth } = usePage().props as unknown as { auth?: { user?: { email?: string } } };
 

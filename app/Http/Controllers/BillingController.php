@@ -5,16 +5,20 @@ namespace App\Http\Controllers;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\SponsoredPlacement;
 use App\Domain\Billing\Models\Subscription;
+use App\Domain\Billing\Services\BillingUnavailable;
 use App\Domain\Billing\Services\Monetization;
+use App\Domain\Billing\Services\PlanCatalog;
+use App\Domain\Billing\Services\SponsoredCheckout;
+use App\Domain\Billing\Services\StripeClient;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
-/** Product owner billing & sponsored placement checkout (gated by `monetization` middleware). */
+/** Owner → Sponsored placements: buy a sponsored slot for a product (Stripe Checkout via SponsoredCheckout). */
 class BillingController extends Controller
 {
     public function index(Request $request): Response
@@ -77,15 +81,15 @@ class BillingController extends Controller
             ->values()
             ->all();
 
-        $plans = collect((array) config('monetization.plans', []))->map(fn (array $plan, string $key) => [
+        $plans = collect(PlanCatalog::sponsoredPlans())->map(fn (array $plan, string $key) => [
             'key' => $key,
             'name' => $plan['name'],
+            'tagline' => $plan['tagline'],
             'slot' => $plan['slot'],
             'amount_minor' => (int) $plan['amount_minor'],
             'currency' => (string) $plan['currency'],
             'amount_formatted' => Monetization::formatMinor((int) $plan['amount_minor'], (string) $plan['currency']),
-            'duration_days' => $plan['duration_days'] ?? null,
-            'interval' => $plan['interval'] ?? null,
+            'duration_days' => $plan['duration_days'],
         ])->values()->all();
 
         return Inertia::render('Owner/Billing', [
@@ -94,37 +98,33 @@ class BillingController extends Controller
             'placements' => $placements,
             'subscriptions' => $subscriptions,
             'payments' => $payments,
+            'can_purchase' => Monetization::isEnabled() && app(StripeClient::class)->configured(),
+            'monetization_enabled' => Monetization::isEnabled(),
+            'checkout' => in_array($request->query('checkout'), ['success', 'canceled'], true) ? $request->query('checkout') : null,
+            'selected_product' => $request->integer('product') ?: null,
         ]);
     }
 
-    public function checkout(Request $request): RedirectResponse
+    public function checkout(Request $request, SponsoredCheckout $checkout): HttpResponse
     {
-        $planKeys = array_keys((array) config('monetization.plans', []));
-
         $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
-            'plan' => ['required', 'string', Rule::in($planKeys)],
+            'product_id' => ['required', 'integer'],
+            'plan' => ['required', 'string', Rule::in(array_keys(PlanCatalog::sponsoredPlans()))],
         ]);
 
         $product = Product::query()
             ->where('id', (int) $validated['product_id'])
             ->where('owner_id', $request->user()->id)
             ->where('status', ProductStatus::Published->value)
-            ->firstOrFail();
+            ->first();
+        if ($product === null) {
+            return back()->withErrors(['product_id' => 'Choose one of your published products.']);
+        }
 
-        $plan = (array) config('monetization.plans.'.$validated['plan']);
-
-        SponsoredPlacement::query()->create([
-            'product_id' => $product->id,
-            'user_id' => $request->user()->id,
-            'slot' => (string) $plan['slot'],
-            'status' => 'pending',
-            'amount_minor' => (int) $plan['amount_minor'],
-            'currency' => (string) $plan['currency'],
-        ]);
-
-        return redirect()
-            ->route('owner.billing')
-            ->with('toast', ['id' => uniqid('t', true), 'message' => 'Sponsored placement checkout initiated (awaiting Stripe confirmation).', 'variant' => 'success']);
+        try {
+            return Inertia::location($checkout->checkoutUrl($request->user(), $product, $validated['plan']));
+        } catch (BillingUnavailable $e) {
+            return back()->withErrors(['billing' => $e->getMessage()]);
+        }
     }
 }

@@ -37,7 +37,8 @@ class BillingController extends Controller
         $productIds = $this->ownedProducts($user)->pluck('id');
         $current = $this->billing->current($user);
 
-        $plans = [['key' => 'free', 'name' => 'Free', 'tagline' => 'Get listed and show basic social proof.', 'amount_formatted' => '$0', 'interval' => 'month', 'popular' => false]];
+        $free = \App\Domain\Billing\Services\PlanCatalog::free();
+        $plans = [['key' => 'free', 'name' => (string) $free['name'], 'tagline' => (string) ($free['tagline'] ?? ''), 'amount_formatted' => Monetization::formatMinor(0, (string) $free['currency']), 'interval' => 'month', 'popular' => false]];
         foreach (SubscriptionBilling::plans() as $key => $p) {
             $plans[] = [
                 'key' => $key,

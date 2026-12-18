@@ -1,5 +1,5 @@
 import { SidebarShell } from '@/Components/layout/SidebarShell';
-import { Activity, BarChart3, Code2, CreditCard, LayoutDashboard, Megaphone, MessageSquareQuote, Package, Rocket, SearchCheck, Settings, Star, Users } from 'lucide-react';
+import { Activity, BadgeDollarSign, BarChart3, Code2, CreditCard, LayoutDashboard, Megaphone, MessageSquareQuote, Package, Rocket, SearchCheck, Settings, Star, Users } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
@@ -23,6 +23,7 @@ export default function OwnerLayout({ children }: PropsWithChildren) {
                     { label: 'Badges & cards', href: '/owner/widgets', icon: <Code2 className={icon} aria-hidden="true" /> },
                     { label: 'Team', href: '/owner/team', icon: <Users className={icon} aria-hidden="true" /> },
                     { label: 'Billing & plans', href: '/dashboard/billing', icon: <CreditCard className={icon} aria-hidden="true" /> },
+                    { label: 'Sponsor a product', href: '/owner/billing', icon: <BadgeDollarSign className={icon} aria-hidden="true" /> },
                     { label: 'Settings', href: '/owner/settings', icon: <Settings className={icon} aria-hidden="true" /> },
                 ]}
             >

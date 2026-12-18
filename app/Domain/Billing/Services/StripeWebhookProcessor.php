@@ -107,7 +107,10 @@ final class StripeWebhookProcessor
         }
 
         // Activate existing pending placement or create one if product_id + slot/plan metadata present.
-        $durationDays = (int) config("monetization.plans.{$planKey}.duration_days", 7);
+        // The duration bought is pinned in the checkout metadata, so a later price/plan edit cannot change it.
+        $durationDays = isset($metadata['duration_days']) && is_numeric($metadata['duration_days'])
+            ? max(1, (int) $metadata['duration_days'])
+            : (int) (($planKey !== null ? PlanCatalog::find($planKey)['duration_days'] ?? null : null) ?: 7);
         if ($placementId !== null) {
             $placement = SponsoredPlacement::query()->find($placementId);
             if ($placement !== null) {
@@ -126,7 +129,7 @@ final class StripeWebhookProcessor
         }
 
         if ($productId !== null) {
-            $slot = (string) ($metadata['slot'] ?? config("monetization.plans.{$planKey}.slot", 'directory'));
+            $slot = (string) ($metadata['slot'] ?? ($planKey !== null ? PlanCatalog::find($planKey)['slot'] ?? null : null) ?? 'directory');
             SponsoredPlacement::query()->create([
                 'product_id' => $productId,
                 'user_id' => $userId,
@@ -210,9 +213,7 @@ final class StripeWebhookProcessor
 
     public static function planName(string $planKey): string
     {
-        return (string) (config("monetization.subscription_plans.{$planKey}.name")
-            ?? config("monetization.plans.{$planKey}.name")
-            ?? $planKey);
+        return (string) (PlanCatalog::find($planKey)['name'] ?? $planKey);
     }
 
     private function afterCommit(\Closure $callback): void

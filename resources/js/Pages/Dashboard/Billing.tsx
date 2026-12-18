@@ -3,25 +3,12 @@ import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import DashboardLayout from '@/Layouts/DashboardLayout';
+import { planRows, type PlanFeatureSet } from '@/lib/billing';
 import { useUserChannel } from '@/lib/realtime';
 import type { PageProps } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Activity, Check, CreditCard, Megaphone, Minus, SearchCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-
-interface PlanFeatureSet {
-    plan: string;
-    uptime_monitoring: boolean;
-    uptime_interval_minutes: number | null;
-    uptime_monitors_max: number;
-    seo_audits: boolean;
-    seo_audit_interval_days: number | null;
-    seo_manual_audits_per_day: number;
-    widget_types: string[];
-    widget_unbranded: boolean;
-    social_proof_features: string[];
-    social_proof_messages_max: number;
-}
 
 interface Plan {
     key: string;
@@ -64,21 +51,6 @@ interface Props {
 }
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
-
-const every = (n: number | null, unit: string) => (n === null ? null : n === 1 ? `every ${unit}` : `every ${n} ${unit}s`);
-
-function planRows(f: PlanFeatureSet, catalogCount: number) {
-    return [
-        { group: 'Uptime', ok: f.uptime_monitoring, text: f.uptime_monitoring ? `${f.uptime_monitors_max} website${f.uptime_monitors_max === 1 ? '' : 's'}, checked ${every(f.uptime_interval_minutes, 'minute')}` : 'Uptime monitoring' },
-        { group: 'SEO', ok: f.seo_audits, text: `${f.seo_manual_audits_per_day} SEO audit${f.seo_manual_audits_per_day === 1 ? '' : 's'} a day` },
-        { group: 'SEO', ok: f.seo_audit_interval_days !== null, text: f.seo_audit_interval_days !== null ? `Scheduled re-audits ${every(f.seo_audit_interval_days, 'day')} + drop alerts` : 'Scheduled SEO re-audits' },
-        { group: 'Social proof', ok: true, text: `${f.social_proof_features.length} of ${catalogCount} social-proof features` },
-        { group: 'Social proof', ok: f.social_proof_features.includes('realtime'), text: 'Real-time popups (instant, WebSockets)' },
-        { group: 'Social proof', ok: f.social_proof_messages_max > 0, text: f.social_proof_messages_max > 0 ? `${f.social_proof_messages_max} custom announcements` : 'Custom announcements' },
-        { group: 'Widgets', ok: f.widget_types.length > 1, text: `Embeds: ${f.widget_types.join(', ')}` },
-        { group: 'Widgets', ok: f.widget_unbranded, text: 'Remove "verified by" branding' },
-    ];
-}
 
 function Meter({ label, used, max, icon }: { label: string; used: number; max: number | null; icon: React.ReactNode }) {
     const pct = max ? Math.min(100, Math.round((used / max) * 100)) : 0;

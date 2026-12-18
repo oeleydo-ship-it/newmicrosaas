@@ -39,6 +39,7 @@ class FooterNavigation
         ]],
         ['title' => 'Company', 'links' => [
             ['label' => 'About', 'href' => '/about', 'new_tab' => false],
+            ['label' => 'Pricing', 'href' => '/pricing', 'new_tab' => false],
             ['label' => 'Contact', 'href' => '/contact', 'new_tab' => false],
         ]],
         ['title' => 'Legal', 'links' => [
