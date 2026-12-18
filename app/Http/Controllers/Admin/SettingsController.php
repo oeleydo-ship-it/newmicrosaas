@@ -113,7 +113,7 @@ class SettingsController extends Controller
             'seo' => [
                 'seo_home_title' => (string) $settings->get(
                     'seo_home_title',
-                    (string) $settings->get('app_name', config('app.name', 'NewMicroSaaS')).' — Discover & Launch the Best Micro-SaaS & AI Tools'
+                    (string) $settings->get('app_name', config('app.name', 'NewMicroSaaS')).' — Discover the Best Micro-SaaS & AI Tools'
                 ),
                 'seo_home_description' => (string) $settings->get(
                     'seo_home_description',

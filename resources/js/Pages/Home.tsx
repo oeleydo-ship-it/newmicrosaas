@@ -337,7 +337,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
         setNotifiedIds((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
-    const pageTitle = seo?.title || `${name} — Discover & Launch the Best Micro-SaaS & AI Tools`;
+    const pageTitle = seo?.title || `${name} — Discover the Best Micro-SaaS & AI Tools`;
     const pageDescription =
         seo?.description ||
         'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';

@@ -1292,7 +1292,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, p
                                     id="seo_home_title"
                                     value={seoForm.data.seo_home_title}
                                     onChange={(e) => seoForm.setData('seo_home_title', e.target.value)}
-                                    placeholder="NewMicroSaaS — Discover & Launch the Best Micro-SaaS & AI Tools"
+                                    placeholder="NewMicroSaaS — Discover the Best Micro-SaaS & AI Tools"
                                     maxLength={160}
                                 />
                             </div>
@@ -1327,7 +1327,7 @@ export default function Settings({ settings_rows = [], general, mail, payment, p
                             <div className="rounded-lg border border-border bg-muted/30 p-4">
                                 <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Google Search Preview</p>
                                 <p className="truncate text-base font-medium text-[#1a0dab] dark:text-blue-400">
-                                    {seoForm.data.seo_home_title || `${general?.app_name ?? 'NewMicroSaaS'} — Discover & Launch the Best Micro-SaaS & AI Tools`}
+                                    {seoForm.data.seo_home_title || `${general?.app_name ?? 'NewMicroSaaS'} — Discover the Best Micro-SaaS & AI Tools`}
                                 </p>
                                 <p className="text-xs text-emerald-700 dark:text-emerald-400">{typeof window !== 'undefined' ? window.location.origin : 'https://newmicrosaas.com'}/</p>
                                 <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">

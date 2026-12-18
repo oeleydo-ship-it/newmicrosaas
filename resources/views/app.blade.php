@@ -1,6 +1,6 @@
 @php
     $siteName = config('app.name', 'NewMicroSaaS');
-    $homeTitle = $siteName.' — Discover & Launch the Best Micro-SaaS & AI Tools';
+    $homeTitle = $siteName.' — Discover the Best Micro-SaaS & AI Tools';
     $homeDescription = 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';
     $ogImage = '';
     $logoUrl = '';
@@ -17,7 +17,7 @@
         /** @var \App\Domain\Admin\Services\Settings $siteSettings */
         $siteSettings = app(\App\Domain\Admin\Services\Settings::class);
         $siteName = trim((string) $siteSettings->get('app_name', $siteName)) ?: $siteName;
-        $homeTitle = trim((string) $siteSettings->get('seo_home_title', '')) ?: ($siteName.' — Discover & Launch the Best Micro-SaaS & AI Tools');
+        $homeTitle = trim((string) $siteSettings->get('seo_home_title', '')) ?: ($siteName.' — Discover the Best Micro-SaaS & AI Tools');
         $homeDescription = trim((string) $siteSettings->get('seo_home_description', ''))
             ?: trim((string) $siteSettings->get('app_description', $homeDescription))
             ?: $homeDescription;
@@ -44,7 +44,7 @@
             : url($path);
     };
 
-    $resolvedOgImage = $resolveAssetUrl($ogImage ?: $logoUrl);
+    $resolvedOgImage = $resolveAssetUrl($ogImage ?: $logoUrl ?: '/og-image.png');
     $resolvedLogoUrl = $resolveAssetUrl($logoUrl);
     $canonicalUrl = url()->current();
     $siteUrl = url('/');
@@ -101,6 +101,7 @@
         <title inertia>{{ $homeTitle }}</title>
         <meta head-key="description" name="description" content="{{ $homeDescription }}">
         <link head-key="canonical" rel="canonical" href="{{ $canonicalUrl }}">
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
 
         <meta head-key="og:site_name" property="og:site_name" content="{{ $siteName }}">
         <meta head-key="og:type" property="og:type" content="website">

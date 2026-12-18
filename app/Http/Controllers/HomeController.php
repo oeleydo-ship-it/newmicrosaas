@@ -81,14 +81,14 @@ class HomeController extends Controller
         $settings = app(Settings::class);
         $siteName = trim((string) $settings->get('app_name', config('app.name', 'NewMicroSaaS'))) ?: 'NewMicroSaaS';
         $seoTitle = trim((string) $settings->get('seo_home_title', ''))
-            ?: "{$siteName} — Discover & Launch the Best Micro-SaaS & AI Tools";
+            ?: "{$siteName} — Discover the Best Micro-SaaS & AI Tools";
         $seoDescription = trim((string) $settings->get('seo_home_description', ''))
             ?: trim((string) $settings->get('app_description', ''))
             ?: 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';
         $rawOg = trim((string) $settings->get('seo_default_og_image', '')) ?: trim((string) $settings->get('app_logo_url', ''));
         $seoOgImage = $rawOg !== ''
             ? (str_starts_with($rawOg, 'http://') || str_starts_with($rawOg, 'https://') ? $rawOg : url($rawOg))
-            : null;
+            : url('/og-image.png');
 
         $schemaSource = array_slice(array_merge($feed['featured'] ?? [], $feed['recent'] ?? []), 0, 10);
         $seenSchemaIds = [];

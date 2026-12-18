@@ -29,7 +29,9 @@ createInertiaApp({
                 <App {...props} />
             </ToastProvider>
         );
-        if (import.meta.env.SSR) {
+        // Server-rendered markup (Inertia SSR) is present: hydrate it instead of
+        // wiping it. import.meta.env.SSR is always false in the client bundle.
+        if (el.hasChildNodes()) {
             hydrateRoot(el, tree);
             return;
         }
