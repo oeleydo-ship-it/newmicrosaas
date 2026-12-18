@@ -475,6 +475,7 @@ class PopularSaasSeeder extends Seeder
                 'tagline' => $tagline,
                 'description' => $description,
                 'website_url' => $url,
+                'logo_path' => self::brandLogo($slug),
                 'status' => ProductStatus::Published,
                 'pricing_model' => $pricing,
                 'product_type' => in_array('AI Tools', $categories, true) ? 'ai_tool' : 'saas',
@@ -497,6 +498,12 @@ class PopularSaasSeeder extends Seeder
         });
 
         return $product;
+    }
+
+    /** Public path of the product's bundled brand icon (public/brand-logos/{slug}.png), or null if none ships. */
+    public static function brandLogo(string $slug): ?string
+    {
+        return is_file(public_path("brand-logos/{$slug}.png")) ? "/brand-logos/{$slug}.png" : null;
     }
 
     private static function sameSite(?string $a, string $b): bool

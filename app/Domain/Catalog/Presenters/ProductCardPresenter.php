@@ -21,6 +21,10 @@ class ProductCardPresenter
         if (! $path) {
             return null;
         }
+        // Static files shipped in public/ (seeded brand logos at /brand-logos/{slug}.png) or absolute URLs.
+        if (str_starts_with($path, '/') || str_starts_with($path, 'https://') || str_starts_with($path, 'http://')) {
+            return $path;
+        }
         // Approved submissions publish their images under products/{id}/ (private disk, streamed by MediaController).
         $prefix = trim((string) config('submission.public_media_prefix', 'products'), '/').'/';
 
