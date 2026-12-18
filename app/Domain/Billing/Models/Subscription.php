@@ -12,12 +12,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'user_id',
     'product_id',
     'stripe_subscription_id',
+    'stripe_customer_id',
     'plan',
     'status',
     'amount_minor',
     'currency',
     'current_period_end',
     'canceled_at',
+    'cancel_at_period_end',
 ])]
 class Subscription extends Model
 {
@@ -26,6 +28,7 @@ class Subscription extends Model
         return [
             'current_period_end' => 'immutable_datetime',
             'canceled_at' => 'immutable_datetime',
+            'cancel_at_period_end' => 'boolean',
         ];
     }
 

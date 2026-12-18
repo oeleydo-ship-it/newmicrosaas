@@ -55,6 +55,20 @@ services:
     command: >
       sh -c "if [ -f vendor/autoload.php ]; then php artisan schedule:work; else sleep infinity; fi"
 
+  # Reverb WebSocket server (Pusher protocol): dashboard live updates and embedded social-proof widgets.
+  reverb:
+    <<: *php
+    container_name: aidirectory-reverb
+    ports:
+      - "127.0.0.1:${FORWARD_REVERB_PORT:-8080}:8080"
+    command: >
+      sh -c "if [ -d vendor/laravel/reverb ]; then php artisan reverb:start --host=0.0.0.0 --port=8080; else sleep infinity; fi"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\",8080)?0:1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   postgres:
     image: postgres:16-alpine
     container_name: aidirectory-postgres

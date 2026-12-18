@@ -1,5 +1,5 @@
 import { SidebarShell } from '@/Components/layout/SidebarShell';
-import { Activity, BarChart3, Code2, LayoutDashboard, Megaphone, Package, Rocket, Settings, Star, Users } from 'lucide-react';
+import { Activity, BarChart3, Code2, CreditCard, LayoutDashboard, Megaphone, MessageSquareQuote, Package, Rocket, SearchCheck, Settings, Star, Users } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
 
@@ -18,8 +18,11 @@ export default function OwnerLayout({ children }: PropsWithChildren) {
                     { label: 'Launches', href: '/owner/launches', icon: <Rocket className={icon} aria-hidden="true" /> },
                     { label: 'Updates', href: '/owner/updates', icon: <Megaphone className={icon} aria-hidden="true" /> },
                     { label: 'Uptime', href: '/owner/uptime', icon: <Activity className={icon} aria-hidden="true" /> },
-                    { label: 'Widget', href: '/owner/widgets', icon: <Code2 className={icon} aria-hidden="true" /> },
+                    { label: 'Social proof', href: '/owner/social-proof', icon: <MessageSquareQuote className={icon} aria-hidden="true" /> },
+                    { label: 'SEO audits', href: '/owner/seo', icon: <SearchCheck className={icon} aria-hidden="true" /> },
+                    { label: 'Badges & cards', href: '/owner/widgets', icon: <Code2 className={icon} aria-hidden="true" /> },
                     { label: 'Team', href: '/owner/team', icon: <Users className={icon} aria-hidden="true" /> },
+                    { label: 'Billing & plans', href: '/dashboard/billing', icon: <CreditCard className={icon} aria-hidden="true" /> },
                     { label: 'Settings', href: '/owner/settings', icon: <Settings className={icon} aria-hidden="true" /> },
                 ]}
             >

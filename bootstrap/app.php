@@ -9,6 +9,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -31,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Only the single-route POST for one-click unsubscribe (RFC 8058); everything else keeps CSRF.
-        $middleware->preventRequestForgery(except: ['newsletter/unsubscribe/*', 'webhooks/stripe']);
+        $middleware->preventRequestForgery(except: ['newsletter/unsubscribe/*', 'webhooks/stripe', 'sp/*/track']);
 
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,

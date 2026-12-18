@@ -59,6 +59,13 @@ Route::withoutMiddleware([
         ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
         ->middleware('throttle:widget')
         ->name('widgets.script');
+    // Social-proof popups (cookie-free; embedded on makers' sites). Keys are random, not product slugs.
+    Route::get('/sp/{key}.js', [App\Http\Controllers\SocialProofController::class, 'script'])
+        ->where('key', 'sp_[a-z0-9]{24}')->middleware('throttle:widget')->name('social-proof.script');
+    Route::get('/sp/{key}/feed.json', [App\Http\Controllers\SocialProofController::class, 'feed'])
+        ->where('key', 'sp_[a-z0-9]{24}')->middleware('throttle:widget')->name('social-proof.feed');
+    Route::post('/sp/{key}/track', [App\Http\Controllers\SocialProofController::class, 'track'])
+        ->where('key', 'sp_[a-z0-9]{24}')->middleware('throttle:social-proof-track')->name('social-proof.track');
 });
 Route::get('/api/v1/feed.json', [App\Http\Controllers\DiscoveryFeedController::class, 'jsonFeed'])->name('api.feed.json');
 Route::get('/random', [App\Http\Controllers\DiscoveryFeedController::class, 'random'])->name('products.random');
@@ -211,6 +218,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/owner/settings', [Owner\DashboardController::class, 'settings'])->name('owner.settings');
     Route::get('/owner/uptime', [Owner\GrowthToolsController::class, 'uptime'])->name('owner.uptime');
     Route::get('/owner/widgets', [Owner\GrowthToolsController::class, 'widgets'])->name('owner.widgets');
+    Route::get('/owner/social-proof', [Owner\SocialProofController::class, 'index'])->name('owner.social-proof');
+    Route::get('/owner/seo', [Owner\SeoController::class, 'index'])->name('owner.seo');
+    // Client billing: always viewable (shows "everything unlocked" while monetization is off); purchases need it on.
+    Route::get('/dashboard/billing', [App\Http\Controllers\Dashboard\BillingController::class, 'index'])->name('dashboard.billing');
+    Route::middleware('throttle:dashboard-write')->group(function () {
+        Route::post('/dashboard/billing/checkout', [App\Http\Controllers\Dashboard\BillingController::class, 'checkout'])->name('dashboard.billing.checkout');
+        Route::post('/dashboard/billing/portal', [App\Http\Controllers\Dashboard\BillingController::class, 'portal'])->name('dashboard.billing.portal');
+        Route::post('/dashboard/billing/subscriptions/{subscription}/cancel', [App\Http\Controllers\Dashboard\BillingController::class, 'cancel'])->name('dashboard.billing.cancel');
+        Route::post('/dashboard/billing/subscriptions/{subscription}/resume', [App\Http\Controllers\Dashboard\BillingController::class, 'resume'])->name('dashboard.billing.resume');
+        Route::post('/owner/products/{product}/social-proof', [Owner\SocialProofController::class, 'enable'])->name('owner.social-proof.enable');
+        Route::put('/owner/products/{product}/social-proof', [Owner\SocialProofController::class, 'update'])->name('owner.social-proof.update');
+        Route::delete('/owner/products/{product}/social-proof', [Owner\SocialProofController::class, 'disable'])->name('owner.social-proof.disable');
+        Route::post('/owner/products/{product}/seo-monitor', [Owner\SeoController::class, 'enableMonitor'])->name('owner.seo.monitor.enable');
+        Route::delete('/owner/products/{product}/seo-monitor', [Owner\SeoController::class, 'disableMonitor'])->name('owner.seo.monitor.disable');
+    });
+    Route::post('/owner/products/{product}/seo-audit', [Owner\SeoController::class, 'audit'])->middleware('throttle:seo-audit')->name('owner.seo.audit');
     Route::middleware('monetization')->group(function () {
         Route::get('/owner/billing', [BillingController::class, 'index'])->name('owner.billing');
         Route::post('/owner/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:dashboard-write')->name('owner.billing.checkout');

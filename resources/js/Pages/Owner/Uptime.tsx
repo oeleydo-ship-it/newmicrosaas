@@ -4,6 +4,8 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { EmptyState } from '@/Components/ui/EmptyState';
 import OwnerLayout from '@/Layouts/OwnerLayout';
+import { useUserChannel } from '@/lib/realtime';
+import type { PageProps } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Activity, Lock } from 'lucide-react';
 
@@ -50,7 +52,9 @@ function StatusBadge({ monitor }: { monitor: Monitor }) {
 }
 
 export default function Uptime({ products, billing_url }: { products: ProductRow[]; billing_url: string | null }) {
-    const { errors } = usePage().props as { errors: Record<string, string> };
+    const { errors, auth, realtime } = usePage<PageProps<{ errors: Record<string, string> }>>().props;
+    // Each finished check is pushed over Reverb: refresh the numbers in place.
+    useUserChannel(realtime, auth?.user?.id, { 'uptime.checked': () => router.reload({ only: ['products'] }) });
     const enable = (id: number) => router.post(`/owner/products/${id}/uptime`, {}, { preserveScroll: true });
     const disable = (id: number) => router.delete(`/owner/products/${id}/uptime`, { preserveScroll: true });
 
@@ -93,7 +97,7 @@ export default function Uptime({ products, billing_url }: { products: ProductRow
                                     ) : !p.entitled ? (
                                         <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                                             <Lock className="h-4 w-4" aria-hidden="true" />
-                                            Pro feature
+                                            Starter plan and up
                                             {billing_url && (
                                                 <Button asChild size="sm">
                                                     <Link href={billing_url}>Upgrade</Link>

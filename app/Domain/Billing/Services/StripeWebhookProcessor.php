@@ -74,7 +74,7 @@ final class StripeWebhookProcessor
                 'amount_minor' => $amountMinor,
                 'currency' => $currency,
                 'status' => 'succeeded',
-                'description' => $planKey ? (string) config("monetization.plans.{$planKey}.name", $planKey) : 'Stripe checkout',
+                'description' => $planKey ? self::planName($planKey) : 'Stripe checkout',
                 'paid_at' => $now,
             ],
         );
@@ -92,10 +92,18 @@ final class StripeWebhookProcessor
                     'status' => 'active',
                     'amount_minor' => $amountMinor,
                     'currency' => $currency,
+                    'stripe_customer_id' => isset($session['customer']) && is_string($session['customer']) ? $session['customer'] : null,
                     'current_period_end' => $now->addMonth(),
                     'canceled_at' => null,
+                    'cancel_at_period_end' => false,
                 ],
             );
+            $this->afterCommit(fn () => \App\Domain\Billing\Events\BillingUpdated::dispatch($userId));
+        }
+
+        // Owner plan subscriptions are not sponsored placements.
+        if (($metadata['kind'] ?? null) === 'owner_subscription') {
+            return;
         }
 
         // Activate existing pending placement or create one if product_id + slot/plan metadata present.
@@ -151,7 +159,10 @@ final class StripeWebhookProcessor
         $subscription->forceFill([
             'status' => 'canceled',
             'canceled_at' => $now,
+            'current_period_end' => $now,
         ])->save();
+        $userId = (int) $subscription->user_id;
+        $this->afterCommit(fn () => \App\Domain\Billing\Events\BillingUpdated::dispatch($userId));
 
         // Deactivate any active sponsored placements tied to this subscription.
         SponsoredPlacement::query()
@@ -176,11 +187,37 @@ final class StripeWebhookProcessor
         }
 
         $update = ['status' => $status !== '' ? $status : 'active'];
-        if (isset($sub['current_period_end']) && is_numeric($sub['current_period_end'])) {
-            $update['current_period_end'] = CarbonImmutable::createFromTimestampUTC((int) $sub['current_period_end']);
+        // Newer API versions moved current_period_end onto the subscription items.
+        $periodEnd = $sub['current_period_end'] ?? ($sub['items']['data'][0]['current_period_end'] ?? null);
+        if (is_numeric($periodEnd)) {
+            $update['current_period_end'] = CarbonImmutable::createFromTimestampUTC((int) $periodEnd);
+        }
+        if (array_key_exists('cancel_at_period_end', $sub)) {
+            $cancel = (bool) $sub['cancel_at_period_end'];
+            $update['cancel_at_period_end'] = $cancel;
+            $update['canceled_at'] = $cancel ? CarbonImmutable::now('UTC') : null;
+        }
+        if (isset($sub['customer']) && is_string($sub['customer'])) {
+            $update['stripe_customer_id'] = $sub['customer'];
         }
 
         Subscription::query()->where('stripe_subscription_id', $stripeSubId)->update($update);
+        $userId = Subscription::query()->where('stripe_subscription_id', $stripeSubId)->value('user_id');
+        if ($userId) {
+            $this->afterCommit(fn () => \App\Domain\Billing\Events\BillingUpdated::dispatch((int) $userId));
+        }
+    }
+
+    public static function planName(string $planKey): string
+    {
+        return (string) (config("monetization.subscription_plans.{$planKey}.name")
+            ?? config("monetization.plans.{$planKey}.name")
+            ?? $planKey);
+    }
+
+    private function afterCommit(\Closure $callback): void
+    {
+        \Illuminate\Support\Facades\DB::afterCommit($callback);
     }
 
     /** @param array<string, mixed> $invoice */

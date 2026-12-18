@@ -1,5 +1,6 @@
 import { SiteFooter } from '@/Components/layout/SiteFooter';
 import { SiteNav } from '@/Components/layout/SiteNav';
+import { RealtimeBridge } from '@/Components/realtime/RealtimeBridge';
 import { PropsWithChildren } from 'react';
 
 export default function PublicLayout({ children }: PropsWithChildren) {
@@ -16,6 +17,7 @@ export default function PublicLayout({ children }: PropsWithChildren) {
                 {children}
             </main>
             <SiteFooter />
+            <RealtimeBridge />
         </div>
     );
 }

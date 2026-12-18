@@ -40,6 +40,8 @@ class HandleInertiaRequests extends Middleware
                 'unread_notifications' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
                 'username' => fn () => $request->user()?->profile?->username,
             ],
+            // Reverb connection for Echo (null when broadcasting is not on Reverb). Only signed-in pages subscribe.
+            'realtime' => fn () => $request->user() ? \App\Support\Realtime::clientConfig() : null,
             'flash' => [
                 'newsletter' => fn () => $request->session()->get('newsletter'),
                 'toast' => fn () => $request->session()->get('toast'),

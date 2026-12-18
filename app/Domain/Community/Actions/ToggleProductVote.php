@@ -5,6 +5,8 @@ namespace App\Domain\Community\Actions;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Community\Data\VoteState;
 use App\Domain\Community\Jobs\ReindexProductVotes;
+use App\Domain\SocialProof\Models\SocialProofEvent;
+use App\Domain\SocialProof\Services\SocialProofRecorder;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -43,6 +45,9 @@ class ToggleProductVote
 
             if ($changed) {
                 ReindexProductVotes::schedule($product->getKey()); // debounced, after commit, off the request
+            }
+            if ($changed && $voted) {
+                app(SocialProofRecorder::class)->record((int) $product->getKey(), SocialProofEvent::UPVOTE);
             }
 
             return new VoteState($voted, $count, $changed);

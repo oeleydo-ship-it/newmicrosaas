@@ -43,6 +43,16 @@ class CreateReview
 
                 $this->recalc->handle($locked->id);
 
+                // Good reviews become social proof on the maker's site (reviewer shown as "First L.", like on the listing).
+                if ((int) $review->rating >= 4) {
+                    app(\App\Domain\SocialProof\Services\SocialProofRecorder::class)->record($locked->id, \App\Domain\SocialProof\Models\SocialProofEvent::REVIEW, [
+                        'review_id' => $review->id,
+                        'rating' => (int) $review->rating,
+                        'text' => \Illuminate\Support\Str::limit(trim(strip_tags((string) ($review->title ?: $review->body))), 120),
+                        'actor' => \App\Domain\SocialProof\Services\SocialProofFeed::shortName((string) $user->name),
+                    ]);
+                }
+
                 // Tell the verified owner (once per review; queued after commit). Owners cannot review, so never self.
                 $owner = $locked->owner_id !== null && $locked->owner_id !== $user->id ? $locked->owner : null;
                 if ($owner) {

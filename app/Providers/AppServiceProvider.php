@@ -171,6 +171,10 @@ class AppServiceProvider extends ServiceProvider
         ]);
         // Widget script: served from many visitors' browsers on makers' sites; cached, so a generous per-IP ceiling.
         RateLimiter::for('widget', fn (Request $r) => Limit::perMinute(300)->by('widget:'.$r->ip()));
+        // Social-proof beacons: a few per page view; also caps how fast one IP can inflate a widget's numbers.
+        RateLimiter::for('social-proof-track', fn (Request $r) => Limit::perMinute(60)->by('sp-track:'.$r->ip()));
+        // Owners running SEO audits by hand (plan limits per day are enforced separately).
+        RateLimiter::for('seo-audit', fn (Request $r) => Limit::perMinute(5)->by('seo-audit:'.($r->user()?->id ?? $r->ip())));
         RateLimiter::for('oauth', fn (Request $r) => Limit::perMinute(20)->by('oauth:'.$r->ip()));
         // Public Uptime/SEO checkers make outbound requests: keep each IP to a human pace.
         RateLimiter::for('site-tools', fn (Request $r) => [

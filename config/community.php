@@ -41,6 +41,7 @@ return [
             'review_received' => ['label' => 'New review on your product', 'description' => 'Someone reviewed a product you own.'],
             'review_response' => ['label' => 'Owner response to your review', 'description' => 'The owner of a product responded to your review.'],
             'uptime_alert' => ['label' => 'Website down / back up', 'description' => 'Uptime monitoring detected your product website went down or recovered.'],
+            'seo_alert' => ['label' => 'SEO score dropped', 'description' => 'A scheduled SEO audit found your product website\'s score dropped by 10 points or more.'],
         ],
         'per_page' => 15,
     ],

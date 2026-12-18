@@ -16,10 +16,16 @@ class SetBookmark
     public function handle(User $user, Product $product, bool $bookmarked): bool
     {
         if ($bookmarked) {
-            return DB::affectingStatement(
+            $added = DB::affectingStatement(
                 'insert into bookmarks (user_id, product_id, created_at) values (?, ?, ?) on conflict (user_id, product_id) do nothing',
                 [$user->getKey(), $product->getKey(), now()],
             ) === 1;
+            if ($added) {
+                app(\App\Domain\SocialProof\Services\SocialProofRecorder::class)
+                    ->record((int) $product->getKey(), \App\Domain\SocialProof\Models\SocialProofEvent::BOOKMARK);
+            }
+
+            return $added;
         }
 
         return DB::table('bookmarks')->where('user_id', $user->getKey())->where('product_id', $product->getKey())->delete() === 1;

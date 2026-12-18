@@ -44,3 +44,24 @@ Both seeders are idempotent and can be re-run any time: `php artisan db:seed --c
 
 ## Free tools: Uptime Checker and SEO Checker
 `/tools`, `/tools/uptime-checker` and `/tools/seo-checker` are public and linked from the "Tools" menu in the top navigation. Checks are JSON POSTs throttled per IP (`site-tools`: 10/minute, 200/day) and every outbound request goes through `SafeFetcher` (public addresses only). Results are cached per URL (uptime 30 s, SEO 10 min). The SEO check makes up to three requests (page, `robots.txt`, sitemap). No deploy step is needed beyond the normal build.
+
+## Reverb (WebSockets) — live notifications, billing, uptime/SEO results and social-proof popups (2026-12-18)
+Broadcasting runs on Laravel Reverb. Production needs:
+
+1. `.env`: `BROADCAST_CONNECTION=reverb`, a random `REVERB_APP_KEY` / `REVERB_APP_SECRET`, `REVERB_APP_ID`.
+   - `REVERB_HOST` / `REVERB_PORT` / `REVERB_SCHEME`: where the **app** publishes (e.g. `127.0.0.1`, `8080`, `http` on the same box).
+   - `REVERB_PUBLIC_HOST` / `REVERB_PUBLIC_PORT` / `REVERB_PUBLIC_SCHEME`: where **browsers** connect, e.g. `newmicrosaas.com`, `443`, `https`. The embedded social-proof widget on makers' sites uses these too, so they must be public and on TLS.
+   - `REVERB_SERVER_HOST=0.0.0.0`, `REVERB_SERVER_PORT=8080`.
+2. A long-running process: `php artisan reverb:start` (supervisor/systemd, restart on deploy with `php artisan reverb:restart`).
+3. The web server proxies WebSocket upgrades on `/app` and `/apps` to Reverb (nginx: `proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "Upgrade";`).
+4. Queue workers (Horizon) running: broadcasts are queued.
+
+If `BROADCAST_CONNECTION` is not `reverb`, everything still works: pages reload on their own actions and the widget re-polls `/sp/{key}/feed.json` every minute. The CSP `connect-src` automatically allows the public Reverb origin.
+
+## Billing & plans, SEO audits, social proof (2026-12-18)
+Migration `2026_12_18_000500_billing_seo_and_social_proof` runs with `php artisan migrate --force`.
+
+- **Plans** (`config/monetization.php` → `subscription_plans` + `features`): Free, Starter $9, Pro $29 (`owner_pro`), Business $79. Owners pick a plan at `/dashboard/billing` (Stripe Checkout, `mode=subscription`); "Manage billing" opens the Stripe customer portal; cancel/resume sets `cancel_at_period_end`.
+- **To start selling**: set `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, enable monetization (Admin → Settings or `MONETIZATION_ENABLED=true`), and point a Stripe webhook at `https://YOUR_DOMAIN/webhooks/stripe` with `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`. Enable the customer portal in the Stripe dashboard. While monetization is off, every owner gets every feature.
+- **SEO audits** (`/owner/seo`): manual audits per day by plan; scheduled re-audits via `seo:dispatch` (scheduler, every 15 min) with an in-app/email alert when the score drops 10+ points.
+- **Social proof** (`/owner/social-proof`): 16 features, plan-gated server-side. Public endpoints `/sp/{key}.js`, `/sp/{key}/feed.json` (CORS `*`, cached 60 s) and `/sp/{key}/track` (CSRF-exempt beacon, throttled 60/min per IP). Activity older than 31 days is pruned daily.

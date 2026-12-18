@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Owner;
 
-use App\Domain\Billing\Services\Monetization;
 use App\Domain\Billing\Services\PlanFeatures;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
@@ -69,7 +68,7 @@ class GrowthToolsController extends Controller
                     ] : null,
                 ];
             })->values()->all(),
-            'billing_url' => Monetization::isEnabled() ? '/owner/billing' : null,
+            'billing_url' => '/dashboard/billing',
         ]);
     }
 
@@ -84,7 +83,14 @@ class GrowthToolsController extends Controller
 
         $plan = $this->features->forProduct($product);
         if (! $plan['uptime_monitoring']) {
-            return back()->withErrors(['uptime' => 'Uptime monitoring is part of the Pro plan. Upgrade to switch it on.']);
+            return back()->withErrors(['uptime' => 'Uptime monitoring is part of the Starter plan and up. Upgrade to switch it on.']);
+        }
+
+        $max = (int) $this->features->for($user)['uptime_monitors_max'];
+        $inUse = UptimeMonitor::query()->whereIn('product_id', $this->ownedProducts($user)->pluck('id'))
+            ->where('product_id', '!=', $product->id)->where('enabled', true)->count();
+        if ($max > 0 && $inUse >= $max) {
+            return back()->withErrors(['uptime' => "Your plan monitors up to {$max} website(s). Pause another monitor or upgrade."]);
         }
 
         $monitor = UptimeMonitor::query()->updateOrCreate(
@@ -131,7 +137,7 @@ class GrowthToolsController extends Controller
                 ];
             })->values()->all(),
             'all_types' => ['badge', 'card', 'reviews'],
-            'billing_url' => Monetization::isEnabled() ? '/owner/billing' : null,
+            'billing_url' => '/dashboard/billing',
         ]);
     }
 

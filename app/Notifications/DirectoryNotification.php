@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Domain\Community\Services\NotificationPreferences;
 use App\Models\User;
+use App\Support\Realtime;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
@@ -23,14 +24,13 @@ abstract class DirectoryNotification extends Notification implements ShouldQueue
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        $channels = [];
+        // Live in-app delivery (bell count + toast) over Reverb when it is configured.
+        $live = Realtime::enabled() ? ['broadcast'] : [];
         if ($notifiable instanceof User && ! NotificationPreferences::mailAllowed($notifiable, static::type())) {
-            return ['database'];
+            return ['database', ...$live];
         }
-        $channels[] = 'mail';
-        $channels[] = 'database';
 
-        return $channels;
+        return ['mail', 'database', ...$live];
     }
 
     /** User-supplied names go into markdown mail text: drop markup characters. */

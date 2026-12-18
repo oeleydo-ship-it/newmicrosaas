@@ -2,6 +2,7 @@
 
 namespace App\Domain\Monitoring\Services;
 
+use App\Domain\Monitoring\Events\UptimeStatusUpdated;
 use App\Domain\Monitoring\Models\UptimeCheck;
 use App\Domain\Monitoring\Models\UptimeMonitor;
 use App\Models\User;
@@ -57,6 +58,14 @@ class UptimeChecker
                 || ($previous === UptimeMonitor::DOWN && $next === UptimeMonitor::UP);
             if ($transition) {
                 $this->notifyOwner($locked, $next);
+            }
+
+            $userId = (int) $locked->user_id;
+            $payload = ['product_id' => (int) $locked->product_id, 'status' => $next, 'response_ms' => $ms];
+            DB::afterCommit(fn () => UptimeStatusUpdated::dispatch($userId, $payload));
+            if ($transition) {
+                // Embedded social-proof widgets show the status: drop their cached copy.
+                DB::afterCommit(fn () => \App\Domain\SocialProof\Services\SocialProofFeed::forget((int) $locked->product_id));
             }
 
             return $check;

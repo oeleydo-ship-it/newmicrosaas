@@ -11,6 +11,18 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityHeaders
 {
+    /** The Reverb WebSocket origin browsers connect to (dashboard live updates, widget preview). */
+    private static function realtimeOrigin(): string
+    {
+        $rt = \App\Support\Realtime::clientConfig();
+        if ($rt === null) {
+            return '';
+        }
+        $ws = ($rt['scheme'] === 'https' ? 'wss' : 'ws').'://'.$rt['host'].':'.$rt['port'];
+
+        return ' '.$ws;
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         /** @var Response $response */
@@ -25,7 +37,7 @@ class SecurityHeaders
             "style-src 'self' 'unsafe-inline'{$viteOrigins}",
             "img-src 'self' data: https:{$viteOrigins}",
             "font-src 'self' data:{$viteOrigins}",
-            "connect-src 'self'{$viteOrigins}",
+            "connect-src 'self'{$viteOrigins}".self::realtimeOrigin(),
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "object-src 'none'",

@@ -7,6 +7,13 @@ export interface User {
     email_verified_at?: string;
 }
 
+export interface RealtimeConfig {
+    key: string;
+    host: string;
+    port: number;
+    scheme: 'http' | 'https';
+}
+
 export type PageProps<
     T extends Record<string, unknown> = Record<string, unknown>,
 > = T & {
@@ -17,6 +24,8 @@ export type PageProps<
         username?: string | null;
     };
     flash?: { newsletter?: string | null };
+    /** Reverb (Pusher protocol) settings for live updates; null when off or signed out. */
+    realtime?: RealtimeConfig | null;
     features?: { ai_search?: boolean };
     ziggy: Config & { location: string };
 };

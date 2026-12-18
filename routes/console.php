@@ -21,4 +21,8 @@ Schedule::job(new \App\Domain\Discovery\Jobs\SitemapGenerator)->dailyAt('04:30')
 // Uptime monitoring (plan-gated): queue due checks every minute; keep 90 days of check history.
 Schedule::command('uptime:dispatch')->everyMinute()->onOneServer()->withoutOverlapping();
 Schedule::command('uptime:dispatch --prune')->dailyAt('04:15')->onOneServer();
+Schedule::command('seo:dispatch')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();
+// Social-proof activity older than the longest look-back (30 days) is never shown again.
+Schedule::call(fn () => \App\Domain\SocialProof\Models\SocialProofEvent::query()->where('created_at', '<', now()->subDays(31))->delete())
+    ->dailyAt('04:20')->name('social-proof:prune')->onOneServer();
 Schedule::command('blog:auto-generate')->hourly()->onOneServer()->withoutOverlapping();

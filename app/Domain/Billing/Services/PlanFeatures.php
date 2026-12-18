@@ -5,6 +5,7 @@ namespace App\Domain\Billing\Services;
 use App\Domain\Billing\Models\Subscription;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Identity\Models\Role;
+use App\Domain\SocialProof\Features;
 use App\Models\User;
 
 /**
@@ -19,7 +20,7 @@ final class PlanFeatures
     /** @var array<int, array<string, mixed>> per-request memo, keyed by user id */
     private array $memo = [];
 
-    /** @return array{uptime_monitoring: bool, uptime_interval_minutes: int|null, widget_types: list<string>, widget_unbranded: bool, plan: string} */
+    /** @return array{uptime_monitoring: bool, uptime_interval_minutes: int|null, uptime_monitors_max: int, seo_audits: bool, seo_audit_interval_days: int|null, seo_manual_audits_per_day: int, widget_types: list<string>, widget_unbranded: bool, social_proof_features: list<string>, social_proof_messages_max: int, plan: string} */
     public function for(?User $user): array
     {
         if ($user === null) {
@@ -38,6 +39,24 @@ final class PlanFeatures
     public function allows(?User $user, string $feature): bool
     {
         return (bool) ($this->for($user)[$feature] ?? false);
+    }
+
+    /** The paid plan the user is on ('free' when none; 'admin'/'unlocked' when everything is unlocked). */
+    public function planKey(?User $user): string
+    {
+        return (string) $this->for($user)['plan'];
+    }
+
+    /** What one plan includes on its own (for the pricing table). */
+    public function describe(string $planKey): array
+    {
+        return ['plan' => $planKey] + $this->resolve($planKey === 'free' ? ['free'] : ['free', $planKey]);
+    }
+
+    /** Forget the memo (after a subscription changes within the same request/process). */
+    public function flush(): void
+    {
+        $this->memo = [];
     }
 
     private function compute(User $user): array
@@ -74,22 +93,44 @@ final class PlanFeatures
     /** @param list<string> $planKeys */
     private function resolve(array $planKeys): array
     {
-        $out = ['uptime_monitoring' => false, 'uptime_interval_minutes' => null, 'widget_types' => [], 'widget_unbranded' => false, 'plan' => $planKeys[array_key_last($planKeys)] ?? 'free'];
+        $out = [
+            'uptime_monitoring' => false,
+            'uptime_interval_minutes' => null,
+            'uptime_monitors_max' => 0,
+            'seo_audits' => false,
+            'seo_audit_interval_days' => null,
+            'seo_manual_audits_per_day' => 0,
+            'widget_types' => [],
+            'widget_unbranded' => false,
+            'social_proof_features' => [],
+            'social_proof_messages_max' => 0,
+            'plan' => $planKeys[array_key_last($planKeys)] ?? 'free',
+        ];
 
         foreach ($planKeys as $key) {
             $f = (array) config("monetization.features.{$key}", []);
-            $out['uptime_monitoring'] = $out['uptime_monitoring'] || (bool) ($f['uptime_monitoring'] ?? false);
-            $out['widget_unbranded'] = $out['widget_unbranded'] || (bool) ($f['widget_unbranded'] ?? false);
-            $out['widget_types'] = array_values(array_unique([...$out['widget_types'], ...(array) ($f['widget_types'] ?? [])]));
-            $interval = $f['uptime_interval_minutes'] ?? null;
-            if ($interval !== null && ($out['uptime_interval_minutes'] === null || (int) $interval < $out['uptime_interval_minutes'])) {
-                $out['uptime_interval_minutes'] = (int) $interval;
+            foreach (['uptime_monitoring', 'widget_unbranded', 'seo_audits'] as $flag) {
+                $out[$flag] = $out[$flag] || (bool) ($f[$flag] ?? false);
             }
+            foreach (['uptime_monitors_max', 'seo_manual_audits_per_day', 'social_proof_messages_max'] as $max) {
+                $out[$max] = max($out[$max], (int) ($f[$max] ?? 0));
+            }
+            // Shortest interval wins (null = not included in that plan).
+            foreach (['uptime_interval_minutes', 'seo_audit_interval_days'] as $interval) {
+                $v = $f[$interval] ?? null;
+                if ($v !== null && ($out[$interval] === null || (int) $v < $out[$interval])) {
+                    $out[$interval] = (int) $v;
+                }
+            }
+            $out['widget_types'] = array_values(array_unique([...$out['widget_types'], ...(array) ($f['widget_types'] ?? [])]));
+            $out['social_proof_features'] = array_values(array_unique([...$out['social_proof_features'], ...Features::expand((array) ($f['social_proof_features'] ?? []))]));
         }
 
         if ($out['widget_types'] === []) {
             $out['widget_types'] = ['badge'];
         }
+        // Keep the canonical order of the feature list.
+        $out['social_proof_features'] = array_values(array_intersect(Features::keys(), $out['social_proof_features']));
 
         return $out;
     }
