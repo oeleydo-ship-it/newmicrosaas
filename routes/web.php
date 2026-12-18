@@ -367,6 +367,11 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::put('/pages/{page}', [Admin\PageController::class, 'update'])->name('pages.update');
     Route::delete('/pages/{page}', [Admin\PageController::class, 'destroy'])->name('pages.destroy');
 
+    // Public footer navigation (columns, links, blurb, copyright).
+    Route::get('/footer', [Admin\FooterController::class, 'edit'])->name('footer.edit');
+    Route::put('/footer', [Admin\FooterController::class, 'update'])->name('footer.update');
+    Route::delete('/footer', [Admin\FooterController::class, 'reset'])->name('footer.reset');
+
     // Blog Management, SEO & AI Auto-Blog
     Route::get('/blog', [Admin\BlogController::class, 'index'])->name('blog.index');
     Route::get('/blog/create', [Admin\BlogController::class, 'create'])->name('blog.create');

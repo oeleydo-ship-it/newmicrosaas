@@ -23,6 +23,7 @@ class PageController extends Controller
     {
         return Inertia::render('Cms/Show', [
             'page' => [
+                'id' => $page->id,
                 'title' => $page->title,
                 'slug' => $page->slug,
                 'excerpt' => $page->excerpt,

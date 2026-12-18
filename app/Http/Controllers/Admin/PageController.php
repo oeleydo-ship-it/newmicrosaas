@@ -58,7 +58,7 @@ class PageController extends Controller
     {
         return Inertia::render('Admin/Pages/Form', [
             'page' => null,
-            'footer_groups' => ['Explore', 'Community', 'Company', 'Legal'],
+            'footer_groups' => app(\App\Domain\Content\Services\FooterNavigation::class)->columnTitles(),
         ]);
     }
 
@@ -99,7 +99,7 @@ class PageController extends Controller
                 'sort_order' => $page->sort_order,
                 'public_url' => $page->publicUrl(),
             ],
-            'footer_groups' => ['Explore', 'Community', 'Company', 'Legal'],
+            'footer_groups' => app(\App\Domain\Content\Services\FooterNavigation::class)->columnTitles(),
         ]);
     }
 
