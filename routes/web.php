@@ -66,6 +66,15 @@ Route::get('/deals', [App\Http\Controllers\DealsController::class, 'index'])->na
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/discover', [ProductController::class, 'index'])->name('discover');
+// Free public tools (top navigation): pages are cacheable GETs, checks are throttled JSON POSTs.
+Route::get('/tools', [App\Http\Controllers\SiteToolsController::class, 'index'])->name('tools.index');
+Route::get('/tools/uptime-checker', [App\Http\Controllers\SiteToolsController::class, 'uptimePage'])->name('tools.uptime');
+Route::get('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoPage'])->name('tools.seo');
+Route::middleware('throttle:site-tools')->group(function () {
+    Route::post('/tools/uptime-checker', [App\Http\Controllers\SiteToolsController::class, 'uptimeCheck'])->name('tools.uptime.check');
+    Route::post('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoCheck'])->name('tools.seo.check');
+});
+
 Route::get('/about', [StaticPageController::class, 'about'])->name('static.about');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('static.contact');
 Route::post('/contact', [StaticPageController::class, 'sendContact'])->middleware('throttle:5,1')->name('static.contact.send');

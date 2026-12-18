@@ -32,6 +32,7 @@ The scheduler queues `RecomputeTrending` every 10 minutes (`schedule:run` must b
 
 - `2026_12_18_000200_refresh_category_descriptions` adds the new categories (Invoicing, Email Marketing, Communication, HR & Payroll, Forms & Surveys, Security) and fills category descriptions that are empty or still the old one-line defaults. Descriptions an admin wrote are kept.
 - `2026_12_18_000300_seed_popular_saas_products` adds ~75 well-known SaaS products (CRM, invoicing, project management, ...) with their official links, categories and curated alternatives. Listings that already exist (same slug or website URL) are left untouched.
+- `2026_12_18_000400_seed_more_popular_saas_products` adds the second wave (`PopularSaasSeeder::CATALOG_EXTENDED`): ~175 more products in 39 groups in total (SEO, monitoring, AI coding, scheduling, databases, ...), 250 products overall. New products in an existing group become alternatives of that group's earlier products too; a same-named listing for a different website is never pulled into a group.
 
 The product seed writes to the database first and then indexes the new products in Meilisearch. If Meilisearch was unreachable, a warning is logged and the deploy still succeeds; then run:
 
@@ -40,3 +41,6 @@ php artisan scout:import "App\Domain\Catalog\Models\Product"
 ```
 
 Both seeders are idempotent and can be re-run any time: `php artisan db:seed --class=ProductionSeeder --force`.
+
+## Free tools: Uptime Checker and SEO Checker
+`/tools`, `/tools/uptime-checker` and `/tools/seo-checker` are public and linked from the "Tools" menu in the top navigation. Checks are JSON POSTs throttled per IP (`site-tools`: 10/minute, 200/day) and every outbound request goes through `SafeFetcher` (public addresses only). Results are cached per URL (uptime 30 s, SEO 10 min). The SEO check makes up to three requests (page, `robots.txt`, sitemap). No deploy step is needed beyond the normal build.

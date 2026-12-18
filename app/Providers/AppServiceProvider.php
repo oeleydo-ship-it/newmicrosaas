@@ -172,6 +172,11 @@ class AppServiceProvider extends ServiceProvider
         // Widget script: served from many visitors' browsers on makers' sites; cached, so a generous per-IP ceiling.
         RateLimiter::for('widget', fn (Request $r) => Limit::perMinute(300)->by('widget:'.$r->ip()));
         RateLimiter::for('oauth', fn (Request $r) => Limit::perMinute(20)->by('oauth:'.$r->ip()));
+        // Public Uptime/SEO checkers make outbound requests: keep each IP to a human pace.
+        RateLimiter::for('site-tools', fn (Request $r) => [
+            Limit::perMinute(10)->by('site-tools:min:'.$r->ip()),
+            Limit::perDay(200)->by('site-tools:day:'.$r->ip()),
+        ]);
 
         // Submissions: 10/hour per user plus 30/hour per IP as a second layer; guest URL analysis: 3/hour per IP.
         RateLimiter::for('submit', fn (Request $r) => [

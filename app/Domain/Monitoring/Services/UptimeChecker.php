@@ -7,9 +7,6 @@ use App\Domain\Monitoring\Models\UptimeMonitor;
 use App\Models\User;
 use App\Notifications\UptimeStatusChanged;
 use App\Domain\Community\Services\Notifier;
-use App\Support\Security\FetchFailedException;
-use App\Support\Security\SafeFetcher;
-use App\Support\Security\UnsafeUrlException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,43 +15,15 @@ use Illuminate\Support\Facades\DB;
  */
 class UptimeChecker
 {
-    /** A 2xx answer whose body we refuse to read (type/size) still proves the site is up. */
-    private const REACHABLE_VIOLATIONS = ['bad_content_type', 'body_too_large'];
-
-    public function __construct(private readonly SafeFetcher $fetcher) {}
+    public function __construct(private readonly UrlProbe $probe) {}
 
     public function check(UptimeMonitor $monitor): UptimeCheck
     {
-        $fetcher = $this->fetcher->withLimits(
-            allowedContentTypes: ['text/html', 'application/xhtml+xml', 'text/plain', 'application/json'],
-            maxBytes: 64 * 1024,
-            totalTimeoutSeconds: 10,
-        );
-
-        $started = hrtime(true);
-        $isUp = false;
-        $code = null;
-        $error = null;
-
-        try {
-            $page = $fetcher->get($monitor->url);
-            $isUp = true;
-            $code = $page->status;
-        } catch (FetchFailedException $e) {
-            $code = $e->status;
-            $error = $e->reason;
-        } catch (UnsafeUrlException $e) {
-            if (in_array($e->reason, self::REACHABLE_VIOLATIONS, true)) {
-                $isUp = true;
-                $code = 200;
-            } else {
-                $error = 'blocked:'.$e->reason;
-            }
-        } catch (\Throwable) {
-            $error = 'transport_error';
-        }
-
-        $ms = (int) round((hrtime(true) - $started) / 1_000_000);
+        $result = $this->probe->probe($monitor->url);
+        $isUp = $result->isUp;
+        $code = $result->statusCode;
+        $error = $result->error;
+        $ms = $result->responseMs;
 
         return DB::transaction(function () use ($monitor, $isUp, $code, $error, $ms) {
             $locked = UptimeMonitor::query()->lockForUpdate()->findOrFail($monitor->id);

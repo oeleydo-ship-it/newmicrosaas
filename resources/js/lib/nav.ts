@@ -12,6 +12,12 @@ export const primaryNav: NavItem[] = [
     { label: 'Community', href: '/forum' },
 ];
 
+/** "Tools" dropdown in the top navigation (free public tools). */
+export const toolsNav: (NavItem & { description: string })[] = [
+    { label: 'Uptime Checker', href: '/tools/uptime-checker', description: 'Is a website up or down?' },
+    { label: 'SEO Checker', href: '/tools/seo-checker', description: 'Audit on-page SEO with a score' },
+];
+
 export const searchHref = '/search';
 export const submitHref = '/submit';
 
@@ -34,6 +40,14 @@ export const footerGroups: { title: string; links: NavItem[] }[] = [
             { label: 'Forum', href: '/forum' },
             { label: 'Submit a product', href: '/submit' },
             { label: 'Search', href: '/search' },
+        ],
+    },
+    {
+        title: 'Free tools',
+        links: [
+            { label: 'Uptime Checker', href: '/tools/uptime-checker' },
+            { label: 'SEO Checker', href: '/tools/seo-checker' },
+            { label: 'All tools', href: '/tools' },
         ],
     },
     {

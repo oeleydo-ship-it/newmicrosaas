@@ -25,7 +25,7 @@ export function SiteFooter() {
                             {tagline}
                         </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 sm:col-span-2 lg:col-span-4">
+                    <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 sm:col-span-2 lg:col-span-4 xl:grid-cols-5">
                         {groups.map((group) => (
                             <nav key={group.title} aria-label={group.title}>
                                 <h2 className="text-sm font-semibold">{group.title}</h2>

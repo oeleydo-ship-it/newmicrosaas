@@ -1,15 +1,47 @@
 import { SearchBox } from '@/Components/domain/SearchBox';
 import { Button } from '@/Components/ui/Button';
-import { primaryNav, searchHref, submitHref } from '@/lib/nav';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/Components/ui/DropdownMenu';
+import { primaryNav, searchHref, submitHref, toolsNav } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Menu, Search, Shuffle, X } from 'lucide-react';
+import { Activity, ChevronDown, Menu, Search, SearchCheck, Shuffle, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import { Logo } from './Logo';
 import { UserMenu } from './UserMenu';
 
-const linkClass = 'rounded-md px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground';
+const linkClass = 'rounded-md px-2 py-1.5 xl:px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground';
+const toolIcons: Record<string, typeof Activity> = { '/tools/uptime-checker': Activity, '/tools/seo-checker': SearchCheck };
+
+function ToolsMenu({ active }: { active: boolean }) {
+    return (
+        <DropdownMenu modal={false}>
+            <DropdownMenuTrigger className={cn(linkClass, 'inline-flex items-center gap-1 outline-none data-[state=open]:text-foreground', active && 'text-foreground')}>
+                Tools <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64">
+                {toolsNav.map((tool) => {
+                    const Icon = toolIcons[tool.href] ?? Wrench;
+                    return (
+                        <DropdownMenuItem key={tool.href} asChild>
+                            <Link href={tool.href} className="items-start">
+                                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                                <span>
+                                    <span className="block font-medium">{tool.label}</span>
+                                    <span className="block text-xs text-muted-foreground">{tool.description}</span>
+                                </span>
+                            </Link>
+                        </DropdownMenuItem>
+                    );
+                })}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                    <Link href="/tools">All free tools</Link>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 export function SiteNav() {
     const pageProps = usePage().props as unknown as PageProps & {
@@ -35,13 +67,13 @@ export function SiteNav() {
                         variant="nav"
                         label="Search products"
                         placeholder="Search startups, tools, and founders..."
-                        className="hidden w-[240px] md:block lg:w-[320px] xl:w-[400px]"
+                        className="hidden w-[240px] md:block lg:hidden xl:block xl:w-[240px] 2xl:w-[400px]"
                     />
                 </div>
 
                 {/* Right: Nav links + Submit CTA + Avatar */}
-                <div className="ml-auto flex items-center gap-2 sm:gap-3">
-                    <nav aria-label="Primary" className="mr-1 hidden items-center gap-1 lg:flex">
+                <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                    <nav aria-label="Primary" className="mr-1 hidden items-center gap-0.5 whitespace-nowrap lg:flex xl:gap-1">
                         {navItems.map((item) => (
                             <Link
                                 key={item.href}
@@ -52,15 +84,16 @@ export function SiteNav() {
                                 {item.label}
                             </Link>
                         ))}
+                        <ToolsMenu active={isActive('/tools')} />
                     </nav>
 
-                    <Button asChild variant="ghost" size="icon" className="md:hidden">
+                    <Button asChild variant="ghost" size="icon" className="md:hidden lg:inline-flex xl:hidden">
                         <Link href={searchHref} aria-label="Search">
                             <Search className="h-4 w-4" aria-hidden="true" />
                         </Link>
                     </Button>
 
-                    <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex">
+                    <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex lg:hidden xl:inline-flex">
                         <a href="/random" title="Random Micro-SaaS" aria-label="Discover a random Micro-SaaS">
                             <Shuffle className="h-4 w-4" aria-hidden="true" />
                         </a>
@@ -68,7 +101,7 @@ export function SiteNav() {
 
                     <Link
                         href={submitHref}
-                        className="hidden h-9 items-center justify-center rounded-lg bg-primary px-4 text-[13.5px] font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:inline-flex"
+                        className="hidden h-9 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-4 text-[13.5px] font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:inline-flex"
                     >
                         Submit Product
                     </Link>
@@ -77,7 +110,7 @@ export function SiteNav() {
                         <UserMenu user={user} />
                     ) : (
                         <div className="hidden items-center gap-2 lg:flex">
-                            <Link href={route('login')} className="px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
+                            <Link href={route('login')} className="whitespace-nowrap px-2.5 py-1.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground">
                                 Log in
                             </Link>
                             <Link
@@ -115,6 +148,21 @@ export function SiteNav() {
                                     onClick={() => setOpen(false)}
                                 >
                                     {item.label}
+                                </Link>
+                            </li>
+                        ))}
+                        <li className="mt-1 border-t border-border pt-2">
+                            <p className="px-2.5 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Free tools</p>
+                        </li>
+                        {toolsNav.map((tool) => (
+                            <li key={tool.href}>
+                                <Link
+                                    href={tool.href}
+                                    aria-current={isActive(tool.href) ? 'page' : undefined}
+                                    className={cn(linkClass, 'block', isActive(tool.href) && 'text-foreground')}
+                                    onClick={() => setOpen(false)}
+                                >
+                                    {tool.label}
                                 </Link>
                             </li>
                         ))}
