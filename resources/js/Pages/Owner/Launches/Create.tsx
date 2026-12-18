@@ -112,6 +112,7 @@ export default function Create({
         tech_stack: [] as string[],
         indie_tags: [] as string[],
         alternatives_to: [] as string[],
+        is_unique: false,
         status_badges: [] as string[],
         logo_file: null as File | null,
         screenshot_file: null as File | null,
@@ -486,7 +487,23 @@ export default function Create({
 
                             {/* Alternative To */}
                             <div>
-                                <Label>Alternative to (pick up to 3 established tools)</Label>
+                                <Label>
+                                    Alternative to <span className="text-destructive">*</span> (pick 1–3 established tools)
+                                </Label>
+                                <label className="mt-1.5 flex items-start gap-2 text-sm text-muted-foreground">
+                                    <input
+                                        type="checkbox"
+                                        className="mt-0.5 rounded border-border"
+                                        checked={form.data.is_unique}
+                                        onChange={(e) => form.setData('is_unique', e.target.checked)}
+                                    />
+                                    <span>
+                                        <span className="font-medium text-foreground">This product is unique</span>: there is no established tool it
+                                        replaces.
+                                    </span>
+                                </label>
+                                {form.errors.alternatives_to && <p className="mt-1 text-sm text-destructive">{form.errors.alternatives_to}</p>}
+                                {!form.data.is_unique && (<>
                                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                                     {ALTERNATIVE_TOOL_PRESETS.map((tool) => {
                                         const active = form.data.alternatives_to.includes(tool);
@@ -537,6 +554,7 @@ export default function Create({
                                         Add
                                     </Button>
                                 </div>
+                                </>)}
                             </div>
 
                             {/* Built with / Tech stack */}

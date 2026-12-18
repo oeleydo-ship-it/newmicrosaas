@@ -223,12 +223,12 @@ it('404s the detail page for every non-published status and unknown slugs', func
     $this->get('/products/nope')->assertNotFound();
 });
 
-it('seeds the 14 reference categories idempotently and never sample products outside local', function () {
+it('seeds the reference categories idempotently and never sample products outside local', function () {
     $this->seed(CategorySeeder::class);
     $this->seed(CategorySeeder::class);
     $this->seed(DevCatalogSeeder::class); // environment is "testing": must be a no-op
 
-    expect(Category::count())->toBe(14)->and(Product::count())->toBe(0);
+    expect(Category::count())->toBe(count(CategorySeeder::CATEGORIES))->and(Product::count())->toBe(0);
 });
 
 it('seeds ~50 sample products in the local environment with mixed statuses', function () {

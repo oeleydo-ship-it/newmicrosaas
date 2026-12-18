@@ -24,7 +24,8 @@ class OAuthController extends Controller
     public function redirect(Request $request, string $provider, Settings $settings): RedirectResponse
     {
         $cfg = $this->providerConfig($provider, $settings);
-        if (! $cfg['enabled'] || $cfg['client_id'] === '' || $cfg['client_secret'] === '') {
+        abort_unless($cfg['enabled'], 404);
+        if ($cfg['client_id'] === '' || $cfg['client_secret'] === '') {
             return redirect()->route('login')->with('toast', [
                 'id' => uniqid('t', true),
                 'message' => ucfirst($provider).' sign-in is not configured yet.',
@@ -66,6 +67,8 @@ class OAuthController extends Controller
         Settings $settings,
         ProvisionNewUser $provision,
     ): RedirectResponse {
+        abort_unless($this->providerConfig($provider, $settings)['enabled'], 404);
+
         $expectedState = (string) $request->session()->pull("oauth_state_{$provider}", '');
         $receivedState = (string) $request->query('state', '');
         $code = (string) $request->query('code', '');
@@ -112,17 +115,32 @@ class OAuthController extends Controller
         $idColumn = $provider === 'google' ? 'google_id' : 'github_id';
         $email = mb_strtolower(trim($profile['email']));
 
-        $user = DB::transaction(function () use ($idColumn, $profile, $email, $provision) {
-            $existing = User::query()
-                ->where($idColumn, $profile['id'])
-                ->orWhere('email', $email)
-                ->first();
+        $refuse = fn (string $message) => redirect()->route('login')->with('toast', [
+            'id' => uniqid('t', true),
+            'message' => $message,
+            'variant' => 'error',
+        ]);
 
+        // 1) An account already linked to this provider identity signs in, whatever its email is now.
+        // 2) Otherwise an account with the same (provider-verified) email is linked, but only when that account has
+        //    itself proven ownership of the address. Linking to an unverified account would let someone who
+        //    pre-registered the victim's email with a password of their own keep access (account pre-hijacking).
+        // 3) An account already linked to a DIFFERENT identity of this provider is never re-pointed.
+        $result = DB::transaction(function () use ($idColumn, $profile, $email, $provision) {
+            $linked = User::query()->where($idColumn, $profile['id'])->lockForUpdate()->first();
+            if ($linked) {
+                return $linked;
+            }
+
+            $existing = User::query()->where('email', $email)->lockForUpdate()->first();
             if ($existing) {
-                $updates = [$idColumn => $profile['id']];
-                if ($existing->email_verified_at === null) {
-                    $updates['email_verified_at'] = now();
+                if ($existing->{$idColumn} !== null && (string) $existing->{$idColumn} !== $profile['id']) {
+                    return 'conflict';
                 }
+                if ($existing->email_verified_at === null) {
+                    return 'unverified';
+                }
+                $updates = [$idColumn => $profile['id']];
                 if (! $existing->avatar_url && $profile['avatar']) {
                     $updates['avatar_url'] = $profile['avatar'];
                 }
@@ -134,7 +152,7 @@ class OAuthController extends Controller
             $user = User::create([
                 'name' => $profile['name'] !== '' ? $profile['name'] : explode('@', $email)[0],
                 'email' => $email,
-                'password' => Hash::make(Str::random(32)),
+                'password' => Hash::make(Str::random(48)),
             ]);
             $user->forceFill([
                 'email_verified_at' => now(),
@@ -144,6 +162,14 @@ class OAuthController extends Controller
 
             return $provision->handle($user);
         });
+
+        if ($result === 'conflict') {
+            return $refuse('This email is already linked to a different '.ucfirst($provider).' account. Sign in with your password.');
+        }
+        if ($result === 'unverified') {
+            return $refuse('An account with this email exists but is not verified yet. Sign in with your password (or reset it) and verify your email first.');
+        }
+        $user = $result;
 
         Auth::login($user, remember: true);
         $request->session()->regenerate();
@@ -155,7 +181,7 @@ class OAuthController extends Controller
     private function providerConfig(string $provider, Settings $settings): array
     {
         return [
-            'enabled' => (bool) $settings->get("oauth_{$provider}_enabled", false),
+            'enabled' => (bool) $settings->get("oauth_{$provider}_enabled", (bool) config("services.{$provider}.enabled", false)),
             'client_id' => trim((string) $settings->get("oauth_{$provider}_client_id", config("services.{$provider}.client_id", ''))),
             'client_secret' => trim((string) $settings->get("oauth_{$provider}_client_secret", config("services.{$provider}.client_secret", ''))),
         ];
@@ -182,9 +208,12 @@ class OAuthController extends Controller
             throw new \RuntimeException('Google userinfo fetch failed.');
         }
 
+        // Only a Google-verified address may identify an account here.
+        $verified = filter_var($userRes->json('email_verified', false), FILTER_VALIDATE_BOOLEAN);
+
         return [
             'id' => (string) $userRes->json('sub', ''),
-            'email' => (string) $userRes->json('email', ''),
+            'email' => $verified ? (string) $userRes->json('email', '') : '',
             'name' => (string) $userRes->json('name', ''),
             'avatar' => $userRes->json('picture') ? (string) $userRes->json('picture') : null,
         ];
@@ -215,30 +244,19 @@ class OAuthController extends Controller
             throw new \RuntimeException('GitHub user fetch failed.');
         }
 
-        $email = (string) ($userRes->json('email') ?? '');
-        if ($email === '') {
-            $emailsRes = Http::withToken($accessToken)
-                ->withHeaders(['User-Agent' => config('app.name', 'AI SaaS Directory')])
-                ->acceptJson()
-                ->timeout(15)
-                ->get('https://api.github.com/user/emails');
+        // The profile `email` field is not a proof of ownership: only addresses GitHub marks as verified are used,
+        // primary first.
+        $email = '';
+        $emailsRes = Http::withToken($accessToken)
+            ->withHeaders(['User-Agent' => config('app.name', 'AI SaaS Directory')])
+            ->acceptJson()
+            ->timeout(15)
+            ->get('https://api.github.com/user/emails');
 
-            if ($emailsRes->successful() && is_array($emailsRes->json())) {
-                foreach ($emailsRes->json() as $row) {
-                    if (! empty($row['primary']) && ! empty($row['verified']) && ! empty($row['email'])) {
-                        $email = (string) $row['email'];
-                        break;
-                    }
-                }
-                if ($email === '') {
-                    foreach ($emailsRes->json() as $row) {
-                        if (! empty($row['verified']) && ! empty($row['email'])) {
-                            $email = (string) $row['email'];
-                            break;
-                        }
-                    }
-                }
-            }
+        if ($emailsRes->successful() && is_array($emailsRes->json())) {
+            $rows = array_filter($emailsRes->json(), fn ($row) => is_array($row) && ! empty($row['verified']) && ! empty($row['email']));
+            usort($rows, fn ($a, $b) => (int) ! empty($b['primary']) <=> (int) ! empty($a['primary']));
+            $email = isset($rows[0]) ? (string) $rows[0]['email'] : '';
         }
 
         return [

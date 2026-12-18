@@ -53,6 +53,7 @@ class ProductCardPresenter
             'status_badges' => array_values(array_filter((array) ($p->status_badges ?? []))),
             'indie_tags' => array_values(array_filter((array) ($p->indie_tags ?? []))),
             'alternatives_to' => array_values(array_filter((array) ($p->alternatives_to ?? []))),
+            'is_unique' => (bool) $p->is_unique,
             'last_activity_at' => $p->last_activity_at?->toIso8601String(),
             'category' => $p->categories->first()?->only(['name', 'slug']),
         ];

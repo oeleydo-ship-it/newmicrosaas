@@ -72,6 +72,7 @@ class SubmissionPreview
             'tech_stack' => [],
             'indie_tags' => [],
             'alternatives_to' => [],
+            'is_unique' => false,
             'status_badges' => [],
             'links' => $links,
         ];

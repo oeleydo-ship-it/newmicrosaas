@@ -24,7 +24,9 @@ class CategoryRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:200', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('categories', 'slug')->ignore($category instanceof Category ? $category->id : null)],
-            'description' => ['nullable', 'string', 'max:2000'],
+            // Required: shown as the intro on the public category page and used as its meta description fallback.
+            // Partial updates may leave it out, but may not blank it.
+            'description' => [$category instanceof Category ? 'sometimes' : 'required', 'required', 'string', 'min:10', 'max:2000'],
             'icon' => ['nullable', 'string', Rule::in(CategoryIcons::ALL)],
             'seo_title' => ['nullable', 'string', 'max:255'],
             'seo_description' => ['nullable', 'string', 'max:500'],

@@ -40,6 +40,7 @@ return [
             'product_rejected' => ['label' => 'Listing not accepted', 'description' => 'A moderator did not accept a product you submitted.'],
             'review_received' => ['label' => 'New review on your product', 'description' => 'Someone reviewed a product you own.'],
             'review_response' => ['label' => 'Owner response to your review', 'description' => 'The owner of a product responded to your review.'],
+            'uptime_alert' => ['label' => 'Website down / back up', 'description' => 'Uptime monitoring detected your product website went down or recovered.'],
         ],
         'per_page' => 15,
     ],

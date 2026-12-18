@@ -105,8 +105,8 @@ test('registration assigns the user role and creates a profile', function () {
     $this->post('/register', [
         'name' => 'New Person',
         'email' => 'new@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Password123',
+        'password_confirmation' => 'Password123',
     ])->assertRedirect();
 
     $user = User::where('email', 'new@example.com')->firstOrFail();
@@ -167,8 +167,8 @@ test('provisioning failure leaves no user row behind', function () {
     $this->post('/register', [
         'name' => 'Orphan',
         'email' => 'orphan@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'password' => 'Password123',
+        'password_confirmation' => 'Password123',
     ]);
 
     expect(User::where('email', 'orphan@example.com')->exists())->toBeFalse();

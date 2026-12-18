@@ -3,8 +3,11 @@
 namespace App\Http\Requests\Submission;
 
 use App\Domain\Extraction\Schema\ListingSchema;
+use App\Domain\Catalog\Support\AlternativesRequirement;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The editable listing as submitted from the preview page. Rules come from ListingSchema::limits() (the same numbers
@@ -46,7 +49,9 @@ class ListingEditRequest extends FormRequest
             'tech_stack.*' => ['string', 'max:50'],
             'indie_tags' => ['sometimes', 'array', 'max:10'],
             'indie_tags.*' => ['string', 'max:40'],
-            'alternatives_to' => ['sometimes', 'array', 'max:3'],
+            // At least one alternative is required unless the maker declares the product unique.
+            'is_unique' => ['sometimes', 'boolean'],
+            'alternatives_to' => [Rule::requiredIf(fn () => ! $this->boolean('is_unique')), 'array', 'max:3'],
             'alternatives_to.*' => ['string', 'max:60'],
             'status_badges' => ['sometimes', 'array', 'max:4'],
             'status_badges.*' => ['string', 'in:'.implode(',', \App\Domain\Catalog\Support\FounderBadges::keys())],
@@ -65,7 +70,14 @@ class ListingEditRequest extends FormRequest
             'links.*.url' => 'Links must be full http:// or https:// addresses.',
             'launch_date.required_if' => 'Choose a launch date when scheduling a launch.',
             'launch_date.after_or_equal' => 'Launch date must be today or a future date.',
+            'alternatives_to.required' => AlternativesRequirement::MESSAGE,
         ];
+    }
+
+    /** Whitespace-only entries are dropped when saving, so they do not count towards the one required alternative. */
+    public function after(): array
+    {
+        return [fn (Validator $v) => AlternativesRequirement::check($v, $this->boolean('is_unique'), $this->input('alternatives_to'))];
     }
 
     private function httpUrl(): Closure

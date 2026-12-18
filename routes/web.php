@@ -54,6 +54,11 @@ Route::withoutMiddleware([
     Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
     Route::get('/sitemap-all.xml', [SitemapController::class, 'all'])->name('seo.sitemap.all');
     Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
+    // Embeddable social-proof widget (cookie-free, cacheable; pasted into makers' own sites).
+    Route::get('/widgets/{slug}.js', [App\Http\Controllers\WidgetScriptController::class, 'show'])
+        ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+        ->middleware('throttle:widget')
+        ->name('widgets.script');
 });
 Route::get('/api/v1/feed.json', [App\Http\Controllers\DiscoveryFeedController::class, 'jsonFeed'])->name('api.feed.json');
 Route::get('/random', [App\Http\Controllers\DiscoveryFeedController::class, 'random'])->name('products.random');
@@ -195,6 +200,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/owner/updates', [Owner\DashboardController::class, 'updates'])->name('owner.updates');
     Route::get('/owner/team', [Owner\DashboardController::class, 'team'])->name('owner.team');
     Route::get('/owner/settings', [Owner\DashboardController::class, 'settings'])->name('owner.settings');
+    Route::get('/owner/uptime', [Owner\GrowthToolsController::class, 'uptime'])->name('owner.uptime');
+    Route::get('/owner/widgets', [Owner\GrowthToolsController::class, 'widgets'])->name('owner.widgets');
     Route::middleware('monetization')->group(function () {
         Route::get('/owner/billing', [BillingController::class, 'index'])->name('owner.billing');
         Route::post('/owner/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:dashboard-write')->name('owner.billing.checkout');
@@ -209,6 +216,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/owner/products/{product}/images/{image}', [Owner\DashboardController::class, 'destroyImage'])
             ->name('owner.products.images.destroy');
         Route::post('/owner/products/{product}/updates', [Owner\DashboardController::class, 'storeUpdate'])->name('owner.updates.store');
+        Route::post('/owner/products/{product}/uptime', [Owner\GrowthToolsController::class, 'enableUptime'])->name('owner.uptime.enable');
+        Route::delete('/owner/products/{product}/uptime', [Owner\GrowthToolsController::class, 'disableUptime'])->name('owner.uptime.disable');
         Route::delete('/owner/updates/{update}', [Owner\DashboardController::class, 'destroyUpdate'])->name('owner.updates.destroy');
     });
 });
@@ -389,11 +398,13 @@ Route::get('/moderation', Admin\ModerationController::class)
 // Stripe webhook (CSRF-exempt in bootstrap/app.php, verified by Stripe-Signature, 404 when monetization is disabled).
 Route::post('/webhooks/stripe', StripeWebhookController::class)->middleware('monetization')->name('webhooks.stripe');
 
-Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\OAuthController::class, 'redirect'])
-    ->whereIn('provider', ['google', 'github'])
-    ->name('oauth.redirect');
-Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\OAuthController::class, 'callback'])
-    ->whereIn('provider', ['google', 'github'])
-    ->name('oauth.callback');
+Route::middleware(['guest', 'throttle:oauth'])->group(function () {
+    Route::get('/auth/{provider}/redirect', [\App\Http\Controllers\Auth\OAuthController::class, 'redirect'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('oauth.redirect');
+    Route::get('/auth/{provider}/callback', [\App\Http\Controllers\Auth\OAuthController::class, 'callback'])
+        ->whereIn('provider', ['google', 'github'])
+        ->name('oauth.callback');
+});
 
 require __DIR__.'/auth.php';

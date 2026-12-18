@@ -39,4 +39,33 @@ return [
             'interval' => 'month',
         ],
     ],
+
+    /*
+     * Plan features (App\Domain\Billing\Services\PlanFeatures). `free` applies to every product owner; a plan key
+     * applies while the owner has an active subscription to it. Admins and super admins get every feature.
+     *
+     * - uptime_monitoring: the owner can monitor their product's website; checks run every `uptime_interval_minutes`.
+     * - widget_types: embeddable social-proof widget styles (badge | card | reviews).
+     * - widget_unbranded: hide the "Featured on ..." credit line in the widget.
+     */
+    'features' => [
+        'free' => [
+            'uptime_monitoring' => false,
+            'uptime_interval_minutes' => null,
+            'widget_types' => ['badge'],
+            'widget_unbranded' => false,
+        ],
+        'owner_pro' => [
+            'uptime_monitoring' => true,
+            'uptime_interval_minutes' => 5,
+            'widget_types' => ['badge', 'card', 'reviews'],
+            'widget_unbranded' => true,
+        ],
+    ],
+
+    /*
+     * While monetization is switched off nobody can buy a plan, so gated features would be unreachable. With this on
+     * (default) every owner gets the best plan's features until monetization is enabled.
+     */
+    'unlock_features_when_disabled' => (bool) env('MONETIZATION_UNLOCK_FEATURES_WHEN_DISABLED', true),
 ];

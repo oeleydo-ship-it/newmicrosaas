@@ -18,4 +18,7 @@ Schedule::job(new \App\Domain\Discovery\Jobs\RecomputeTrending)->everyTenMinutes
 Schedule::job(new \App\Domain\Analytics\Jobs\AggregateAnalytics)->dailyAt('00:15')->onOneServer();
 Schedule::call(fn () => app(\App\Domain\Analytics\Actions\PruneAnalytics::class)->handle())->dailyAt('04:00')->name('analytics:prune')->onOneServer();
 Schedule::job(new \App\Domain\Discovery\Jobs\SitemapGenerator)->dailyAt('04:30')->onOneServer();
+// Uptime monitoring (plan-gated): queue due checks every minute; keep 90 days of check history.
+Schedule::command('uptime:dispatch')->everyMinute()->onOneServer()->withoutOverlapping();
+Schedule::command('uptime:dispatch --prune')->dailyAt('04:15')->onOneServer();
 Schedule::command('blog:auto-generate')->hourly()->onOneServer()->withoutOverlapping();

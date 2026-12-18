@@ -239,6 +239,8 @@ class ProductController extends Controller
                 'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
                 'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),
                 'alternatives_to' => array_values(array_filter((array) ($product->alternatives_to ?? []))),
+                'is_unique' => (bool) $product->is_unique,
+                'uptime' => self::publicUptime($product),
                 'starting_price' => $product->starting_price,
                 'affiliate_commission' => $product->affiliate_commission,
                 'last_verified_at' => $product->last_verified_at?->toIso8601String(),
@@ -277,5 +279,24 @@ class ProductController extends Controller
             'seo' => SeoData::forProduct($product, url('/products/'.$product->slug)),
             'structured_data' => StructuredData::product($product, url('/products/'.$product->slug)),
         ] + ReviewListing::props($product, $request->user()));
+    }
+
+    /** Public uptime badge: only while the monitor is on and the owner's plan includes monitoring. */
+    private static function publicUptime(\App\Domain\Catalog\Models\Product $product): ?array
+    {
+        $monitor = \App\Domain\Monitoring\Models\UptimeMonitor::query()
+            ->where('product_id', $product->id)
+            ->where('enabled', true)
+            ->whereNotNull('last_checked_at')
+            ->first();
+        if ($monitor === null || ! app(\App\Domain\Billing\Services\PlanFeatures::class)->forProduct($product)['uptime_monitoring']) {
+            return null;
+        }
+
+        return [
+            'status' => $monitor->status,
+            'uptime_30d' => $monitor->uptimeSince(now()->subDays(30)),
+            'last_checked_at' => $monitor->last_checked_at?->toIso8601String(),
+        ];
     }
 }

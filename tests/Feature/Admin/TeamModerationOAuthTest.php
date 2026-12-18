@@ -64,6 +64,7 @@ it('authenticates users via Google and GitHub OAuth callbacks with CSRF state ve
         'https://www.googleapis.com/oauth2/v3/userinfo' => Http::response([
             'sub' => 'google-sub-123',
             'email' => 'jane@gmail.com',
+            'email_verified' => true,
             'name' => 'Jane Google',
             'picture' => 'https://lh3.googleusercontent.com/avatar.png',
         ]),
@@ -180,6 +181,7 @@ it('lets a submitter edit an approved submission, resubmit it for moderation, an
             'features' => ['New feature'],
             'pricing_model' => 'freemium',
             'launch_mode' => 'existing',
+            'alternatives_to' => ['Notion'],
             'links' => [],
         ])
         ->assertRedirect("/submissions/{$submission->id}/progress");

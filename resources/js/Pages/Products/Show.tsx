@@ -43,6 +43,8 @@ interface ProductDetail extends ProductCardData {
     tech_stack?: string[];
     indie_tags?: string[];
     alternatives_to?: string[];
+    is_unique?: boolean;
+    uptime?: { status: 'up' | 'down' | 'unknown'; uptime_30d: number | null; last_checked_at: string | null } | null;
     starting_price?: string | null;
     affiliate_commission?: string | null;
     last_verified_at?: string | null;
@@ -493,6 +495,25 @@ export default function Show({
                                                 Affiliate: {product.affiliate_commission}
                                             </span>
                                         )}
+                                        {product.uptime && product.uptime.status !== 'unknown' && (
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-semibold ${
+                                                    product.uptime.status === 'up'
+                                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                                        : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
+                                                }`}
+                                                title={product.uptime.last_checked_at ? `Last checked ${new Date(product.uptime.last_checked_at).toLocaleString()}` : undefined}
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={`h-2 w-2 rounded-full ${product.uptime.status === 'up' ? 'bg-emerald-500' : 'bg-red-500'}`}
+                                                />
+                                                Status: {product.uptime.status === 'up' ? 'UP' : 'DOWN'}
+                                                {product.uptime.uptime_30d !== null && (
+                                                    <span className="font-normal opacity-80">· {product.uptime.uptime_30d}% uptime (30d)</span>
+                                                )}
+                                            </span>
+                                        )}
                                         {product.last_verified_at && (
                                             <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
                                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -504,6 +525,17 @@ export default function Show({
                                             </span>
                                         )}
                                     </div>
+                                    {product.is_unique && (product.alternatives_to?.length ?? 0) === 0 && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-medium text-foreground/75">Alternative to:</span>
+                                            <span
+                                                className="rounded-full border border-violet-300 bg-violet-50 px-2.5 py-0.5 font-medium text-violet-700 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                                                title="The maker says no established tool does what this product does."
+                                            >
+                                                ✦ Unique: no direct alternatives
+                                            </span>
+                                        </div>
+                                    )}
                                     {(product.alternatives_to?.length ?? 0) > 0 && (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-medium text-foreground/75">Alternative to:</span>

@@ -39,6 +39,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -104,6 +105,14 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
+        // Password policy for registration, resets, changes and admin-created users: 8+ chars with letters and
+        // numbers; in production also refused if it appears in a known breach corpus (k-anonymity API).
+        Password::defaults(function () {
+            $rule = Password::min(8)->max(255)->letters()->numbers();
+
+            return $this->app->environment('production') ? $rule->uncompromised() : $rule;
+        });
+
         // The e2e fetch allow-list must never survive outside local/testing with debug on (docs/SECURITY-SSRF.md).
         if ((array) config('security.fetch_allow_hosts', []) !== [] && ! \App\Support\Security\FetchAllowList::active()) {
             \Illuminate\Support\Facades\Log::critical('E2E_ALLOW_HOSTS is set outside the local/testing environment with debug on; ignoring it. Remove it from this environment.', [
@@ -149,6 +158,20 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ai-search', fn (Request $r) => Limit::perMinute(10)->by('ai-search:'.$key($r)));
         RateLimiter::for('search-suggest', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
         RateLimiter::for('search-recent', fn (Request $r) => Limit::perMinute(60)->by($key($r)));
+
+        // Authentication endpoints (per IP; LoginRequest adds a per-account lockout on top).
+        RateLimiter::for('login', fn (Request $r) => Limit::perMinute(20)->by('login:'.$r->ip()));
+        RateLimiter::for('register', fn (Request $r) => [
+            Limit::perMinute(5)->by('register:min:'.$r->ip()),
+            Limit::perHour(20)->by('register:hour:'.$r->ip()),
+        ]);
+        RateLimiter::for('password-reset', fn (Request $r) => [
+            Limit::perMinute(5)->by('pw-reset:ip:'.$r->ip()),
+            Limit::perHour(10)->by('pw-reset:email:'.mb_strtolower((string) $r->input('email'))),
+        ]);
+        // Widget script: served from many visitors' browsers on makers' sites; cached, so a generous per-IP ceiling.
+        RateLimiter::for('widget', fn (Request $r) => Limit::perMinute(300)->by('widget:'.$r->ip()));
+        RateLimiter::for('oauth', fn (Request $r) => Limit::perMinute(20)->by('oauth:'.$r->ip()));
 
         // Submissions: 10/hour per user plus 30/hour per IP as a second layer; guest URL analysis: 3/hour per IP.
         RateLimiter::for('submit', fn (Request $r) => [

@@ -30,6 +30,7 @@ interface Draft {
     tech_stack?: string[];
     indie_tags?: string[];
     alternatives_to?: string[];
+    is_unique?: boolean;
     status_badges?: string[];
     links: { label: string; url: string }[];
 }
@@ -313,6 +314,7 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         tech_stack: draft.tech_stack ?? [],
         indie_tags: draft.indie_tags ?? [],
         alternatives_to: draft.alternatives_to ?? [],
+        is_unique: draft.is_unique ?? false,
         status_badges: draft.status_badges ?? [],
         links: draft.links,
     };
@@ -696,7 +698,17 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                 </div>
 
                                 <div>
-                                    <Label className="mb-1.5">Alternative to (pick up to 3 established tools)</Label>
+                                    <Label className="mb-1.5">
+                                        Alternative to <span className="text-destructive">*</span> (pick 1–3 established tools)
+                                    </Label>
+                                    <label className="mb-2 flex items-start gap-2 text-sm text-muted-foreground">
+                                        <input type="checkbox" className="mt-0.5 rounded border-border" {...register('is_unique')} />
+                                        <span>
+                                            <span className="font-medium text-foreground">This product is unique</span>: there is no established tool it
+                                            replaces. It will be shown with a “Unique” badge instead of an alternatives list.
+                                        </span>
+                                    </label>
+                                    {!values.is_unique && (
                                     <Controller
                                         control={control}
                                         name="alternatives_to"
@@ -772,7 +784,8 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                             );
                                         }}
                                     />
-                                    <FieldError message={errors.alternatives_to?.message} />
+                                    )}
+                                    <FieldError message={errors.alternatives_to?.message ?? errors.alternatives_to?.root?.message} />
                                 </div>
 
                                 <div>

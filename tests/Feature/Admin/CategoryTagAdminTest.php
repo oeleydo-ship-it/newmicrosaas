@@ -57,7 +57,7 @@ it('lists categories as a tree with product counts', function () {
 
 it('creates a category with SEO fields, icon from the whitelist and an audit row', function () {
     $this->actingAs($admin = roleUser('admin'))->post('/admin/categories', [
-        'name' => 'AI Writing', 'slug' => '', 'description' => 'Words', 'icon' => 'pen-tool',
+        'name' => 'AI Writing', 'slug' => '', 'description' => 'AI tools that write and edit text.', 'icon' => 'pen-tool',
         'seo_title' => 'Best AI writing tools', 'seo_description' => 'A list.', 'parent_id' => null, 'sort_order' => 3,
     ])->assertRedirect();
 
@@ -68,13 +68,15 @@ it('creates a category with SEO fields, icon from the whitelist and an audit row
 
 it('validates categories', function (array $over, string $key) {
     Category::factory()->create(['slug' => 'taken']);
-    $base = ['name' => 'X', 'slug' => '', 'icon' => null, 'parent_id' => null];
+    $base = ['name' => 'X', 'slug' => '', 'description' => 'A valid category description.', 'icon' => null, 'parent_id' => null];
     $this->actingAs(roleUser('admin'))->post('/admin/categories', array_merge($base, $over))->assertSessionHasErrors($key);
 })->with([
     'icon not in whitelist' => [['icon' => 'skull-crossbones-evil'], 'icon'],
     'dup slug' => [['slug' => 'taken'], 'slug'],
     'bad slug' => [['slug' => 'A B'], 'slug'],
     'no name' => [['name' => ''], 'name'],
+    'no description' => [['description' => ''], 'description'],
+    'description too short' => [['description' => 'Tools'], 'description'],
     'missing parent' => [['parent_id' => 99999], 'parent_id'],
     'seo title too long' => [['seo_title' => str_repeat('a', 256)], 'seo_title'],
 ]);
@@ -181,7 +183,7 @@ it('reindexes products when a tag is renamed (observer) and filters tags by sear
 });
 
 it('treats a null sort_order as 0 on create and update (column is NOT NULL)', function () {
-    $this->actingAs(roleUser('admin'))->post('/admin/categories', ['name' => 'NullSort', 'sort_order' => null])->assertSessionHasNoErrors();
+    $this->actingAs(roleUser('admin'))->post('/admin/categories', ['name' => 'NullSort', 'description' => 'Categories sorted by default order.', 'sort_order' => null])->assertSessionHasNoErrors();
     $c = Category::where('name', 'NullSort')->sole();
     expect($c->sort_order)->toBe(0);
 

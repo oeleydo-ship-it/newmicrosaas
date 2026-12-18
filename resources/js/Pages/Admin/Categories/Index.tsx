@@ -32,7 +32,7 @@ interface Cat {
 const schema = z.object({
     name: z.string().trim().min(1, 'Name is required.').max(255, 'Max 255 characters.'),
     slug: z.string().max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Lowercase letters, numbers and single hyphens only.').or(z.literal('')),
-    description: z.string().max(2000, 'Max 2000 characters.'),
+    description: z.string().trim().min(10, 'Describe the category in at least 10 characters.').max(2000, 'Max 2000 characters.'),
     icon: z.string(),
     parent_id: z.string(),
     sort_order: z.string().regex(/^\d{0,6}$/, 'Whole number, 0 or more.'),

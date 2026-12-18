@@ -176,6 +176,7 @@ it('allows submitters to launch submitted products and create standalone launche
             'launch_date' => $today,
             'launch_time' => '00:00',
             'tagline' => 'Launched directly without separate submission',
+            'alternatives_to' => ['Product Hunt'],
         ])
         ->assertRedirect('/owner/launches');
 

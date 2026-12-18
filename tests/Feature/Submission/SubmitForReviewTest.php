@@ -28,8 +28,24 @@ function editPayload(array $over = []): array
         'name' => 'Acme Notes', 'tagline' => 'Notes for teams', 'description' => "Line one.\n\nLine two.",
         'categories' => [], 'tags' => ['notes', 'teams'], 'features' => ['Realtime sync', 'Markdown'],
         'pricing_model' => 'freemium', 'links' => [['label' => 'GitHub', 'url' => 'https://github.com/acme']],
+        'alternatives_to' => ['Evernote'],
     ];
 }
+
+test('at least one alternative is required unless the product is declared unique', function () {
+    $owner = roleUser('user');
+    $s = readySubmission($owner);
+
+    $this->actingAs($owner)->postJson("/submissions/{$s->id}/submit", editPayload(['alternatives_to' => []]))
+        ->assertStatus(422)->assertJsonValidationErrors('alternatives_to');
+    $this->actingAs($owner)->postJson("/submissions/{$s->id}/submit", editPayload(['alternatives_to' => ['  ']]))
+        ->assertStatus(422)->assertJsonValidationErrors('alternatives_to');
+    expect(Product::count())->toBe(0);
+
+    $this->actingAs($owner)->post("/submissions/{$s->id}/submit", editPayload(['alternatives_to' => ['Notion'], 'is_unique' => true]))->assertRedirect();
+    $product = Product::sole();
+    expect($product->is_unique)->toBeTrue()->and($product->alternatives_to)->toBe([]);
+});
 
 test('submitting creates a pending product owned by nobody verified, recorded as submitted by the user', function () {
     $this->seed(\Database\Seeders\CategorySeeder::class);

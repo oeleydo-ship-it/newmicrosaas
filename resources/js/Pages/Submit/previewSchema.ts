@@ -42,6 +42,7 @@ export const previewSchema = z.object({
     tech_stack: z.array(z.string().max(50)).max(20, 'Select at most 20 technologies.'),
     indie_tags: z.array(z.string().max(40)).max(10),
     alternatives_to: z.array(z.string().max(60)).max(3, 'Select at most 3 tools.'),
+    is_unique: z.boolean(),
     status_badges: z.array(z.string()).max(4),
     links: z
         .array(
@@ -52,6 +53,13 @@ export const previewSchema = z.object({
         )
         .max(L.links.maxItems, `Max ${L.links.maxItems} links.`),
 }).superRefine((v, ctx) => {
+    if (!v.is_unique && v.alternatives_to.every((s) => s.trim() === '')) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['alternatives_to'],
+            message: 'Pick at least one tool this is an alternative to, or mark the product as unique.',
+        });
+    }
     if (v.launch_mode === 'scheduled' && v.launch_date.trim() === '') {
         ctx.addIssue({
             code: 'custom',
@@ -82,7 +90,8 @@ export function toPayload(v: PreviewFormValues) {
         founders: Array.from(new Set(v.founders.split(',').map((s) => s.trim()).filter(Boolean))).slice(0, 10),
         tech_stack: Array.from(new Set(v.tech_stack.map((s) => s.trim()).filter(Boolean))).slice(0, 20),
         indie_tags: Array.from(new Set(v.indie_tags.map((s) => s.trim()).filter(Boolean))).slice(0, 10),
-        alternatives_to: Array.from(new Set(v.alternatives_to.map((s) => s.trim()).filter(Boolean))).slice(0, 3),
+        alternatives_to: v.is_unique ? [] : Array.from(new Set(v.alternatives_to.map((s) => s.trim()).filter(Boolean))).slice(0, 3),
+        is_unique: v.is_unique,
         status_badges: v.status_badges,
         links: v.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })),
     };

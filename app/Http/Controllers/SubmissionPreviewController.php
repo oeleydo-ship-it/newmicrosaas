@@ -70,6 +70,7 @@ class SubmissionPreviewController extends Controller
                     'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
                     'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),
                     'alternatives_to' => array_values(array_filter((array) ($product->alternatives_to ?? []))),
+                    'is_unique' => (bool) $product->is_unique,
                     'status_badges' => array_values(array_filter((array) ($product->status_badges ?? []))),
                     'links' => $product->links->map(fn ($l) => ['label' => (string) $l->label, 'url' => (string) $l->url])->values()->all(),
                 ];

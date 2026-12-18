@@ -26,3 +26,17 @@ php artisan scout:import "App\Domain\Catalog\Models\Product"   # documents now c
 Until the index settings are synced and the index rebuilt, `/search?sort=trending` and `sort=rated` on Meilisearch will error (the search service then falls back to the database query) and indexed products lack the scores.
 
 The scheduler queues `RecomputeTrending` every 10 minutes (`schedule:run` must be running, plus a Horizon worker on the `default` queue). Scores are recomputed for every Published product, written in batched UPDATEs, and a product is re-sent to Meilisearch only when a score moved by more than `ranking.reindex.min_abs_delta` / `min_rel_delta`; smaller drift is stored in PostgreSQL but not reindexed, so the index may lag by that tolerance. Weights live in `config/ranking.php`; override at runtime with Settings keys `ranking.weights.{votes,reviews,freshness,rating,abuse_penalty}`, `ranking.review_half_life_days` and `ranking.top_rated.min_reviews` (picked up on the next run; the home page is cached for 5 minutes).
+
+## Categories and popular SaaS catalog (2026-12-18)
+`php artisan migrate` runs two data migrations:
+
+- `2026_12_18_000200_refresh_category_descriptions` adds the new categories (Invoicing, Email Marketing, Communication, HR & Payroll, Forms & Surveys, Security) and fills category descriptions that are empty or still the old one-line defaults. Descriptions an admin wrote are kept.
+- `2026_12_18_000300_seed_popular_saas_products` adds ~75 well-known SaaS products (CRM, invoicing, project management, ...) with their official links, categories and curated alternatives. Listings that already exist (same slug or website URL) are left untouched.
+
+The product seed writes to the database first and then indexes the new products in Meilisearch. If Meilisearch was unreachable, a warning is logged and the deploy still succeeds; then run:
+
+```
+php artisan scout:import "App\Domain\Catalog\Models\Product"
+```
+
+Both seeders are idempotent and can be re-run any time: `php artisan db:seed --class=ProductionSeeder --force`.
