@@ -26,7 +26,9 @@ import {
     Users,
     X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { RecentlyViewed } from '@/Components/domain/RecentlyViewed';
+import { recordProductView } from '@/lib/recentlyViewed';
+import { useEffect, useRef, useState } from 'react';
 import { ChangelogEntry, LinkedForumDiscussion, LinkedForumThread, ProductChangelogsPanel } from './partials/ProductChangelogAndForum';
 import { ProductCommentNode, ProductComments } from './partials/ProductComments';
 import { Reviews, ReviewsProps } from './partials/Reviews';
@@ -119,6 +121,12 @@ export default function Show({
     review_summary,
     review_viewer,
 }: ShowProps) {
+    useEffect(() => {
+        recordProductView(product);
+        // Re-record only when navigating to a different product.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [product.slug]);
+
     const [activeTab, setActiveTab] = useState<TabKey>('overview');
     const [slideIdx, setSlideIdx] = useState(0);
     const [copied, setCopied] = useState(false);
@@ -973,6 +981,8 @@ export default function Show({
                         )}
                     </aside>
                 </div>
+
+                <RecentlyViewed excludeSlug={product.slug} className="mt-10 border-t border-border pt-6" />
             </div>
         </PublicLayout>
     );
