@@ -8,7 +8,7 @@ export default function Index({ categories, seo }: { categories: CategoryCardDat
     return (
         <PublicLayout>
             <Head title="Categories">
-                <link rel="canonical" href={seo.canonical} />
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <h1 className="mb-6 text-3xl font-semibold tracking-tight">Categories</h1>

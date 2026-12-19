@@ -1,4 +1,5 @@
 import { BookmarkButton } from '@/Components/domain/BookmarkButton';
+import Breadcrumbs, { Crumb } from '@/Components/seo/Breadcrumbs';
 import { label } from '@/Components/domain/FilterSidebar';
 import { ProductCardData } from '@/Components/domain/ProductCard';
 import { UpvoteButton } from '@/Components/domain/UpvoteButton';
@@ -92,6 +93,7 @@ interface ShowProps {
         canonical: string;
         robots?: string;
         og?: { title: string; description: string; url: string; type: string; image?: string };
+        breadcrumbs?: Crumb[];
     };
     structured_data: Record<string, unknown>;
     reviews: ReviewsProps['reviews'];
@@ -101,7 +103,6 @@ interface ShowProps {
 }
 
 /** JSON-LD must not be able to close its own <script> element. */
-const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g, '\\u003c');
 
 type TabKey = 'overview' | 'changelog' | 'reviews' | 'features' | 'pricing';
 
@@ -206,22 +207,22 @@ export default function Show({
     return (
         <PublicLayout>
             <Head title={seo.title ?? product.name}>
-                <link rel="canonical" href={seo.canonical} />
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
                 {Boolean(seo.description ?? product.tagline) && (
-                    <meta name="description" content={seo.description ?? product.tagline ?? ''} />
+                    <meta head-key="description" name="description" content={seo.description ?? product.tagline ?? ''} />
                 )}
-                {seo.og && <meta property="og:title" content={seo.og.title} />}
-                {seo.og && <meta property="og:description" content={seo.og.description} />}
-                {seo.og && <meta property="og:url" content={seo.og.url} />}
-                {seo.og && <meta property="og:type" content={seo.og.type} />}
-                {Boolean(seo.og?.image) && <meta property="og:image" content={seo.og!.image} />}
-                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured_data) }} />
+                {seo.og && <meta head-key="og:title" property="og:title" content={seo.og.title} />}
+                {seo.og && <meta head-key="og:description" property="og:description" content={seo.og.description} />}
+                {seo.og && <meta head-key="og:url" property="og:url" content={seo.og.url} />}
+                {seo.og && <meta head-key="og:type" property="og:type" content={seo.og.type} />}
+                {Boolean(seo.og?.image) && <meta head-key="og:image" property="og:image" content={seo.og!.image} />}
             </Head>
 
             <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
                 <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] xl:grid-cols-[1fr_360px] xl:gap-12">
                     {/* LEFT MAIN COLUMN */}
                     <div className="min-w-0 space-y-6">
+                        <Breadcrumbs items={seo.breadcrumbs} />
                         {/* Header Row — Visit Website / Bookmark / Upvote button area preserved */}
                         <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
                             {product.logo_url ? (
@@ -713,7 +714,7 @@ export default function Show({
                                             <p className="text-xs font-semibold text-foreground">
                                                 Embed &ldquo;Featured on NewMicroSaaS&rdquo; Badge (unlocks dofollow link):
                                             </p>
-                                            <img src={product.badge_svg_url} alt={`Featured badge for ${product.name}`} className="h-12 w-auto" />
+                                            <img loading="lazy" src={product.badge_svg_url} alt={`Featured badge for ${product.name}`} className="h-12 w-auto" />
                                             <code className="block overflow-x-auto rounded-md border border-border bg-background p-2 font-mono text-[11px] text-muted-foreground">
                                                 {`<a href="${seo.canonical}" target="_blank" rel="noopener"><img src="${product.badge_svg_url}" alt="Featured on NewMicroSaaS" width="250" height="54" /></a>`}
                                             </code>

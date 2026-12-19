@@ -47,7 +47,7 @@ export default function UptimeChecker() {
     return (
         <PublicLayout>
             <Head title="Website Uptime Checker: is it down?">
-                <meta name="description" content="Free uptime checker: see instantly if a website is up or down, with HTTP status code and response time." />
+                <meta head-key="description" name="description" content="Free uptime checker: see instantly if a website is up or down, with HTTP status code and response time." />
             </Head>
             <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
                 <p className="text-sm font-medium text-primary">

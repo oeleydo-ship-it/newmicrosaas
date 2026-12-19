@@ -36,7 +36,7 @@ export default function UtmBuilder() {
     return (
         <PublicLayout>
             <Head title="Free UTM Builder: campaign URL generator">
-                <meta
+                <meta head-key="description"
                     name="description"
                     content="Build campaign URLs with UTM parameters in your browser. Keeps your existing query string and copies the link in one click."
                 />

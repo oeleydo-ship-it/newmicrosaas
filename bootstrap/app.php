@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\EnsureInstalled::class,
+            // Outside HandleInertiaRequests so it sees the finished page JSON (adds the seo_meta prop).
+            \App\Http\Middleware\ResolveSeoMeta::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,

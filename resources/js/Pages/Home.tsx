@@ -512,6 +512,10 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                 <div className="grid grid-cols-1 border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px]">
                     {/* Left Column: Today's Feed */}
                     <section aria-labelledby="today-feed-heading" className="min-w-0">
+                        {/* Names the feed for screen readers and keeps the outline h1 > h2 > h3 (the tabs are buttons). */}
+                        <h2 id="today-feed-heading" className="sr-only">
+                            {feedTab === 'week' ? 'Top products this week' : feedTab === 'updated' ? 'Recently updated products' : "Today's product launches"}
+                        </h2>
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-3">
                             <div className="flex items-center gap-2">
                                 <button

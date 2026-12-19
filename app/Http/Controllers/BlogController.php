@@ -135,6 +135,21 @@ class BlogController extends Controller
                 ],
             ],
             'related' => $related,
+            // Read by SeoMeta for the server-rendered head (the page keeps post.seo for its own use).
+            'seo' => [
+                'title' => $metaTitle,
+                'description' => $metaDescription,
+                'canonical' => $canonical,
+                'noindex' => (bool) $post->noindex,
+                'type' => 'article',
+                'image' => $post->og_image_url ?: $post->cover_image_url,
+                'json_ld' => $jsonLd,
+                'breadcrumbs' => [
+                    ['name' => 'Home', 'url' => url('/')],
+                    ['name' => 'Blog', 'url' => url('/blog')],
+                    ['name' => $post->title, 'url' => $canonical],
+                ],
+            ],
         ]);
     }
 

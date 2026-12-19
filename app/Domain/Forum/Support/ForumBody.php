@@ -10,13 +10,16 @@ use DOMElement;
  * Forum post bodies are rich text (HTML from the editor). Older posts are plain text.
  *
  * On top of the shared HtmlSanitizer allowlist, forum bodies only keep images that were
- * uploaded to this site (no hotlinked tracking pixels), and every link is marked
- * nofollow/ugc and opens in a new tab.
+ * uploaded to this site (no hotlinked tracking pixels). Links to other sites are user-generated:
+ * rel="ugc nofollow noopener noreferrer", new tab. Links to this site stay ordinary followed links,
+ * so threads pass internal link equity to listings and other threads.
  */
 final class ForumBody
 {
     /** Images uploaded through /forum/upload-image. */
     public const UPLOAD_PATTERN = '#^/media/forum/img-[a-f0-9]{16}\.(png|jpg|webp|gif)$#';
+
+    public const UGC_REL = 'ugc nofollow noopener noreferrer';
 
     private const BLOCK_TAGS = 'p|div|h[1-6]|li|blockquote|pre|figure|figcaption|tr|br|hr';
 
@@ -72,8 +75,13 @@ final class ForumBody
 
                     continue;
                 }
-                $a->setAttribute('target', '_blank');
-                $a->setAttribute('rel', 'nofollow ugc noopener noreferrer');
+                if (self::isInternalHref($a->getAttribute('href'))) {
+                    $a->removeAttribute('target');
+                    $a->removeAttribute('rel');
+                } else {
+                    $a->setAttribute('target', '_blank');
+                    $a->setAttribute('rel', self::UGC_REL);
+                }
             }
 
             // Drop figures left empty after removing foreign images.
@@ -122,22 +130,40 @@ final class ForumBody
         if (! preg_match_all('#<a\b[^>]*\bhref="([^"]*)"#i', $html, $m)) {
             return false;
         }
-        $ownHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
         foreach ($m[1] as $href) {
-            $href = html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            if (str_starts_with($href, '/') && ! str_starts_with($href, '//')) {
-                continue;
-            }
-            if (str_starts_with($href, '#')) {
-                continue;
-            }
-            $host = strtolower((string) parse_url($href, PHP_URL_HOST));
-            if ($host === '' || $host !== $ownHost) {
+            if (! self::isInternalHref(html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /** Relative paths, fragments and absolute links to this site's own host (with or without "www."). */
+    public static function isInternalHref(string $href): bool
+    {
+        $href = trim($href);
+        if ($href === '' || str_starts_with($href, '#')) {
+            return true;
+        }
+        if (str_starts_with($href, '/')) {
+            return ! str_starts_with($href, '//') && ! str_starts_with($href, '/\\');
+        }
+        if (! preg_match('#^https?://#i', $href)) {
+            return false; // mailto:, tel: and anything else count as external
+        }
+
+        $host = self::bareHost((string) parse_url($href, PHP_URL_HOST));
+        $own = self::bareHost((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+
+        return $host !== '' && $host === $own;
+    }
+
+    private static function bareHost(string $host): string
+    {
+        $host = strtolower(rtrim($host, '.'));
+
+        return str_starts_with($host, 'www.') ? substr($host, 4) : $host;
     }
 
     /** First image uploaded into the body, used as the feed thumbnail when there is no cover image. */

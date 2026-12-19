@@ -44,7 +44,7 @@ export default function AlternativesIndex({ products }: Props) {
                                 <Card className="flex h-full flex-col justify-between p-4 transition-shadow hover:shadow-md">
                                     <div className="flex items-start gap-3">
                                         {p.logo_url ? (
-                                            <img src={p.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+                                            <img loading="lazy" src={p.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
                                         ) : (
                                             <div
                                                 aria-hidden="true"

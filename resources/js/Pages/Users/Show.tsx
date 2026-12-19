@@ -22,6 +22,15 @@ interface ProfileData {
     website: string | null;
     email: string | null;
     reviews_count: number;
+    threads_count?: number;
+    replies_count?: number;
+}
+
+interface FounderProduct {
+    name: string;
+    href: string;
+    tagline: string | null;
+    logo_url: string | null;
 }
 
 interface ProfileReview {
@@ -36,6 +45,7 @@ interface ProfileReview {
 interface Props {
     profile: ProfileData;
     reviews: { data: ProfileReview[]; links: PaginationLink[]; total: number } | null;
+    products?: FounderProduct[];
     seo: { canonical: string; noindex: boolean };
 }
 
@@ -47,12 +57,12 @@ function hostname(url: string): string {
     }
 }
 
-export default function Show({ profile, reviews, seo }: Props) {
+export default function Show({ profile, reviews, products = [], seo }: Props) {
     return (
         <PublicLayout>
             <Head title={`${profile.name} (@${profile.username})`}>
-                <link rel="canonical" href={seo.canonical} />
-                {seo.noindex && <meta name="robots" content="noindex,nofollow" />}
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
+                {seo.noindex && <meta head-key="robots" name="robots" content="noindex, follow" />}
             </Head>
 
             <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -123,6 +133,36 @@ export default function Show({ profile, reviews, seo }: Props) {
                     </header>
                 </Card>
 
+                {products.length > 0 && (
+                    <section aria-labelledby="profile-products" className="mt-8">
+                        <h2 id="profile-products" className="mb-4 text-xl font-semibold tracking-tight">
+                            Products by {profile.name} ({products.length})
+                        </h2>
+                        <ul className="grid gap-3 sm:grid-cols-2">
+                            {products.map((p) => (
+                                <li key={p.href}>
+                                    <Link
+                                        href={p.href}
+                                        className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 transition hover:border-primary/40"
+                                    >
+                                        {p.logo_url ? (
+                                            <img src={p.logo_url} alt={`${p.name} logo`} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg border border-border object-cover" />
+                                        ) : (
+                                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-bold text-primary" aria-hidden="true">
+                                                {p.name.slice(0, 1)}
+                                            </span>
+                                        )}
+                                        <span className="min-w-0">
+                                            <span className="block truncate font-medium">{p.name}</span>
+                                            {p.tagline && <span className="block truncate text-sm text-muted-foreground">{p.tagline}</span>}
+                                        </span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
                 {!profile.details_visible ? (
                     <div className="mt-8">
                         <EmptyState
@@ -156,7 +196,7 @@ export default function Show({ profile, reviews, seo }: Props) {
                                         <li key={r.id} className="rounded-lg border border-border bg-surface p-4">
                                             <div className="flex items-start gap-3">
                                                 {r.product.logo_url ? (
-                                                    <img
+                                                    <img loading="lazy"
                                                         src={r.product.logo_url}
                                                         alt=""
                                                         className="h-10 w-10 shrink-0 rounded-md object-cover"

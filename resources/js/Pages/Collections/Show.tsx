@@ -32,8 +32,8 @@ export default function CollectionShow({ collection, products, seo }: Props) {
     return (
         <PublicLayout>
             <Head title={collection.name}>
-                <link rel="canonical" href={seo.canonical} />
-                {seo.noindex && <meta name="robots" content="noindex,nofollow" />}
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
+                {seo.noindex && <meta head-key="robots" name="robots" content="noindex, follow" />}
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <AdminFlash />

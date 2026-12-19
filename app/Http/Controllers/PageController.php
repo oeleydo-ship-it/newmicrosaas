@@ -39,6 +39,13 @@ class PageController extends Controller
                     'noindex' => $page->noindex,
                 ],
             ],
+            'seo' => [
+                'title' => $page->meta_title ?: $page->title,
+                'description' => $page->meta_description ?: $page->excerpt,
+                'canonical' => $page->canonical_url ?: url($page->publicUrl()),
+                'noindex' => (bool) $page->noindex,
+                'image' => $page->og_image_url,
+            ],
         ]);
     }
 }

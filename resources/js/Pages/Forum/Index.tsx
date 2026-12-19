@@ -1,3 +1,4 @@
+import Breadcrumbs, { Crumb } from '@/Components/seo/Breadcrumbs';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { FOUNDER_BADGE_MAP, FOUNDER_BADGES } from '@/lib/founderBadges';
 import { Head, Link, router } from '@inertiajs/react';
@@ -54,6 +55,7 @@ interface Props {
     q: string;
     badge?: string;
     posts: Paginated<ForumPostItem>;
+    seo?: { title?: string; breadcrumbs?: Crumb[] };
 }
 
 function PostCard({ post }: { post: ForumPostItem }) {
@@ -158,7 +160,7 @@ function PostCard({ post }: { post: ForumPostItem }) {
                 <a
                     href={post.link_url}
                     target="_blank"
-                    rel="noopener noreferrer nofollow"
+                    rel="ugc nofollow noopener noreferrer"
                     className="mt-2 inline-flex max-w-full items-center gap-1.5 truncate text-xs font-medium text-sky-600 hover:underline dark:text-sky-400"
                 >
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -178,7 +180,7 @@ function PostCard({ post }: { post: ForumPostItem }) {
     );
 }
 
-export default function ForumIndex({ topics, active_topic, sort, q, badge = '', posts }: Props) {
+export default function ForumIndex({ topics, active_topic, sort, q, badge = '', posts, seo }: Props) {
     const [search, setSearch] = useState(q);
 
     const baseUrl = active_topic ? `/forum/t/${active_topic.slug}` : '/forum';
@@ -200,12 +202,15 @@ export default function ForumIndex({ topics, active_topic, sort, q, badge = '', 
 
     return (
         <PublicLayout>
-            <Head title={active_topic ? `t/${active_topic.slug} — Community Forum` : 'Community Forum'} />
+            {/* Same title the server prints (ForumSeo::forFeed), so crawlers and visitors see one title. */}
+            <Head title={seo?.title ?? (active_topic ? `${active_topic.name} discussions` : 'Community Forum')} />
 
             <ForumShell
                 left={<ForumLeftRail topics={topics} activeSlug={active_topic?.slug} sort={sort} />}
                 right={<ForumRightRail topics={topics} activeTopic={active_topic} />}
             >
+                <Breadcrumbs items={seo?.breadcrumbs} className="mb-3 px-1" />
+
                 {/* Community banner (topic) or page heading (all) */}
                 {active_topic ? (
                     <div className="mb-4 overflow-hidden rounded-2xl border border-border">
@@ -216,8 +221,8 @@ export default function ForumIndex({ topics, active_topic, sort, q, badge = '', 
                                     <TopicAvatar slug={active_topic.slug} size="lg" />
                                 </span>
                                 <div className="pb-0.5">
-                                    <h1 className="text-xl font-bold tracking-tight sm:text-2xl">t/{active_topic.slug}</h1>
-                                    <p className="text-xs text-muted-foreground">{active_topic.name}</p>
+                                    <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{active_topic.name}</h1>
+                                    <p className="text-xs text-muted-foreground">t/{active_topic.slug}</p>
                                 </div>
                             </div>
                             <Link

@@ -5,6 +5,7 @@ namespace App\Domain\Catalog\Actions;
 use App\Domain\Admin\Models\AuditLog;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\Redirect;
 use App\Domain\Catalog\Services\SlugRetry;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +45,12 @@ class ManageCategory
                 $category->slug = $data['slug'];
             }
             $changed = array_keys($category->getDirty());
+            $oldSlug = $category->getOriginal('slug');
             $category->save();
+            // Keep old links and search results working: 301 from the previous URL.
+            if (in_array('slug', $changed, true) && filled($oldSlug)) {
+                Redirect::point('/categories/'.$oldSlug, '/categories/'.$category->slug);
+            }
             AuditLog::record($actor, 'category.updated', $category, ['changed' => $changed]);
 
             return $category;

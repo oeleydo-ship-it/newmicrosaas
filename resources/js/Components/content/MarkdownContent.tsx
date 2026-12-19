@@ -140,7 +140,7 @@ export function MarkdownContent({ content }: { content: string }) {
                     if (src.startsWith('/') || /^https?:\/\//i.test(src)) {
                         return (
                             <figure key={idx} className="my-6">
-                                <img
+                                <img loading="lazy"
                                     src={src}
                                     alt={alt}
                                     className="max-h-[480px] w-full rounded-xl border border-border bg-surface object-contain"

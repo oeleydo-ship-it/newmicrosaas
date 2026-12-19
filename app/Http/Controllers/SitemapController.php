@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Domain\Admin\Services\Settings;
 use App\Domain\Discovery\Jobs\SitemapGenerator;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
-/** Serves robots.txt, the chunked sitemap index (/sitemap.xml), and individual sitemap chunks (/sitemaps/{file}.xml). */
+/**
+ * Serves robots.txt, the chunked sitemap index (/sitemap.xml), and individual sitemap chunks (/sitemaps/{file}.xml).
+ * Sitemaps are rebuilt on request when older than 6 hours or after content changed (SitemapGenerator::markStale).
+ */
 class SitemapController extends Controller
 {
     public function robots(Settings $settings): Response
@@ -29,7 +33,7 @@ Disallow: /dashboard
 Disallow: /owner
 Disallow: /login
 Disallow: /register
-Disallow: /search
+Disallow: /api
 
 Sitemap: {$sitemap}
 TXT;
@@ -40,47 +44,55 @@ TXT;
 
     public function index(): Response
     {
-        $disk = Storage::disk('local');
-        $path = SitemapGenerator::DIR.'/sitemap.xml';
+        $this->ensureFresh();
 
-        if (! $disk->exists($path)) {
-            (new SitemapGenerator)->handle();
-        }
-
-        return $this->xmlResponse((string) $disk->get($path));
+        return $this->xmlResponse((string) Storage::disk('local')->get(SitemapGenerator::DIR.'/sitemap.xml'));
     }
 
     public function all(): Response
     {
-        $disk = Storage::disk('local');
-        $path = SitemapGenerator::DIR.'/sitemap-all.xml';
+        $this->ensureFresh();
 
+        return $this->xmlResponse((string) Storage::disk('local')->get(SitemapGenerator::DIR.'/sitemap-all.xml'));
+    }
+
+    public function chunk(string $file): Response
+    {
+        $sections = implode('|', SitemapGenerator::sectionNames());
+        if (! preg_match('/^('.$sections.')-\d+$/', $file)) {
+            abort(404);
+        }
+
+        $this->ensureFresh();
+
+        $disk = Storage::disk('local');
+        $path = SitemapGenerator::DIR.'/'.$file.'.xml';
         if (! $disk->exists($path)) {
-            (new SitemapGenerator)->handle();
+            abort(404);
         }
 
         return $this->xmlResponse((string) $disk->get($path));
     }
 
-    public function chunk(string $file): Response
+    /** Rebuild once (one request at a time) when the sitemap is missing, older than 6 hours or stale. */
+    private function ensureFresh(): void
     {
-        if (! preg_match('/^(static|products|categories|collections|pages|blog|forum|alternatives)-\d+$/', $file)) {
-            abort(404);
+        if (! SitemapGenerator::needsRegeneration()) {
+            return;
         }
 
-        $disk = Storage::disk('local');
-        $path = SitemapGenerator::DIR.'/'.$file.'.xml';
-        if (! $disk->exists($path)) {
-            // If no sitemap has been generated yet, generate once before deciding 404.
-            if (! $disk->exists(SitemapGenerator::DIR.'/sitemap.xml')) {
-                (new SitemapGenerator)->handle();
-            }
-            if (! $disk->exists($path)) {
-                abort(404);
+        $hasFiles = Storage::disk('local')->exists(SitemapGenerator::DIR.'/sitemap.xml');
+        $lock = Cache::lock('sitemap:regenerate', 120);
+        // With files on disk, a concurrent request serves the current version instead of waiting.
+        if ($hasFiles ? $lock->get() : $lock->block(60)) {
+            try {
+                if (SitemapGenerator::needsRegeneration()) {
+                    (new SitemapGenerator)->handle();
+                }
+            } finally {
+                $lock->release();
             }
         }
-
-        return $this->xmlResponse((string) $disk->get($path));
     }
 
     private function xmlResponse(string $xml): Response

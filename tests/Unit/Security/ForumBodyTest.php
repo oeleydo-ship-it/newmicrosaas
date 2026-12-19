@@ -46,13 +46,29 @@ it('only keeps images uploaded to the forum, and drops figures left empty', func
         ->and(substr_count($clean, '<figure>'))->toBe(1);
 });
 
-it('marks links nofollow ugc and opens them in a new tab', function () {
+it('marks external links ugc nofollow and opens them in a new tab', function () {
     $clean = ForumBody::sanitize('<p>See <a href="https://example.com" rel="dofollow" target="_self">this</a></p>');
 
     expect($clean)
-        ->toContain('rel="nofollow ugc noopener noreferrer"')
+        ->toContain('rel="ugc nofollow noopener noreferrer"')
         ->toContain('target="_blank"')
         ->not->toContain('dofollow');
+});
+
+it('keeps links to this site as ordinary followed links', function () {
+    config(['app.url' => 'https://newmicrosaas.com']);
+    $clean = ForumBody::sanitize(
+        '<p><a href="/products/acme" rel="nofollow" target="_blank">a</a> '
+        .'<a href="https://www.newmicrosaas.com/forum/t/general">b</a> '
+        .'<a href="https://newmicrosaas.com.evil.io/x">c</a> '
+        .'<a href="//evil.io/x">d</a></p>'
+    );
+
+    expect($clean)
+        ->toContain('<a href="/products/acme">a</a>')
+        ->toContain('<a href="https://www.newmicrosaas.com/forum/t/general">b</a>')
+        ->toContain('<a href="https://newmicrosaas.com.evil.io/x" target="_blank" rel="ugc nofollow noopener noreferrer">c</a>')
+        ->toContain('<a href="//evil.io/x" target="_blank" rel="ugc nofollow noopener noreferrer">d</a>');
 });
 
 it('turns legacy plain text into escaped paragraphs', function () {

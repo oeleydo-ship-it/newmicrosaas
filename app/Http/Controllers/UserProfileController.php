@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
+use App\Domain\Catalog\Services\FounderProducts;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Domain\Forum\Models\ForumComment;
+use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Community\Models\Review;
 use App\Domain\Identity\Models\Profile;
 use App\Domain\Identity\Services\PublicIdentity;
@@ -46,6 +49,16 @@ class UserProfileController extends Controller
                 ]);
         }
 
+        // Founder attribution: published listings are public facts, shown even on private profiles.
+        $products = FounderProducts::forUsers([$user->id], 12)[$user->id] ?? [];
+        $threadsCount = ForumPost::query()->where('user_id', $user->id)->whereNull('hidden_at')->count();
+        $repliesCount = ForumComment::query()->where('user_id', $user->id)->whereNull('hidden_at')->count();
+
+        // Private or empty profiles stay out of the index (links on them are still followed).
+        $thin = $threadsCount === 0 && $repliesCount === 0 && $reviewCount === 0 && $products === [];
+        $name = PublicIdentity::name($user);
+        $bio = $showDetails ? trim((string) $profile->bio) : '';
+
         return Inertia::render('Users/Show', [
             'profile' => [
                 'username' => $profile->username,
@@ -60,9 +73,18 @@ class UserProfileController extends Controller
                 'website' => $showDetails ? ProductCardPresenter::safeUrl($profile->website) : null,
                 'email' => $privileged ? $user->email : null,
                 'reviews_count' => $reviewCount,
+                'threads_count' => $threadsCount,
+                'replies_count' => $repliesCount,
             ],
+            'products' => $products,
             'reviews' => $reviews,
-            'seo' => ['canonical' => url('/u/'.$profile->username), 'noindex' => ! $profile->is_public],
+            'seo' => [
+                'title' => "{$name} (@{$profile->username})",
+                'description' => $bio !== '' ? $bio : "{$name} on the community: products, reviews and discussions.",
+                'canonical' => url('/u/'.$profile->username),
+                'type' => 'profile',
+                'noindex' => ! $profile->is_public || $thin,
+            ],
         ]);
     }
 }

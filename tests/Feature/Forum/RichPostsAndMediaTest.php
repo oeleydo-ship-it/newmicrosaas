@@ -87,7 +87,7 @@ it('publishes a rich post with image and video and shows them in the feed and on
         ->and($post->video_url)->toBe('https://youtu.be/dQw4w9WgXcQ')
         ->and($post->body)->toContain('<strong>summarises</strong>')
         ->not->toContain('<script')
-        ->toContain('rel="nofollow ugc noopener noreferrer"');
+        ->toContain('rel="ugc nofollow noopener noreferrer"');
 
     $this->get('/forum')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Forum/Index')

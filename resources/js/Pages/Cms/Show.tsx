@@ -28,15 +28,15 @@ export default function Show({ page }: Props) {
     return (
         <PublicLayout>
             <Head title={page.seo.meta_title}>
-                {page.seo.meta_description && <meta name="description" content={page.seo.meta_description} />}
-                {page.seo.meta_keywords && <meta name="keywords" content={page.seo.meta_keywords} />}
-                <link rel="canonical" href={page.seo.canonical_url} />
-                <meta property="og:title" content={page.seo.meta_title} />
-                {page.seo.meta_description && <meta property="og:description" content={page.seo.meta_description} />}
-                <meta property="og:type" content="website" />
-                <meta property="og:url" content={page.seo.canonical_url} />
-                {page.seo.og_image_url && <meta property="og:image" content={page.seo.og_image_url} />}
-                {page.seo.noindex && <meta name="robots" content="noindex, nofollow" />}
+                {page.seo.meta_description && <meta head-key="description" name="description" content={page.seo.meta_description} />}
+                {page.seo.meta_keywords && <meta head-key="keywords" name="keywords" content={page.seo.meta_keywords} />}
+                <link head-key="canonical" rel="canonical" href={page.seo.canonical_url} />
+                <meta head-key="og:title" property="og:title" content={page.seo.meta_title} />
+                {page.seo.meta_description && <meta head-key="og:description" property="og:description" content={page.seo.meta_description} />}
+                <meta head-key="og:type" property="og:type" content="website" />
+                <meta head-key="og:url" property="og:url" content={page.seo.canonical_url} />
+                {page.seo.og_image_url && <meta head-key="og:image" property="og:image" content={page.seo.og_image_url} />}
+                {page.seo.noindex && <meta head-key="robots" name="robots" content="noindex, nofollow" />}
             </Head>
 
             <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">

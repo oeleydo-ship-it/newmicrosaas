@@ -2,7 +2,6 @@
     $siteName = config('app.name', 'NewMicroSaaS');
     $homeTitle = $siteName.' — Discover the Best Micro-SaaS & AI Tools';
     $homeDescription = 'Discover, compare, and launch curated micro-SaaS and AI software products with honest community reviews, deals, and daily launches.';
-    $ogImage = '';
     $logoUrl = '';
     $googleVerify = '';
     $bingVerify = '';
@@ -21,7 +20,6 @@
         $homeDescription = trim((string) $siteSettings->get('seo_home_description', ''))
             ?: trim((string) $siteSettings->get('app_description', $homeDescription))
             ?: $homeDescription;
-        $ogImage = trim((string) $siteSettings->get('seo_default_og_image', ''));
         $logoUrl = trim((string) $siteSettings->get('app_logo_url', ''));
         $googleVerify = trim((string) $siteSettings->get('seo_google_site_verification', ''));
         $bingVerify = trim((string) $siteSettings->get('seo_bing_site_verification', ''));
@@ -44,10 +42,15 @@
             : url($path);
     };
 
-    $resolvedOgImage = $resolveAssetUrl($ogImage ?: $logoUrl ?: '/og-image.png');
     $resolvedLogoUrl = $resolveAssetUrl($logoUrl);
-    $canonicalUrl = url()->current();
     $siteUrl = url('/');
+
+    // Every page's head tags come from its `seo` prop (App\Support\Seo\SeoMeta). The same array goes to the
+    // client as `seo_meta`, where <SeoHead> keeps it current on navigation. Tags carry inertia="key" so the
+    // client replaces them instead of adding duplicates.
+    $seoMeta = app(\App\Support\Seo\SeoMeta::class)->forPage($page, request());
+    $page['props']['seo_meta'] = $seoMeta;
+    $isHome = request()->path() === '/';
 
     $schemaGraph = [
         [
@@ -98,26 +101,20 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title inertia>{{ $homeTitle }}</title>
-        <meta head-key="description" name="description" content="{{ $homeDescription }}">
-        <link head-key="canonical" rel="canonical" href="{{ $canonicalUrl }}">
+        <title inertia>{{ $seoMeta['title'] }}</title>
+        <meta inertia="description" name="description" content="{{ $seoMeta['description'] }}">
+        <meta inertia="robots" name="robots" content="{{ $seoMeta['robots'] }}">
+        <link inertia="canonical" rel="canonical" href="{{ $seoMeta['canonical'] }}">
         <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-
-        <meta head-key="og:site_name" property="og:site_name" content="{{ $siteName }}">
-        <meta head-key="og:type" property="og:type" content="website">
-        <meta head-key="og:title" property="og:title" content="{{ $homeTitle }}">
-        <meta head-key="og:description" property="og:description" content="{{ $homeDescription }}">
-        <meta head-key="og:url" property="og:url" content="{{ $canonicalUrl }}">
-        @if ($resolvedOgImage !== '')
-            <meta head-key="og:image" property="og:image" content="{{ $resolvedOgImage }}">
-        @endif
-
-        <meta head-key="twitter:card" name="twitter:card" content="{{ $resolvedOgImage !== '' ? 'summary_large_image' : 'summary' }}">
-        <meta head-key="twitter:title" name="twitter:title" content="{{ $homeTitle }}">
-        <meta head-key="twitter:description" name="twitter:description" content="{{ $homeDescription }}">
-        @if ($resolvedOgImage !== '')
-            <meta head-key="twitter:image" name="twitter:image" content="{{ $resolvedOgImage }}">
-        @endif
+        @foreach ($seoMeta['og'] as $property => $content)
+            <meta inertia="{{ $property }}" property="{{ $property }}" content="{{ $content }}">
+        @endforeach
+        @foreach ($seoMeta['twitter'] as $name => $content)
+            <meta inertia="{{ $name }}" name="{{ $name }}" content="{{ $content }}">
+        @endforeach
+        @foreach ($seoMeta['json_ld'] as $i => $schema)
+            <script inertia="ld-{{ $i }}" type="application/ld+json">{!! \App\Support\Seo\SeoMeta::encodeJsonLd($schema) !!}</script>
+        @endforeach
 
         @if ($googleVerify !== '')
             <meta name="google-site-verification" content="{{ $googleVerify }}">
@@ -126,7 +123,10 @@
             <meta name="msvalidate.01" content="{{ $bingVerify }}">
         @endif
 
-        <script type="application/ld+json">{!! json_encode($globalJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+        @if ($isHome)
+            {{-- Organization + WebSite (with the site search SearchAction) belong to the homepage. --}}
+            <script type="application/ld+json">{!! \App\Support\Seo\SeoMeta::encodeJsonLd($globalJsonLd) !!}</script>
+        @endif
 
         <script>
             window.__SITE_NAME__ = @json($siteName);

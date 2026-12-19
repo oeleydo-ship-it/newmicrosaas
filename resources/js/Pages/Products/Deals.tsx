@@ -40,7 +40,7 @@ export default function Deals({ deals }: Props) {
     return (
         <PublicLayout>
             <Head title="Deals & Perks — Micro-SaaS Discounts & Promo Codes">
-                <meta
+                <meta head-key="description"
                     name="description"
                     content="Exclusive indie micro-SaaS promo codes, lifetime deals, and founder discounts verified on NewMicroSaaS."
                 />
@@ -72,11 +72,12 @@ export default function Deals({ deals }: Props) {
                     />
                 ) : (
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                        <h2 className="sr-only">Current deals and perks</h2>
                         {deals.data.map((deal) => (
                             <Card key={deal.id} className="flex h-full flex-col gap-4 p-5">
                                 <div className="flex items-start gap-3">
                                     {deal.logo_url ? (
-                                        <img src={deal.logo_url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                                        <img src={deal.logo_url} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                                     ) : (
                                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-lg font-semibold text-primary">
                                             {deal.name.charAt(0).toUpperCase()}

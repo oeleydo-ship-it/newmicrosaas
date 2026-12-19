@@ -44,7 +44,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
     return (
         <PublicLayout>
             <Head title="Blog — Guides, Comparisons & AI SaaS Insights">
-                <meta
+                <meta head-key="description"
                     name="description"
                     content="Read curated AI and SaaS tool roundups, software comparisons, founder guides, and product launch insights."
                 />
@@ -157,7 +157,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                 <Card className="flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md">
                                     {post.cover_image_url && (
                                         <div className="aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted/30">
-                                            <img
+                                            <img loading="lazy"
                                                 src={post.cover_image_url}
                                                 alt={post.title}
                                                 className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"

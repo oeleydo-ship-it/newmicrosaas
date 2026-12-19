@@ -20,11 +20,11 @@ export default function AlternativeToTool({ tool, alternatives, seo }: Props) {
     return (
         <PublicLayout>
             <Head title={seo.title}>
-                <meta name="description" content={seo.description} />
-                <link rel="canonical" href={seo.canonical} />
-                <meta property="og:title" content={seo.title} />
-                <meta property="og:description" content={seo.description} />
-                <meta property="og:url" content={seo.canonical} />
+                <meta head-key="description" name="description" content={seo.description} />
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
+                <meta head-key="og:title" property="og:title" content={seo.title} />
+                <meta head-key="og:description" property="og:description" content={seo.description} />
+                <meta head-key="og:url" property="og:url" content={seo.canonical} />
             </Head>
 
             <script

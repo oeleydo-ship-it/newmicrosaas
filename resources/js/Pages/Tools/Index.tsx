@@ -9,7 +9,7 @@ export default function ToolsIndex() {
     return (
         <PublicLayout>
             <Head title="Free website tools">
-                <meta name="description" content="Free tools for makers: uptime and SEO checks, a UTM campaign URL builder and a WCAG colour contrast checker." />
+                <meta head-key="description" name="description" content="Free tools for makers: uptime and SEO checks, a UTM campaign URL builder and a WCAG colour contrast checker." />
             </Head>
             <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold tracking-tight">Free website tools</h1>

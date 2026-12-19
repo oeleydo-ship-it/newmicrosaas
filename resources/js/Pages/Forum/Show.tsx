@@ -33,6 +33,8 @@ import {
     VotePill,
 } from './partials/ForumChrome';
 import { isRichTextEmpty, RichTextEditor } from '@/Components/content/RichTextEditor';
+import Breadcrumbs, { Crumb } from '@/Components/seo/Breadcrumbs';
+import RelatedTopics, { RelatedLinks } from './partials/RelatedTopics';
 
 interface ForumCommentNode {
     id: number;
@@ -78,6 +80,8 @@ interface Props {
     topics?: ForumTopicItem[];
     allow_comments?: boolean;
     flag_reasons?: Record<string, string>;
+    related?: RelatedLinks;
+    seo?: { breadcrumbs?: Crumb[] };
 }
 
 type CommentSort = 'best' | 'new' | 'old';
@@ -386,6 +390,8 @@ export default function ForumShow({
     comment_sort = 'best',
     topics = [],
     allow_comments = true,
+    related,
+    seo,
     flag_reasons = {
         spam: 'Spam / scam',
         self_promotion: 'Excessive self-promotion',
@@ -437,12 +443,18 @@ export default function ForumShow({
 
     return (
         <PublicLayout>
-            <Head title={`${post.title} — Community Forum`} />
+            <Head title={post.title} />
 
             <ForumShell
                 left={<ForumLeftRail topics={topics} activeSlug={post.topic?.slug} sort={null} />}
-                right={<ForumRightRail topics={topics} activeTopic={activeTopic} />}
+                right={
+                    <>
+                        {related && <RelatedTopics related={related} className="mt-4" />}
+                        <ForumRightRail topics={topics} activeTopic={activeTopic} />
+                    </>
+                }
             >
+                <Breadcrumbs items={seo?.breadcrumbs} className="mb-3 px-1" />
                 <article className="px-1">
                     {/* Header row */}
                     <div className="flex items-start gap-2">
@@ -590,7 +602,7 @@ export default function ForumShow({
                         <a
                             href={post.link_url}
                             target="_blank"
-                            rel="noopener noreferrer nofollow"
+                            rel="ugc nofollow noopener noreferrer"
                             className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 text-sm hover:bg-muted/50"
                         >
                             <span className="min-w-0 truncate font-medium text-sky-600 dark:text-sky-400">
@@ -723,6 +735,9 @@ export default function ForumShow({
                         )}
                     </div>
                 </section>
+
+                {/* Below xl the right rail is hidden, so the same links follow the discussion. */}
+                {related && <RelatedTopics related={related} className="mt-8 xl:hidden" />}
             </ForumShell>
         </PublicLayout>
     );

@@ -14,6 +14,9 @@ it('generates chunked sitemaps containing only published products, categories, a
     $pub2 = Product::factory()->published()->create(['slug' => 'live-two']);
     $draft = Product::factory()->create(['slug' => 'secret-draft']);
     $cat = Category::factory()->create(['slug' => 'ai-agents']);
+    $emptyCat = Category::factory()->create(['slug' => 'nothing-here-yet']);
+    // Only categories with a published product are listed (empty ones are noindex).
+    $pub1->categories()->attach($cat->id);
 
     $user = User::factory()->create();
     $publicCol = ProductCollection::create(['user_id' => $user->id, 'name' => 'Best Agents', 'slug' => 'best-agents', 'is_public' => true]);
@@ -41,7 +44,10 @@ it('generates chunked sitemaps containing only published products, categories, a
         ->not->toContain('/products/secret-draft');
 
     $catsXml = $this->get('/sitemaps/categories-1.xml')->assertOk()->getContent();
-    expect($catsXml)->toContain('/categories/ai-agents');
+    expect($catsXml)->toContain('/categories/ai-agents')
+        ->toContain('<changefreq>daily</changefreq>')
+        ->not->toContain('/categories/nothing-here-yet');
+    expect($chunks)->not->toContain('categories-2.xml');
 
     $colsXml = $this->get('/sitemaps/collections-1.xml')->assertOk()->getContent();
     expect($colsXml)->toContain('/collections/best-agents')

@@ -1,6 +1,7 @@
 import '../css/app.css';
 
 
+import { renderPage } from '@/Components/seo/renderPage';
 import { ToastProvider } from '@/Components/ui/Toast';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
@@ -26,7 +27,7 @@ createInertiaApp({
     setup({ el, App, props }) {
         const tree = (
             <ToastProvider>
-                <App {...props} />
+                <App {...props}>{renderPage as never}</App>
             </ToastProvider>
         );
         // Server-rendered markup (Inertia SSR) is present: hydrate it instead of

@@ -34,7 +34,7 @@ export function SponsoredSlot({ items = [], className = '' }: { items?: Sponsore
                     <li key={item.placement_id ?? item.id}>
                         <Card className="flex h-full items-start gap-3 border-primary/30 bg-primary-soft/20 p-4 transition-shadow hover:shadow-md">
                             {item.logo_url ? (
-                                <img src={item.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+                                <img loading="lazy" src={item.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
                             ) : (
                                 <div
                                     aria-hidden="true"

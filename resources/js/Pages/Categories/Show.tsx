@@ -1,6 +1,7 @@
 import { DirectoryFilters, DirectoryOptions } from '@/Components/domain/FilterSidebar';
 import { ProductCardData } from '@/Components/domain/ProductCard';
 import { Paginated, ProductListing, Seo } from '@/Components/domain/ProductListing';
+import Breadcrumbs from '@/Components/seo/Breadcrumbs';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link } from '@inertiajs/react';
 import { Fragment } from 'react';
@@ -26,9 +27,10 @@ export default function Show({
     return (
         <PublicLayout>
             <Head title={`Best ${category.name} software`}>
-                {category.description && <meta name="description" content={category.description} />}
+                {category.description && <meta head-key="description" name="description" content={category.description} />}
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
+                <Breadcrumbs items={props.seo.breadcrumbs} className="mb-3" />
                 <h1 className="text-3xl font-semibold tracking-tight">{category.name}</h1>
                 {category.description && <p className="mt-2 max-w-3xl text-muted-foreground">{category.description}</p>}
                 {(category.top_products?.length ?? 0) > 0 && (

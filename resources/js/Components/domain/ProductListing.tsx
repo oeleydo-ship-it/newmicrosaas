@@ -1,3 +1,4 @@
+import { Crumb } from '@/Components/seo/Breadcrumbs';
 import { DirectoryFilters, DirectoryOptions, FilterSidebar } from '@/Components/domain/FilterSidebar';
 import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
 import { Button } from '@/Components/ui/Button';
@@ -18,6 +19,8 @@ export interface Paginated<T> {
 export interface Seo {
     canonical: string;
     noindex: boolean;
+    title?: string;
+    breadcrumbs?: Crumb[];
 }
 
 /** Shared listing body for /products and /categories/{slug}. */
@@ -51,8 +54,8 @@ export function ProductListing({
     return (
         <>
             <Head>
-                <link rel="canonical" href={seo.canonical} />
-                {seo.noindex && <meta name="robots" content="noindex,follow" />}
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
+                {seo.noindex && <meta head-key="robots" name="robots" content="noindex, follow" />}
             </Head>
             <div className="grid gap-8 lg:grid-cols-[16rem_1fr]">
                 <aside aria-label="Filters">

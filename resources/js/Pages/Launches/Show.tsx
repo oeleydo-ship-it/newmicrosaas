@@ -355,7 +355,7 @@ export default function Show({ launch, product, comments, timezone }: Props) {
 
                     {launch.ranking?.badge_url && (
                         <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-border pt-5">
-                            <img
+                            <img loading="lazy"
                                 src={launch.ranking.badge_url}
                                 alt={`${product.name} launch award badge`}
                                 width={260}

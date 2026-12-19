@@ -75,7 +75,7 @@ export default function SeoChecker() {
     return (
         <PublicLayout>
             <Head title="Free SEO Checker: audit any page">
-                <meta
+                <meta head-key="description"
                     name="description"
                     content="Free SEO checker: audit title, meta description, headings, Open Graph, robots.txt, sitemap and more, with a score and fixes."
                 />

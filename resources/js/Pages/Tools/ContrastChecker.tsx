@@ -69,7 +69,7 @@ export default function ContrastChecker() {
     return (
         <PublicLayout>
             <Head title="Free WCAG Color Contrast Checker">
-                <meta
+                <meta head-key="description"
                     name="description"
                     content="Check the contrast ratio between text and background colours against WCAG AA and AAA, right in your browser."
                 />

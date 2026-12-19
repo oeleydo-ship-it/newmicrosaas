@@ -42,7 +42,16 @@ class CategoryController extends Controller
 
         $props = ProductController::listingProps($request, $filters, $sort, url('/categories/'.$category->slug));
         // The fixed category itself does not make the page "filtered".
-        $props['seo']['noindex'] = array_diff_key($filters, ['category' => 1]) !== [] || $sort !== 'recent' || $props['products']->currentPage() > 1;
+        // An empty category is a thin page too.
+        $props['seo']['noindex'] = array_diff_key($filters, ['category' => 1]) !== [] || $sort !== 'recent'
+            || $props['products']->currentPage() > 1 || $props['products']->total() === 0;
+        $props['seo']['title'] = "Best {$category->name} software";
+        $props['seo']['description'] = $category->description ?: "Compare the best {$category->name} tools: features, pricing and community reviews.";
+        $props['seo']['breadcrumbs'] = [
+            ['name' => 'Home', 'url' => '/'],
+            ['name' => 'Categories', 'url' => '/categories'],
+            ['name' => $category->name, 'url' => '/categories/'.$category->slug],
+        ];
 
         // SaaSHub-style intro: the most upvoted published products in this category.
         $top = $category->products()

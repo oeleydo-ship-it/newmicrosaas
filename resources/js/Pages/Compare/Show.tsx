@@ -33,7 +33,7 @@ export default function CompareShow({ products, seo }: Props) {
     return (
         <PublicLayout>
             <Head title={`Compare ${title}`}>
-                <link rel="canonical" href={seo.canonical} />
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
                 <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -55,7 +55,7 @@ export default function CompareShow({ products, seo }: Props) {
                                     <th key={p.id} className="p-4 align-top">
                                         <div className="flex items-center gap-3">
                                             {p.logo_url ? (
-                                                <img src={p.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
+                                                <img loading="lazy" src={p.logo_url} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />
                                             ) : (
                                                 <div
                                                     aria-hidden="true"

@@ -277,7 +277,13 @@ class ProductController extends Controller
             'linked_forum_thread' => $linkedThread,
             'comments' => $buildComments(0),
             'similar' => ViewerVotes::mark($similar->map(fn (Product $p) => ProductCardPresenter::card($p))->values()->all(), $request->user()),
-            'seo' => SeoData::forProduct($product, url('/products/'.$product->slug)),
+            'seo' => SeoData::forProduct($product, url('/products/'.$product->slug)) + [
+                'breadcrumbs' => array_values(array_filter([
+                    ['name' => 'Home', 'url' => '/'],
+                    ($cat = $product->categories->first()) ? ['name' => $cat->name, 'url' => '/categories/'.$cat->slug] : ['name' => 'Products', 'url' => '/products'],
+                    ['name' => $product->name, 'url' => '/products/'.$product->slug],
+                ])),
+            ],
             'structured_data' => StructuredData::product($product, url('/products/'.$product->slug)),
         ] + ReviewListing::props($product, $request->user()));
     }

@@ -1,3 +1,4 @@
+import { renderPage } from '@/Components/seo/renderPage';
 import { ToastProvider } from '@/Components/ui/Toast';
 import { createInertiaApp } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
@@ -36,7 +37,7 @@ createServer((page) => {
 
             return (
                 <ToastProvider>
-                    <App {...props} />
+                    <App {...props}>{renderPage as never}</App>
                 </ToastProvider>
             );
         },

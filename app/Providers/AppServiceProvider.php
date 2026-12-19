@@ -108,6 +108,8 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
+        $this->bustSitemapOnContentChanges();
+
         // Password policy for registration, resets, changes and admin-created users: 8+ chars with letters and
         // numbers; in production also refused if it appears in a known breach corpus (k-anonymity API).
         Password::defaults(function () {
@@ -213,5 +215,30 @@ class AppServiceProvider extends ServiceProvider
 
             return $user->hasPermission($ability) ?: null;
         });
+    }
+
+    /**
+     * The sitemap is cached on disk for up to 6 hours; changes to anything it lists mark it stale so the next
+     * /sitemap.xml request rebuilds it. Only attributes that change a URL or whether it is indexable count.
+     */
+    private function bustSitemapOnContentChanges(): void
+    {
+        $watched = [
+            \App\Domain\Forum\Models\ForumPost::class => ['slug', 'title', 'body', 'hidden_at', 'is_locked', 'topic_id', 'comments_count'],
+            \App\Domain\Forum\Models\ForumTopic::class => ['slug'],
+            Product::class => ['slug', 'status'],
+            Category::class => ['slug'],
+            \App\Domain\Content\Models\BlogPost::class => ['slug', 'status', 'noindex', 'published_at'],
+            \App\Domain\Content\Models\Page::class => ['slug', 'status', 'noindex', 'published_at'],
+        ];
+
+        foreach ($watched as $model => $attributes) {
+            $model::saved(function ($record) use ($attributes) {
+                if ($record->wasRecentlyCreated || $record->wasChanged($attributes)) {
+                    \App\Domain\Discovery\Jobs\SitemapGenerator::markStale();
+                }
+            });
+            $model::deleted(fn () => \App\Domain\Discovery\Jobs\SitemapGenerator::markStale());
+        }
     }
 }

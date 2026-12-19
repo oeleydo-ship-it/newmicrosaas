@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Admin\Models\AuditLog;
 use App\Domain\Admin\Services\Settings;
+use App\Domain\Catalog\Models\Redirect;
 use App\Domain\Forum\Models\ForumComment;
 use App\Domain\Forum\Models\ForumFlag;
 use App\Domain\Forum\Models\ForumPost;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -165,12 +167,19 @@ class ForumController extends Controller
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:999'],
         ]);
 
-        $topic->update([
-            'name' => trim($validated['name']),
-            'slug' => $validated['slug'],
-            'description' => trim((string) ($validated['description'] ?? '')) ?: null,
-            'sort_order' => (int) ($validated['sort_order'] ?? 0),
-        ]);
+        $oldSlug = $topic->slug;
+        DB::transaction(function () use ($topic, $validated, $oldSlug) {
+            $topic->update([
+                'name' => trim($validated['name']),
+                'slug' => $validated['slug'],
+                'description' => trim((string) ($validated['description'] ?? '')) ?: null,
+                'sort_order' => (int) ($validated['sort_order'] ?? 0),
+            ]);
+            // Old topic links (and indexed URLs) 301 to the new one.
+            if ($oldSlug !== $topic->slug) {
+                Redirect::point('/forum/t/'.$oldSlug, '/forum/t/'.$topic->slug);
+            }
+        });
 
         $this->flushCache();
         AuditLog::record($request->user(), 'forum.topic.updated', $topic, ['slug' => $topic->slug]);

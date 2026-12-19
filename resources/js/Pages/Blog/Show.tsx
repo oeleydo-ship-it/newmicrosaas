@@ -1,4 +1,5 @@
 import { MarkdownContent } from '@/Components/content/MarkdownContent';
+import { encodeJsonLd } from '@/Components/seo/SeoHead';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import PublicLayout from '@/Layouts/PublicLayout';
@@ -60,21 +61,20 @@ export default function Show({ post, related }: Props) {
     return (
         <PublicLayout>
             <Head title={post.seo.meta_title}>
-                {post.seo.meta_description && <meta name="description" content={post.seo.meta_description} />}
-                <link rel="canonical" href={post.seo.canonical_url} />
-                <meta property="og:title" content={post.seo.meta_title} />
-                {post.seo.meta_description && <meta property="og:description" content={post.seo.meta_description} />}
-                <meta property="og:type" content="article" />
-                <meta property="og:url" content={post.seo.canonical_url} />
-                {post.seo.og_image_url && <meta property="og:image" content={post.seo.og_image_url} />}
-                <meta name="twitter:card" content="summary_large_image" />
-                <meta name="twitter:title" content={post.seo.meta_title} />
-                {post.seo.meta_description && <meta name="twitter:description" content={post.seo.meta_description} />}
-                {post.seo.noindex && <meta name="robots" content="noindex, nofollow" />}
+                {post.seo.meta_description && <meta head-key="description" name="description" content={post.seo.meta_description} />}
+                <link head-key="canonical" rel="canonical" href={post.seo.canonical_url} />
+                <meta head-key="og:title" property="og:title" content={post.seo.meta_title} />
+                {post.seo.meta_description && <meta head-key="og:description" property="og:description" content={post.seo.meta_description} />}
+                <meta head-key="og:type" property="og:type" content="article" />
+                <meta head-key="og:url" property="og:url" content={post.seo.canonical_url} />
+                {post.seo.og_image_url && <meta head-key="og:image" property="og:image" content={post.seo.og_image_url} />}
+                <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
+                <meta head-key="twitter:title" name="twitter:title" content={post.seo.meta_title} />
+                {post.seo.meta_description && <meta head-key="twitter:description" name="twitter:description" content={post.seo.meta_description} />}
+                {post.seo.noindex && <meta head-key="robots" name="robots" content="noindex, nofollow" />}
             </Head>
 
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(post.seo.json_ld) }} />
-            {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />}
+            {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: encodeJsonLd(faqJsonLd) }} />}
 
             <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link href="/blog" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">

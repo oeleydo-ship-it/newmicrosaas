@@ -68,8 +68,8 @@ export default function Sponsor({ siteName, honeypot, seo }: Props) {
     return (
         <PublicLayout>
             <Head title={seo.title}>
-                <meta name="description" content={seo.description} />
-                <link rel="canonical" href={seo.canonical} />
+                <meta head-key="description" name="description" content={seo.description} />
+                <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
                 <AdminFlash />

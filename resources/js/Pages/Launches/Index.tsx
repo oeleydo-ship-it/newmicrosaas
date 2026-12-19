@@ -103,6 +103,9 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                     })}
                 </nav>
 
+                {/* Keeps the outline h1 > h2 > h3 for the launch cards below. */}
+                <h2 className="sr-only">{TABS.find((t) => t.key === view)?.label ?? 'Launches'}</h2>
+
                 {launches.data.length === 0 ? (
                     <EmptyState
                         icon={<Rocket className="h-6 w-6" aria-hidden="true" />}
@@ -129,7 +132,7 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                                         {launch.ranking ? `#${launch.ranking.rank}` : index + 1}
                                     </span>
                                     {launch.product.logo_url ? (
-                                        <img
+                                        <img loading="lazy"
                                             src={launch.product.logo_url}
                                             alt=""
                                             className="h-12 w-12 shrink-0 rounded-lg object-cover"

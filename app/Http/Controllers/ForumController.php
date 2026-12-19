@@ -13,7 +13,9 @@ use App\Domain\Forum\Models\ForumFlag;
 use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
 use App\Domain\Forum\Models\ForumVote;
+use App\Domain\Catalog\Services\FounderProducts;
 use App\Domain\Forum\Support\ForumBody;
+use App\Domain\Forum\Support\ForumSeo;
 use App\Domain\Forum\Support\VideoEmbed;
 use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Models\User;
@@ -178,6 +180,7 @@ class ForumController extends Controller
             'badge' => $badge,
             'founder_badges' => \App\Domain\Catalog\Support\FounderBadges::options(),
             'posts' => $posts,
+            'seo' => ForumSeo::forFeed($activeTopic, $pageNum, (int) ($posts['total'] ?? 0), $badge !== ''),
         ]);
     }
 
@@ -307,7 +310,13 @@ class ForumController extends Controller
         $post = ForumPost::query()
             ->where('slug', $slug)
             ->whereNull('hidden_at')
-            ->with(['topic:id,name,slug', 'author:id,name', 'author.profile:id,user_id,username,display_name', 'product:id,name,slug'])
+            ->with([
+                'topic:id,name,slug',
+                'author:id,name',
+                'author.profile:id,user_id,username,display_name',
+                'product:id,name,slug',
+                'product.categories:id,name,slug',
+            ])
             ->firstOrFail();
 
         $viewer = $request->user();
@@ -377,7 +386,11 @@ class ForumController extends Controller
             ->where('user_id', $viewer->id)
             ->exists();
 
+        $image = $this->safeImage($post->image_url) ?? ForumBody::firstImage((string) $post->body);
+
         return Inertia::render('Forum/Show', [
+            'seo' => ForumSeo::forThread($post, $allComments, $image),
+            'related' => $this->relatedLinks($post),
             'post' => [
                 'id' => $post->id,
                 'title' => $post->title,
@@ -808,6 +821,52 @@ class ForumController extends Controller
         Storage::disk((string) config('screenshots.disk', 'local'))->put("forum/{$filename}", $optimized->bytes);
 
         return response()->json(['url' => "/media/forum/{$filename}"]);
+    }
+
+    /**
+     * "Related topics & hubs" for a thread: other threads in its topic, the topic and product hubs, and the
+     * author's published products. Two small queries, each eager-loaded; nothing per row.
+     *
+     * @return array<string, mixed>
+     */
+    private function relatedLinks(ForumPost $post): array
+    {
+        $threads = $post->topic_id === null ? [] : ForumPost::query()
+            ->where('topic_id', $post->topic_id)
+            ->whereKeyNot($post->id)
+            ->whereNull('hidden_at')
+            ->orderByDesc('is_pinned')
+            ->orderByRaw('(GREATEST(score, 0) + 2 * comments_count + 1) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - GREATEST(created_at, updated_at))) / 3600.0, 0) + 2, 1.2) DESC')
+            ->limit(4)
+            ->get(['id', 'title', 'slug', 'score', 'comments_count'])
+            ->map(fn (ForumPost $p) => [
+                'title' => $p->title,
+                'href' => '/forum/'.$p->slug,
+                'score' => (int) $p->score,
+                'comments_count' => (int) $p->comments_count,
+            ])->all();
+
+        $hubs = [];
+        if ($post->topic) {
+            $hubs[] = ['label' => "All {$post->topic->name} discussions", 'href' => '/forum/t/'.$post->topic->slug];
+        }
+        $hubs[] = ['label' => 'Community forum', 'href' => '/forum'];
+        if ($post->product) {
+            $hubs[] = ['label' => $post->product->name, 'href' => '/products/'.$post->product->slug];
+            if ($category = $post->product->categories->first()) {
+                $hubs[] = ['label' => "Best {$category->name} software", 'href' => '/categories/'.$category->slug];
+            }
+        }
+
+        return [
+            'threads' => $threads,
+            'hubs' => $hubs,
+            'author' => [
+                'name' => $this->authorName($post->author),
+                'username' => $post->author?->profile?->username,
+                'products' => $post->user_id ? FounderProducts::forUsers([$post->user_id], 3)[$post->user_id] ?? [] : [],
+            ],
+        ];
     }
 
     private function authorName(?User $user): string
