@@ -67,9 +67,43 @@ interface PostDetail {
 interface Props {
     post: PostDetail;
     comments: ForumCommentNode[];
+    comment_sort?: CommentSort;
     topics?: ForumTopicItem[];
     allow_comments?: boolean;
     flag_reasons?: Record<string, string>;
+}
+
+type CommentSort = 'best' | 'new' | 'old';
+
+const COMMENT_SORTS: { key: CommentSort; label: string }[] = [
+    { key: 'best', label: 'Best' },
+    { key: 'new', label: 'New' },
+    { key: 'old', label: 'Old' },
+];
+
+function CommentSortTabs({ slug, active }: { slug: string; active: CommentSort }) {
+    return (
+        <div className="flex items-center gap-2 text-xs" role="group" aria-label="Sort comments">
+            <span className="font-semibold text-muted-foreground">Sort by:</span>
+            {COMMENT_SORTS.map((opt) => (
+                <Link
+                    key={opt.key}
+                    href={`/forum/${slug}`}
+                    data={opt.key === 'best' ? {} : { comments: opt.key }}
+                    only={['comments', 'comment_sort']}
+                    preserveScroll
+                    preserveState
+                    replace
+                    aria-current={active === opt.key ? 'true' : undefined}
+                    className={`inline-flex h-7 items-center rounded-full px-3 font-semibold transition-colors ${
+                        active === opt.key ? 'bg-foreground text-background' : 'bg-muted text-foreground hover:bg-foreground/10'
+                    }`}
+                >
+                    {opt.label}
+                </Link>
+            ))}
+        </div>
+    );
 }
 
 const textBtn =
@@ -337,6 +371,7 @@ const menuItem = 'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm h
 export default function ForumShow({
     post,
     comments,
+    comment_sort = 'best',
     topics = [],
     allow_comments = true,
     flag_reasons = {
@@ -636,6 +671,12 @@ export default function ForumShow({
                         >
                             Sign in to join the conversation
                         </Link>
+                    )}
+
+                    {comments.length > 1 && (
+                        <div className="mt-5">
+                            <CommentSortTabs slug={post.slug} active={comment_sort} />
+                        </div>
                     )}
 
                     <div className="mt-6 space-y-5">

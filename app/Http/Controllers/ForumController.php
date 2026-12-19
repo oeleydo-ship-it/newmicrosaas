@@ -30,6 +30,9 @@ use Inertia\Response;
  */
 class ForumController extends Controller
 {
+    /** Allowed values for ?comments= on a post page; the first is the default. */
+    private const COMMENT_SORTS = ['best', 'new', 'old'];
+
     public function index(Request $request, ?string $topicSlug = null): Response
     {
         $this->ensureForumEnabled($request);
@@ -301,13 +304,22 @@ class ForumController extends Controller
             ? (int) (ForumVote::query()->where('post_id', $post->id)->where('user_id', $viewer->id)->value('value') ?? 0)
             : 0;
 
-        $allComments = ForumComment::query()
+        // Comment order applies at every level of the thread, since the tree is built from this list.
+        $commentSort = $request->query('comments');
+        $commentSort = is_string($commentSort) && in_array($commentSort, self::COMMENT_SORTS, true) ? $commentSort : 'best';
+
+        $commentsQuery = ForumComment::query()
             ->where('post_id', $post->id)
             ->whereNull('hidden_at')
-            ->with(['author:id,name', 'author.profile:id,user_id,username,display_name'])
-            ->orderByDesc('score')
-            ->orderBy('created_at')
-            ->get();
+            ->with(['author:id,name', 'author.profile:id,user_id,username,display_name']);
+
+        match ($commentSort) {
+            'new' => $commentsQuery->orderByDesc('created_at')->orderByDesc('id'),
+            'old' => $commentsQuery->orderBy('created_at')->orderBy('id'),
+            default => $commentsQuery->orderByDesc('score')->orderBy('created_at')->orderBy('id'),
+        };
+
+        $allComments = $commentsQuery->get();
 
         $commentVotes = [];
         if ($viewer && $allComments->isNotEmpty()) {
@@ -375,6 +387,7 @@ class ForumController extends Controller
                 'can_moderate' => $isModerator,
             ],
             'comments' => $buildTree(0),
+            'comment_sort' => $commentSort,
             'topics' => $this->topicsWithCounts(),
             'allow_comments' => filter_var(app(Settings::class)->get('forum_allow_comments', true), FILTER_VALIDATE_BOOLEAN),
             'flag_reasons' => ForumFlag::REASONS,
