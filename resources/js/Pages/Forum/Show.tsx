@@ -1,24 +1,33 @@
-import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
-import { Card } from '@/Components/ui/Card';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import axios from 'axios';
 import {
-    ArrowBigDown,
-    ArrowBigUp,
     ArrowLeft,
     ExternalLink,
     Flag,
     Lock,
-    MessageSquare,
+    MessageCircle,
+    MoreHorizontal,
     Pencil,
     Pin,
-    Reply,
+    Plus,
     Trash2,
     Unlock,
 } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import {
+    ForumLeftRail,
+    ForumRightRail,
+    ForumShell,
+    ForumTopicItem,
+    formatCount,
+    pillClass,
+    SharePill,
+    TopicAvatar,
+    timeAgo,
+    UserAvatar,
+    VotePill,
+} from './partials/ForumChrome';
 
 interface ForumCommentNode {
     id: number;
@@ -58,53 +67,85 @@ interface PostDetail {
 interface Props {
     post: PostDetail;
     comments: ForumCommentNode[];
+    topics?: ForumTopicItem[];
     allow_comments?: boolean;
     flag_reasons?: Record<string, string>;
+}
+
+const textBtn =
+    'inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60';
+
+function Composer({
+    placeholder,
+    submitLabel,
+    value,
+    onChange,
+    onSubmit,
+    onCancel,
+    processing,
+    error,
+    autoFocus = false,
+}: {
+    placeholder: string;
+    submitLabel: string;
+    value: string;
+    onChange: (v: string) => void;
+    onSubmit: (e: FormEvent) => void;
+    onCancel?: () => void;
+    processing: boolean;
+    error?: string;
+    autoFocus?: boolean;
+}) {
+    return (
+        <form
+            onSubmit={onSubmit}
+            className="rounded-2xl border border-border bg-background transition-colors focus-within:border-foreground/40"
+        >
+            <textarea
+                rows={3}
+                required
+                autoFocus={autoFocus}
+                placeholder={placeholder}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                className="block w-full resize-y rounded-t-2xl border-0 bg-transparent px-4 pt-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+            />
+            {error && <p className="px-4 text-xs text-destructive">{error}</p>}
+            <div className="flex items-center justify-end gap-2 px-2 pb-2">
+                {onCancel && (
+                    <button type="button" onClick={onCancel} className="h-8 rounded-full bg-muted px-3 text-xs font-semibold hover:bg-foreground/10">
+                        Cancel
+                    </button>
+                )}
+                <button
+                    type="submit"
+                    disabled={processing || value.trim() === ''}
+                    className="h-8 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                >
+                    {submitLabel}
+                </button>
+            </div>
+        </form>
+    );
 }
 
 function CommentItem({
     comment,
     postSlug,
-    isLocked,
-    allowComments,
-    canModerate,
+    postAuthor,
+    canReply,
 }: {
     comment: ForumCommentNode;
     postSlug: string;
-    isLocked: boolean;
-    allowComments: boolean;
-    canModerate: boolean;
+    postAuthor: string | null;
+    canReply: boolean;
 }) {
     const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
-    const [score, setScore] = useState(comment.score);
-    const [vote, setVote] = useState(comment.viewer_vote);
-    const [busy, setBusy] = useState(false);
     const [replying, setReplying] = useState(false);
     const [flagged, setFlagged] = useState(false);
+    const [collapsed, setCollapsed] = useState(false);
 
-    const replyForm = useForm({
-        body: '',
-        parent_id: comment.id,
-    });
-
-    const castVote = async (next: 1 | -1) => {
-        if (!auth?.user) {
-            router.visit('/login');
-            return;
-        }
-        if (busy) return;
-        const target = vote === next ? 0 : next;
-        setBusy(true);
-        try {
-            const res = await axios.post<{ vote: number; score: number }>(`/forum/comments/${comment.id}/vote`, {
-                value: target,
-            });
-            setVote(res.data.vote);
-            setScore(res.data.score);
-        } finally {
-            setBusy(false);
-        }
-    };
+    const replyForm = useForm({ body: '', parent_id: comment.id });
 
     const submitReply = (e: FormEvent) => {
         e.preventDefault();
@@ -117,147 +158,186 @@ function CommentItem({
         });
     };
 
-    const deleteComment = () => {
-        router.delete(`/forum/comments/${comment.id}`, { preserveScroll: true });
-    };
-
     const flagComment = () => {
         if (!auth?.user) {
             router.visit('/login');
             return;
         }
-        router.post(
-            `/forum/comments/${comment.id}/flag`,
-            { reason: 'spam' },
-            {
-                preserveScroll: true,
-                onSuccess: () => setFlagged(true),
-            },
-        );
+        router.post(`/forum/comments/${comment.id}/flag`, { reason: 'spam' }, { preserveScroll: true, onSuccess: () => setFlagged(true) });
     };
 
+    const displayName = comment.author_username ? `u/${comment.author_username}` : comment.author;
+    const isOp = postAuthor !== null && comment.author_username === postAuthor;
+
     return (
-        <div className="border-l-2 border-border pl-4">
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">
-                    {comment.author_username ? (
-                        <Link href={`/u/${comment.author_username}`} className="hover:underline">
-                            u/{comment.author_username}
-                        </Link>
-                    ) : (
-                        comment.author
-                    )}
-                </span>
+        <div className="relative" id={`comment-${comment.id}`}>
+            <div className="flex items-center gap-2 text-xs">
+                <UserAvatar name={displayName} />
+                {comment.author_username ? (
+                    <Link href={`/u/${comment.author_username}`} className="font-semibold text-foreground hover:underline">
+                        {displayName}
+                    </Link>
+                ) : (
+                    <span className="font-semibold text-foreground">{displayName}</span>
+                )}
+                {isOp && <span className="font-bold text-sky-600 dark:text-sky-400">OP</span>}
                 {comment.created_at && (
                     <>
-                        <span>•</span>
-                        <time dateTime={comment.created_at}>{new Date(comment.created_at).toLocaleString()}</time>
+                        <span className="text-muted-foreground" aria-hidden="true">•</span>
+                        <time dateTime={comment.created_at} title={new Date(comment.created_at).toLocaleString()} className="text-muted-foreground">
+                            {timeAgo(comment.created_at)}
+                        </time>
                     </>
                 )}
             </div>
 
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">{comment.body}</p>
-
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                <div className="inline-flex items-center gap-1">
+            {/* Thread line + collapse toggle sit in the gutter under the avatar */}
+            <div className="flex">
+                <div className="flex w-7 shrink-0 justify-center">
                     <button
                         type="button"
-                        aria-label="Upvote comment"
-                        disabled={busy}
-                        onClick={() => castVote(1)}
-                        className={`rounded p-0.5 ${vote === 1 ? 'text-primary' : 'hover:text-foreground'}`}
+                        onClick={() => setCollapsed((v) => !v)}
+                        aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
+                        aria-expanded={!collapsed}
+                        className="group relative flex w-full justify-center"
                     >
-                        <ArrowBigUp className={`h-4 w-4 ${vote === 1 ? 'fill-current' : ''}`} />
-                    </button>
-                    <span className="font-semibold tabular-nums">{score}</span>
-                    <button
-                        type="button"
-                        aria-label="Downvote comment"
-                        disabled={busy}
-                        onClick={() => castVote(-1)}
-                        className={`rounded p-0.5 ${vote === -1 ? 'text-destructive' : 'hover:text-foreground'}`}
-                    >
-                        <ArrowBigDown className={`h-4 w-4 ${vote === -1 ? 'fill-current' : ''}`} />
+                        {collapsed ? (
+                            <span className="mt-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground group-hover:text-foreground">
+                                <Plus className="h-3 w-3" aria-hidden="true" />
+                            </span>
+                        ) : (
+                            <span className="h-full w-px bg-border group-hover:w-0.5 group-hover:bg-foreground/50" />
+                        )}
                     </button>
                 </div>
 
-                {((!isLocked && allowComments) || canModerate) && Boolean(auth?.user) && (
-                    <button
-                        type="button"
-                        onClick={() => setReplying((v) => !v)}
-                        className="inline-flex items-center gap-1 font-medium hover:text-foreground"
-                    >
-                        <Reply className="h-3.5 w-3.5" aria-hidden="true" />
-                        Reply
-                    </button>
-                )}
+                <div className="min-w-0 flex-1 pl-2">
+                    {collapsed ? (
+                        <button type="button" onClick={() => setCollapsed(false)} className="py-1 text-xs text-muted-foreground hover:underline">
+                            {comment.replies.length > 0 ? `${comment.replies.length + 1} comments hidden` : 'Comment hidden'}
+                        </button>
+                    ) : (
+                        <>
+                            <p className="whitespace-pre-wrap pt-1 text-sm leading-relaxed text-foreground">{comment.body}</p>
 
-                {Boolean(auth?.user) && (
-                    <button
-                        type="button"
-                        onClick={flagComment}
-                        disabled={flagged}
-                        className="inline-flex items-center gap-1 font-medium hover:text-destructive disabled:opacity-60"
-                    >
-                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                        {flagged ? 'Reported' : 'Report spam'}
-                    </button>
-                )}
+                            <div className="-ml-2 mt-1 flex flex-wrap items-center gap-0.5">
+                                <VotePill
+                                    url={`/forum/comments/${comment.id}/vote`}
+                                    initialScore={comment.score}
+                                    initialVote={comment.viewer_vote}
+                                    variant="plain"
+                                    label="comment"
+                                />
+                                {canReply && Boolean(auth?.user) && (
+                                    <button type="button" onClick={() => setReplying((v) => !v)} className={textBtn}>
+                                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                                        Reply
+                                    </button>
+                                )}
+                                {Boolean(auth?.user) && (
+                                    <button type="button" onClick={flagComment} disabled={flagged} className={textBtn}>
+                                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                                        {flagged ? 'Reported' : 'Report'}
+                                    </button>
+                                )}
+                                {comment.can_delete && (
+                                    <button
+                                        type="button"
+                                        onClick={() => router.delete(`/forum/comments/${comment.id}`, { preserveScroll: true })}
+                                        className={`${textBtn} hover:text-destructive`}
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                        Delete
+                                    </button>
+                                )}
+                            </div>
 
-                {comment.can_delete && (
-                    <button
-                        type="button"
-                        onClick={deleteComment}
-                        className="inline-flex items-center gap-1 font-medium text-destructive hover:underline"
-                    >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Delete
-                    </button>
-                )}
+                            {replying && (
+                                <div className="mt-2">
+                                    <Composer
+                                        autoFocus
+                                        placeholder={`Reply to ${displayName}…`}
+                                        submitLabel="Reply"
+                                        value={replyForm.data.body}
+                                        onChange={(v) => replyForm.setData('body', v)}
+                                        onSubmit={submitReply}
+                                        onCancel={() => setReplying(false)}
+                                        processing={replyForm.processing}
+                                        error={replyForm.errors.body}
+                                    />
+                                </div>
+                            )}
+
+                            {comment.replies.length > 0 && (
+                                <div className="mt-3 space-y-4">
+                                    {comment.replies.map((reply) => (
+                                        <CommentItem
+                                            key={reply.id}
+                                            comment={reply}
+                                            postSlug={postSlug}
+                                            postAuthor={postAuthor}
+                                            canReply={canReply}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
+        </div>
+    );
+}
 
-            {replying && (
-                <form onSubmit={submitReply} className="mt-3 space-y-2">
-                    <textarea
-                        rows={3}
-                        required
-                        placeholder="Write a reply..."
-                        value={replyForm.data.body}
-                        onChange={(e) => replyForm.setData('body', e.target.value)}
-                        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    />
-                    <div className="flex items-center gap-2">
-                        <Button type="submit" size="sm" disabled={replyForm.processing}>
-                            Post Reply
-                        </Button>
-                        <Button type="button" variant="secondary" size="sm" onClick={() => setReplying(false)}>
-                            Cancel
-                        </Button>
-                    </div>
-                </form>
-            )}
+function OverflowMenu({ children }: { children: React.ReactNode }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
 
-            {comment.replies.length > 0 && (
-                <div className="mt-4 space-y-4">
-                    {comment.replies.map((reply) => (
-                        <CommentItem
-                            key={reply.id}
-                            comment={reply}
-                            postSlug={postSlug}
-                            isLocked={isLocked}
-                            allowComments={allowComments}
-                            canModerate={canModerate}
-                        />
-                    ))}
+    useEffect(() => {
+        if (!open) return;
+        const close = (e: MouseEvent) => {
+            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+        };
+        const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', esc);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', esc);
+        };
+    }, [open]);
+
+    return (
+        <div className="relative" ref={ref}>
+            <button
+                type="button"
+                aria-label="More options"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen((v) => !v)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    onClick={() => setOpen(false)}
+                    className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-lg"
+                >
+                    {children}
                 </div>
             )}
         </div>
     );
 }
 
+const menuItem = 'flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-muted';
+
 export default function ForumShow({
     post,
     comments,
+    topics = [],
     allow_comments = true,
     flag_reasons = {
         spam: 'Spam / scam',
@@ -268,40 +348,26 @@ export default function ForumShow({
     },
 }: Props) {
     const { auth } = usePage().props as unknown as { auth?: { user?: unknown } };
-    const [score, setScore] = useState(post.score);
-    const [vote, setVote] = useState(post.viewer_vote);
-    const [busy, setBusy] = useState(false);
     const [showFlagForm, setShowFlagForm] = useState(false);
     const [postFlagged, setPostFlagged] = useState(Boolean(post.viewer_flagged));
+    const [composerOpen, setComposerOpen] = useState(false);
 
     const commentForm = useForm({ body: '' });
-    const flagForm = useForm({
-        reason: 'spam',
-        details: '',
-    });
+    const flagForm = useForm({ reason: 'spam', details: '' });
 
-    const castPostVote = async (next: 1 | -1) => {
-        if (!auth?.user) {
-            router.visit('/login');
-            return;
-        }
-        if (busy) return;
-        const target = vote === next ? 0 : next;
-        setBusy(true);
-        try {
-            const res = await axios.post<{ vote: number; score: number }>(`/forum/${post.slug}/vote`, { value: target });
-            setVote(res.data.vote);
-            setScore(res.data.score);
-        } finally {
-            setBusy(false);
-        }
-    };
+    const canReply = (!post.is_locked && allow_comments) || post.can_moderate;
+    const hasMenu = post.can_moderate || post.can_edit || post.can_delete || Boolean(auth?.user);
+    const activeTopic = post.topic ? (topics.find((t) => t.slug === post.topic!.slug) ?? null) : null;
+    const authorLabel = post.author_username ? `u/${post.author_username}` : post.author;
 
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
         commentForm.post(`/forum/${post.slug}/comments`, {
             preserveScroll: true,
-            onSuccess: () => commentForm.reset('body'),
+            onSuccess: () => {
+                commentForm.reset('body');
+                setComposerOpen(false);
+            },
         });
     };
 
@@ -317,275 +383,282 @@ export default function ForumShow({
         });
     };
 
+    const goBack = () => {
+        if (window.history.length > 1) window.history.back();
+        else router.visit(post.topic ? `/forum/t/${post.topic.slug}` : '/forum');
+    };
+
     return (
         <PublicLayout>
             <Head title={`${post.title} — Community Forum`} />
 
-            <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
-                <Link
-                    href={post.topic ? `/forum/t/${post.topic.slug}` : '/forum'}
-                    className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                    Back to {post.topic ? `t/${post.topic.slug}` : 'Forum'}
-                </Link>
-
-                <Card className="mb-6 flex gap-4 p-6">
-                    <div className="flex flex-col items-center gap-1 rounded-lg bg-muted/40 px-2 py-3">
+            <ForumShell
+                left={<ForumLeftRail topics={topics} activeSlug={post.topic?.slug} sort={null} />}
+                right={<ForumRightRail topics={topics} activeTopic={activeTopic} />}
+            >
+                <article className="px-1">
+                    {/* Header row */}
+                    <div className="flex items-start gap-2">
                         <button
                             type="button"
-                            aria-label="Upvote post"
-                            disabled={busy}
-                            onClick={() => castPostVote(1)}
-                            className={`rounded p-1 ${vote === 1 ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                            onClick={goBack}
+                            aria-label="Go back"
+                            className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-foreground/10"
                         >
-                            <ArrowBigUp className={`h-6 w-6 ${vote === 1 ? 'fill-current' : ''}`} />
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                         </button>
-                        <span className="text-sm font-bold tabular-nums">{score}</span>
-                        <button
-                            type="button"
-                            aria-label="Downvote post"
-                            disabled={busy}
-                            onClick={() => castPostVote(-1)}
-                            className={`rounded p-1 ${vote === -1 ? 'text-destructive' : 'text-muted-foreground hover:text-foreground'}`}
-                        >
-                            <ArrowBigDown className={`h-6 w-6 ${vote === -1 ? 'fill-current' : ''}`} />
-                        </button>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            {post.topic && (
-                                <Link href={`/forum/t/${post.topic.slug}`} className="font-semibold text-foreground hover:underline">
-                                    t/{post.topic.slug}
-                                </Link>
-                            )}
-                            <span>•</span>
-                            <span>
-                                Posted by{' '}
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                            {post.topic && <TopicAvatar slug={post.topic.slug} size="md" />}
+                            <div className="min-w-0 text-xs leading-tight">
+                                <div className="flex flex-wrap items-center gap-x-1.5">
+                                    {post.topic && (
+                                        <Link href={`/forum/t/${post.topic.slug}`} className="font-semibold text-foreground hover:underline">
+                                            t/{post.topic.slug}
+                                        </Link>
+                                    )}
+                                    {post.created_at && (
+                                        <>
+                                            <span className="text-muted-foreground" aria-hidden="true">•</span>
+                                            <time
+                                                dateTime={post.created_at}
+                                                title={new Date(post.created_at).toLocaleString()}
+                                                className="text-muted-foreground"
+                                            >
+                                                {timeAgo(post.created_at)}
+                                            </time>
+                                        </>
+                                    )}
+                                </div>
                                 {post.author_username ? (
-                                    <Link href={`/u/${post.author_username}`} className="hover:underline">
-                                        u/{post.author_username}
+                                    <Link href={`/u/${post.author_username}`} className="text-muted-foreground hover:underline">
+                                        {authorLabel}
                                     </Link>
                                 ) : (
-                                    post.author
-                                )}
-                            </span>
-                            {post.created_at && (
-                                <>
-                                    <span>•</span>
-                                    <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString()}</time>
-                                </>
-                            )}
-                            {post.is_pinned && <Badge variant="default">Pinned</Badge>}
-                            {post.is_locked && <Badge variant="default">Locked</Badge>}
-                        </div>
-
-                        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{post.title}</h1>
-
-                        <div className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{post.body}</div>
-
-                        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4 text-xs">
-                            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                                <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                                {post.comments_count} {post.comments_count === 1 ? 'comment' : 'comments'}
-                            </span>
-
-                            {post.product && (
-                                <Link
-                                    href={`/products/${post.product.slug}`}
-                                    className="rounded-full bg-primary/10 px-3 py-1 font-medium text-primary hover:bg-primary/20"
-                                >
-                                    View product: {post.product.name}
-                                </Link>
-                            )}
-
-                            {post.link_url && (
-                                <a
-                                    href={post.link_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer nofollow"
-                                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                                >
-                                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                    Open link
-                                </a>
-                            )}
-
-                            <div className="ml-auto flex flex-wrap items-center gap-2">
-                                {post.can_moderate && (
-                                    <>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="secondary"
-                                            onClick={() => router.post(`/forum/${post.slug}/pin`, {}, { preserveScroll: true })}
-                                        >
-                                            <Pin className="h-3.5 w-3.5" aria-hidden="true" />
-                                            {post.is_pinned ? 'Unpin' : 'Pin'}
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="secondary"
-                                            onClick={() => router.post(`/forum/${post.slug}/lock`, {}, { preserveScroll: true })}
-                                        >
-                                            {post.is_locked ? (
-                                                <>
-                                                    <Unlock className="h-3.5 w-3.5" aria-hidden="true" /> Unlock
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Lock
-                                                </>
-                                            )}
-                                        </Button>
-                                    </>
-                                )}
-                                {post.can_edit && (
-                                    <Link
-                                        href={`/forum/${post.slug}/edit`}
-                                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
-                                    >
-                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Edit
-                                    </Link>
-                                )}
-                                {Boolean(auth?.user) && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="secondary"
-                                        disabled={postFlagged}
-                                        onClick={() => setShowFlagForm((v) => !v)}
-                                    >
-                                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                                        {postFlagged ? 'Reported' : 'Report'}
-                                    </Button>
-                                )}
-                                {post.can_delete && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => router.delete(`/forum/${post.slug}`)}
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                        Delete
-                                    </Button>
+                                    <span className="text-muted-foreground">{authorLabel}</span>
                                 )}
                             </div>
                         </div>
 
-                        {showFlagForm && !postFlagged && (
-                            <form
-                                onSubmit={submitFlag}
-                                className="mt-4 space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3.5"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <p className="text-xs font-semibold text-foreground">
-                                        Report this post to moderators
-                                    </p>
+                        {hasMenu && (
+                            <OverflowMenu>
+                                {post.can_edit && (
+                                    <Link href={`/forum/${post.slug}/edit`} className={menuItem} role="menuitem">
+                                        <Pencil className="h-4 w-4" aria-hidden="true" /> Edit post
+                                    </Link>
+                                )}
+                                {post.can_moderate && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            className={menuItem}
+                                            onClick={() => router.post(`/forum/${post.slug}/pin`, {}, { preserveScroll: true })}
+                                        >
+                                            <Pin className="h-4 w-4" aria-hidden="true" /> {post.is_pinned ? 'Unpin' : 'Pin'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            className={menuItem}
+                                            onClick={() => router.post(`/forum/${post.slug}/lock`, {}, { preserveScroll: true })}
+                                        >
+                                            {post.is_locked ? (
+                                                <Unlock className="h-4 w-4" aria-hidden="true" />
+                                            ) : (
+                                                <Lock className="h-4 w-4" aria-hidden="true" />
+                                            )}
+                                            {post.is_locked ? 'Unlock' : 'Lock'}
+                                        </button>
+                                    </>
+                                )}
+                                {Boolean(auth?.user) && (
                                     <button
                                         type="button"
-                                        onClick={() => setShowFlagForm(false)}
-                                        className="text-xs text-muted-foreground hover:text-foreground"
+                                        role="menuitem"
+                                        disabled={postFlagged}
+                                        className={`${menuItem} disabled:opacity-60`}
+                                        onClick={() => setShowFlagForm(true)}
                                     >
-                                        Cancel
+                                        <Flag className="h-4 w-4" aria-hidden="true" /> {postFlagged ? 'Reported' : 'Report'}
                                     </button>
-                                </div>
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    <select
-                                        value={flagForm.data.reason}
-                                        onChange={(e) => flagForm.setData('reason', e.target.value)}
-                                        className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                                )}
+                                {post.can_delete && (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className={`${menuItem} text-destructive`}
+                                        onClick={() => {
+                                            if (window.confirm('Delete this post? This cannot be undone.')) {
+                                                router.delete(`/forum/${post.slug}`);
+                                            }
+                                        }}
                                     >
-                                        {Object.entries(flag_reasons).map(([key, label]) => (
-                                            <option key={key} value={key}>
-                                                {label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <input
-                                        type="text"
-                                        placeholder="Optional details (e.g. spam link)"
-                                        value={flagForm.data.details}
-                                        onChange={(e) => flagForm.setData('details', e.target.value)}
-                                        className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
-                                    />
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Button type="submit" size="sm" disabled={flagForm.processing}>
-                                        Submit report
-                                    </Button>
-                                    <span className="text-[11px] text-muted-foreground">
-                                        Posts with multiple spam flags are automatically hidden for review.
-                                    </span>
-                                </div>
-                            </form>
+                                        <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
+                                    </button>
+                                )}
+                            </OverflowMenu>
                         )}
                     </div>
-                </Card>
+
+                    <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight">{post.title}</h1>
+
+                    {(post.is_pinned || post.is_locked || post.product) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            {post.is_pinned && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                    <Pin className="h-3 w-3" aria-hidden="true" /> Pinned
+                                </span>
+                            )}
+                            {post.is_locked && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                                    <Lock className="h-3 w-3" aria-hidden="true" /> Locked
+                                </span>
+                            )}
+                            {post.product && (
+                                <Link
+                                    href={`/products/${post.product.slug}`}
+                                    className="inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                                >
+                                    Product: {post.product.name}
+                                </Link>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">{post.body}</div>
+
+                    {post.link_url && (
+                        <a
+                            href={post.link_url}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border px-4 py-3 text-sm hover:bg-muted/50"
+                        >
+                            <span className="min-w-0 truncate font-medium text-sky-600 dark:text-sky-400">
+                                {post.link_url.replace(/^https?:\/\//, '')}
+                            </span>
+                            <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        </a>
+                    )}
+
+                    {/* Action pills */}
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                        <VotePill url={`/forum/${post.slug}/vote`} initialScore={post.score} initialVote={post.viewer_vote} />
+                        <a href="#comments" className={pillClass}>
+                            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                            {formatCount(post.comments_count)}
+                        </a>
+                        <SharePill path={`/forum/${post.slug}`} />
+                    </div>
+
+                    {showFlagForm && !postFlagged && (
+                        <form onSubmit={submitFlag} className="mt-4 space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-sm font-semibold">Report this post to moderators</p>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowFlagForm(false)}
+                                    className="text-xs text-muted-foreground hover:text-foreground"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                <select
+                                    value={flagForm.data.reason}
+                                    onChange={(e) => flagForm.setData('reason', e.target.value)}
+                                    className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm"
+                                >
+                                    {Object.entries(flag_reasons).map(([key, label]) => (
+                                        <option key={key} value={key}>
+                                            {label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <input
+                                    type="text"
+                                    placeholder="Optional details (e.g. spam link)"
+                                    value={flagForm.data.details}
+                                    onChange={(e) => flagForm.setData('details', e.target.value)}
+                                    className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm"
+                                />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button type="submit" size="sm" disabled={flagForm.processing}>
+                                    Submit report
+                                </Button>
+                                <span className="text-[11px] text-muted-foreground">
+                                    Posts with multiple spam flags are automatically hidden for review.
+                                </span>
+                            </div>
+                        </form>
+                    )}
+                </article>
 
                 {/* Comment composer */}
-                <Card className="mb-6 p-5">
+                <section id="comments" className="mt-6 scroll-mt-20 px-1">
                     {post.is_locked && !post.can_moderate ? (
-                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <p className="flex items-center gap-2 rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
                             <Lock className="h-4 w-4" aria-hidden="true" />
                             This discussion has been locked by a moderator. New comments are disabled.
                         </p>
                     ) : !allow_comments && !post.can_moderate ? (
-                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <p className="flex items-center gap-2 rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
                             <Lock className="h-4 w-4" aria-hidden="true" />
                             New forum comments are currently disabled by site administrators.
                         </p>
                     ) : auth?.user ? (
-                        <form onSubmit={submitComment} className="space-y-3">
-                            <textarea
-                                rows={3}
-                                required
-                                placeholder="Add a comment to the discussion..."
+                        composerOpen ? (
+                            <Composer
+                                autoFocus
+                                placeholder="What are your thoughts?"
+                                submitLabel="Comment"
                                 value={commentForm.data.body}
-                                onChange={(e) => commentForm.setData('body', e.target.value)}
-                                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                onChange={(v) => commentForm.setData('body', v)}
+                                onSubmit={submitComment}
+                                onCancel={() => setComposerOpen(false)}
+                                processing={commentForm.processing}
+                                error={commentForm.errors.body}
                             />
-                            {commentForm.errors.body && (
-                                <p className="text-xs text-destructive">{commentForm.errors.body}</p>
-                            )}
-                            <Button type="submit" disabled={commentForm.processing}>
-                                Post Comment
-                            </Button>
-                        </form>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setComposerOpen(true)}
+                                className="flex h-11 w-full items-center rounded-full border border-border px-4 text-left text-sm text-muted-foreground hover:border-foreground/40"
+                            >
+                                Join the conversation
+                            </button>
+                        )
                     ) : (
-                        <p className="text-sm text-muted-foreground">
-                            <Link href="/login" className="font-medium text-primary hover:underline">
-                                Sign in
-                            </Link>{' '}
-                            to join the conversation.
-                        </p>
+                        <Link
+                            href="/login"
+                            className="flex h-11 w-full items-center rounded-full border border-border px-4 text-sm text-muted-foreground hover:border-foreground/40"
+                        >
+                            Sign in to join the conversation
+                        </Link>
                     )}
-                </Card>
 
-                {/* Threaded Comments */}
-                <div className="space-y-5">
-                    {comments.length === 0 ? (
-                        <p className="py-6 text-center text-sm text-muted-foreground">
-                            No comments yet. Share your thoughts above!
-                        </p>
-                    ) : (
-                        comments.map((comment) => (
-                            <CommentItem
-                                key={comment.id}
-                                comment={comment}
-                                postSlug={post.slug}
-                                isLocked={post.is_locked}
-                                allowComments={allow_comments}
-                                canModerate={post.can_moderate}
-                            />
-                        ))
-                    )}
-                </div>
-            </div>
+                    <div className="mt-6 space-y-5">
+                        {comments.length === 0 ? (
+                            <div className="py-10 text-center">
+                                <MessageCircle className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                                <p className="mt-2 text-sm font-semibold">Be the first to comment</p>
+                                <p className="text-sm text-muted-foreground">Nobody's responded to this post yet.</p>
+                            </div>
+                        ) : (
+                            comments.map((comment) => (
+                                <CommentItem
+                                    key={comment.id}
+                                    comment={comment}
+                                    postSlug={post.slug}
+                                    postAuthor={post.author_username}
+                                    canReply={canReply}
+                                />
+                            ))
+                        )}
+                    </div>
+                </section>
+            </ForumShell>
         </PublicLayout>
     );
 }

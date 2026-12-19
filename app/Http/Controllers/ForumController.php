@@ -34,22 +34,7 @@ class ForumController extends Controller
     {
         $this->ensureForumEnabled($request);
 
-        $topics = Cache::remember('forum:topics:v1', 60, function () {
-            return ForumTopic::query()
-                ->withCount(['posts' => fn ($q) => $q->whereNull('hidden_at')])
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get(['id', 'name', 'slug', 'description'])
-                ->map(fn (ForumTopic $t) => [
-                    'id' => $t->id,
-                    'name' => $t->name,
-                    'slug' => $t->slug,
-                    'description' => $t->description,
-                    'posts_count' => (int) $t->posts_count,
-                ])
-                ->values()
-                ->all();
-        });
+        $topics = $this->topicsWithCounts();
 
         $activeTopic = null;
         if ($topicSlug !== null) {
@@ -276,6 +261,31 @@ class ForumController extends Controller
             ->with('toast', ['id' => uniqid('t', true), 'message' => 'Post published to the community forum.', 'variant' => 'success']);
     }
 
+    /**
+     * Topics with visible post counts, cached briefly. Shared by the feed and post pages.
+     *
+     * @return array<int, array{id:int,name:string,slug:string,description:?string,posts_count:int}>
+     */
+    private function topicsWithCounts(): array
+    {
+        return Cache::remember('forum:topics:v1', 60, function () {
+            return ForumTopic::query()
+                ->withCount(['posts' => fn ($q) => $q->whereNull('hidden_at')])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'slug', 'description'])
+                ->map(fn (ForumTopic $t) => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'slug' => $t->slug,
+                    'description' => $t->description,
+                    'posts_count' => (int) $t->posts_count,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
     public function show(Request $request, string $slug): Response
     {
         $post = ForumPost::query()
@@ -365,6 +375,7 @@ class ForumController extends Controller
                 'can_moderate' => $isModerator,
             ],
             'comments' => $buildTree(0),
+            'topics' => $this->topicsWithCounts(),
             'allow_comments' => filter_var(app(Settings::class)->get('forum_allow_comments', true), FILTER_VALIDATE_BOOLEAN),
             'flag_reasons' => ForumFlag::REASONS,
         ]);
