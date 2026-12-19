@@ -77,6 +77,9 @@ Route::get('/discover', [ProductController::class, 'index'])->name('discover');
 Route::get('/tools', [App\Http\Controllers\SiteToolsController::class, 'index'])->name('tools.index');
 Route::get('/tools/uptime-checker', [App\Http\Controllers\SiteToolsController::class, 'uptimePage'])->name('tools.uptime');
 Route::get('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoPage'])->name('tools.seo');
+// Fully client-side tools: no POST endpoint, nothing leaves the browser.
+Route::get('/tools/utm-builder', [App\Http\Controllers\SiteToolsController::class, 'utmPage'])->name('tools.utm');
+Route::get('/tools/contrast-checker', [App\Http\Controllers\SiteToolsController::class, 'contrastPage'])->name('tools.contrast');
 Route::middleware('throttle:site-tools')->group(function () {
     Route::post('/tools/uptime-checker', [App\Http\Controllers\SiteToolsController::class, 'uptimeCheck'])->name('tools.uptime.check');
     Route::post('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoCheck'])->name('tools.seo.check');
@@ -86,6 +89,12 @@ Route::get('/pricing', App\Http\Controllers\PricingController::class)->name('pri
 Route::get('/about', [StaticPageController::class, 'about'])->name('static.about');
 Route::get('/contact', [StaticPageController::class, 'contact'])->name('static.contact');
 Route::post('/contact', [StaticPageController::class, 'sendContact'])->middleware('throttle:5,1')->name('static.contact.send');
+
+// Newsletter sponsorship: public explainer + inquiry form (stored for admins; no email, no payment).
+Route::get('/newsletter/sponsor', [\App\Http\Controllers\SponsorshipInquiryController::class, 'create'])->name('newsletter.sponsor');
+Route::post('/newsletter/sponsor', [\App\Http\Controllers\SponsorshipInquiryController::class, 'store'])
+    ->middleware('throttle:sponsor-inquiry')
+    ->name('newsletter.sponsor.store');
 Route::get('/privacy', [StaticPageController::class, 'privacy'])->name('static.privacy');
 Route::get('/terms', [StaticPageController::class, 'terms'])->name('static.terms');
 Route::get('/p/{slug}', [PageController::class, 'show'])->name('pages.show');
@@ -150,6 +159,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 Route::get('/media/products/{product}/{file}', [App\Http\Controllers\MediaController::class, 'product'])->whereNumber('product')->name('media.product');
 Route::get('/media/blog/{file}', [App\Http\Controllers\MediaController::class, 'blog'])->name('media.blog');
+Route::get('/media/forum/{file}', [App\Http\Controllers\MediaController::class, 'forum'])->name('media.forum');
 Route::get('/media/branding/{file}', [App\Http\Controllers\MediaController::class, 'branding'])->name('media.branding');
 Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('/categories/{slug}', [CategoryController::class, 'show'])->name('categories.show');
@@ -160,6 +170,7 @@ Route::get('/forum/t/{topic}', [ForumController::class, 'index'])->name('forum.t
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/forum/create', [ForumController::class, 'create'])->name('forum.create');
     Route::post('/forum', [ForumController::class, 'store'])->middleware('throttle:review-create')->name('forum.store');
+    Route::post('/forum/upload-image', [ForumController::class, 'uploadImage'])->middleware('throttle:review')->name('forum.upload-image');
     Route::get('/forum/{slug}/edit', [ForumController::class, 'edit'])->name('forum.edit');
     Route::put('/forum/{slug}', [ForumController::class, 'update'])->middleware('throttle:review')->name('forum.update');
     Route::post('/forum/{slug}/flag', [ForumController::class, 'flagPost'])->middleware('throttle:review')->name('forum.flag');
@@ -389,6 +400,10 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::delete('/forum/topics/{topic}', [Admin\ForumController::class, 'destroyTopic'])->name('forum.topics.destroy');
     Route::post('/forum/flags/{flag}/resolve', [Admin\ForumController::class, 'resolveFlag'])->name('forum.flags.resolve');
     Route::put('/forum/settings', [Admin\ForumController::class, 'updateSettings'])->name('forum.settings.update');
+
+    // Newsletter sponsorship inquiries (contact details of prospective sponsors: admins only).
+    Route::get('/sponsorship-inquiries', [Admin\SponsorshipInquiryController::class, 'index'])->name('sponsorship-inquiries.index');
+    Route::patch('/sponsorship-inquiries/{inquiry}', [Admin\SponsorshipInquiryController::class, 'update'])->name('sponsorship-inquiries.update');
 });
 
 // Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).

@@ -86,6 +86,8 @@ class SubmissionPreviewController extends Controller
                 'domain' => $submission->domain,
                 'website_url' => $submission->normalized_url, // read-only on the page: the submission's URL, never an edit
                 'status' => $submission->status->value,
+                // First submission of a new listing: the deal/perk description is required (see ListingEditRequest).
+                'requires_deal' => $submission->product_id === null,
             ],
             'draft' => $draft,
             'provenance' => SubmissionPreview::provenance($result),

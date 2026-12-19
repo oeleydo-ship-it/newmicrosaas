@@ -21,6 +21,8 @@ class ForumPost extends Model
         'slug',
         'body',
         'link_url',
+        'image_url',
+        'video_url',
         'status_badges',
         'score',
         'comments_count',

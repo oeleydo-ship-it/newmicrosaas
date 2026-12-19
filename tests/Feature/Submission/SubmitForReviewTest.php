@@ -29,6 +29,8 @@ function editPayload(array $over = []): array
         'categories' => [], 'tags' => ['notes', 'teams'], 'features' => ['Realtime sync', 'Markdown'],
         'pricing_model' => 'freemium', 'links' => [['label' => 'GitHub', 'url' => 'https://github.com/acme']],
         'alternatives_to' => ['Evernote'],
+        // Required for new listings (DealDescription); a promo code stays optional.
+        'promo_description' => '20% off the first year for directory visitors',
     ];
 }
 

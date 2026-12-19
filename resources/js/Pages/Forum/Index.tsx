@@ -8,8 +8,11 @@ import {
     ForumRightRail,
     ForumShell,
     ForumTopicItem,
+    ForumVideo,
     formatCount,
     pillClass,
+    PostImage,
+    PostVideo,
     SharePill,
     TopicAvatar,
     timeAgo,
@@ -22,6 +25,8 @@ interface ForumPostItem {
     slug: string;
     excerpt: string;
     link_url: string | null;
+    image_url?: string | null;
+    video?: ForumVideo | null;
     status_badges?: string[];
     score: number;
     comments_count: number;
@@ -53,6 +58,7 @@ interface Props {
 
 function PostCard({ post }: { post: ForumPostItem }) {
     const open = () => router.visit(`/forum/${post.slug}`);
+    const hasMedia = Boolean(post.video || post.image_url);
 
     return (
         <article
@@ -132,7 +138,21 @@ function PostCard({ post }: { post: ForumPostItem }) {
                 </div>
             )}
 
-            {post.excerpt && <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-foreground/75">{post.excerpt}</p>}
+            {post.excerpt && (
+                <p className={`mt-1.5 text-sm leading-relaxed text-foreground/75 ${hasMedia ? 'line-clamp-2' : 'line-clamp-3'}`}>
+                    {post.excerpt}
+                </p>
+            )}
+
+            {post.video ? (
+                <div className="mt-3">
+                    <PostVideo video={post.video} title={post.title} />
+                </div>
+            ) : post.image_url ? (
+                <div className="mt-3">
+                    <PostImage src={post.image_url} alt={post.title} href={`/forum/${post.slug}`} />
+                </div>
+            ) : null}
 
             {post.link_url && (
                 <a

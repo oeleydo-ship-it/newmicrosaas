@@ -38,6 +38,8 @@ class SecurityHeaders
             "img-src 'self' data: https:{$viteOrigins}",
             "font-src 'self' data:{$viteOrigins}",
             "connect-src 'self'{$viteOrigins}".self::realtimeOrigin(),
+            // Only the video players forum posts may embed (ids are validated server-side).
+            "frame-src 'self' ".implode(' ', \App\Domain\Forum\Support\VideoEmbed::FRAME_HOSTS),
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "object-src 'none'",

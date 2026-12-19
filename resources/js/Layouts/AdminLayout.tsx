@@ -21,6 +21,7 @@ import {
     ShieldCheck,
     Tags,
     Users,
+    Handshake,
 } from 'lucide-react';
 import { PropsWithChildren } from 'react';
 import PublicLayout from './PublicLayout';
@@ -51,6 +52,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
                   ...(isSuperAdmin ? [{ label: 'Plans & pricing', href: '/admin/billing/plans', icon: <BadgeDollarSign className={icon} aria-hidden="true" /> }] : []),
                   { label: 'Payments', href: '/admin/payments', icon: <CreditCard className={icon} aria-hidden="true" /> },
                   { label: 'Sponsored', href: '/admin/featured', icon: <Megaphone className={icon} aria-hidden="true" /> },
+                  { label: 'Sponsor inquiries', href: '/admin/sponsorship-inquiries', icon: <Handshake className={icon} aria-hidden="true" /> },
                   { label: 'Analytics', href: '/admin/analytics', icon: <BarChart3 className={icon} aria-hidden="true" /> },
                   { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className={icon} aria-hidden="true" /> },
               ]

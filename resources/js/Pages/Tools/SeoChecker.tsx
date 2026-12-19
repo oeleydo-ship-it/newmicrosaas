@@ -1,9 +1,10 @@
+import { SocialCard, SocialPreview } from '@/Components/tools/SocialPreview';
 import { UrlForm } from '@/Components/tools/UrlForm';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { runTool, ToolError } from '@/lib/toolsApi';
 import { cn } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Code2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 type Status = 'pass' | 'warn' | 'fail';
@@ -28,6 +29,8 @@ interface SeoReport {
         status_code: number;
     };
     checks: SeoCheck[];
+    social?: SocialCard;
+    rendering?: { level: 'none' | 'possible' | 'likely'; words: number; signals: string[]; message: string | null };
     checked_at: string;
 }
 
@@ -127,6 +130,24 @@ export default function SeoChecker() {
                                     </p>
                                 </div>
                             </section>
+
+                            {report.social && <SocialPreview card={report.social} />}
+
+                            {report.rendering && report.rendering.level !== 'none' && report.rendering.message && (
+                                <section
+                                    role="note"
+                                    aria-label="JavaScript rendering notice"
+                                    className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 p-5"
+                                >
+                                    <Code2 className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+                                    <div>
+                                        <p className="font-medium">
+                                            {report.rendering.level === 'likely' ? 'Likely' : 'Possibly'} rendered with JavaScript (uncertain)
+                                        </p>
+                                        <p className="mt-1 text-sm text-muted-foreground">{report.rendering.message}</p>
+                                    </div>
+                                </section>
+                            )}
 
                             <section className="rounded-xl border border-border bg-surface">
                                 <h2 className="border-b border-border px-6 py-4 text-lg font-semibold">Checks</h2>

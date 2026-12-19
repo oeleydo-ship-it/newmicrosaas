@@ -16,9 +16,12 @@ class DealsController extends Controller
     {
         $deals = Product::query()
             ->where('status', ProductStatus::Published->value)
+            // A deal is a description (perks can be automatic, so no code is needed) or, for older listings, a code.
+            // Whitespace-only values from before validation existed do not count. Only published products are listed.
             ->where(function ($q) {
-                $q->where(fn ($s) => $s->whereNotNull('promo_code')->where('promo_code', '!=', ''))
-                    ->orWhere(fn ($s) => $s->whereNotNull('promo_description')->where('promo_description', '!=', ''));
+                // Postgres regex: at least one non-whitespace character (TRIM alone ignores newlines and tabs).
+                $q->whereRaw("promo_description ~ '\\S'")
+                    ->orWhereRaw("promo_code ~ '\\S'");
             })
             ->with('categories:id,name,slug')
             ->orderByDesc('votes_count')
@@ -26,8 +29,8 @@ class DealsController extends Controller
             ->paginate(24)
             ->through(fn (Product $p) => [
                 ...ProductCardPresenter::card($p),
-                'promo_code' => $p->promo_code,
-                'promo_description' => $p->promo_description,
+                'promo_code' => trim((string) $p->promo_code) ?: null,
+                'promo_description' => trim((string) $p->promo_description) ?: null,
             ]);
 
         return Inertia::render('Products/Deals', [

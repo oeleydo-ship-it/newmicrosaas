@@ -47,6 +47,18 @@ export const freeTools = [
         slug: 'seo-checker',
         href: '/tools/seo-checker',
         name: 'SEO Checker',
-        description: 'Audit any page: title, meta description, headings, Open Graph, sitemap, robots.txt and 20 checks with a score.',
+        description: 'Audit any page: 20 checks with a score, plus a social card preview and a JavaScript-rendering hint.',
+    },
+    {
+        slug: 'utm-builder',
+        href: '/tools/utm-builder',
+        name: 'UTM Builder',
+        description: 'Build campaign URLs with utm_source, utm_medium and utm_campaign, keeping your existing query string. Copy in one click.',
+    },
+    {
+        slug: 'contrast-checker',
+        href: '/tools/contrast-checker',
+        name: 'Color Contrast Checker',
+        description: 'Check text and background colours against WCAG AA and AAA, with the exact contrast ratio.',
     },
 ] as const;

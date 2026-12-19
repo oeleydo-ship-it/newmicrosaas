@@ -4,6 +4,8 @@ namespace App\Http\Requests\Submission;
 
 use App\Domain\Extraction\Schema\ListingSchema;
 use App\Domain\Catalog\Support\AlternativesRequirement;
+use App\Domain\Catalog\Support\DealDescription;
+use App\Domain\Submission\Models\Submission;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -40,7 +42,7 @@ class ListingEditRequest extends FormRequest
             'starting_price' => ['nullable', 'string', 'max:40'],
             'affiliate_commission' => ['nullable', 'string', 'max:60'],
             'promo_code' => ['nullable', 'string', 'max:60'],
-            'promo_description' => ['nullable', 'string', 'max:240'],
+            'promo_description' => ['nullable', 'string', 'max:'.DealDescription::MAX],
             'launch_mode' => ['sometimes', 'string', 'in:existing,scheduled'],
             'launch_date' => ['nullable', 'required_if:launch_mode,scheduled', 'date', 'after_or_equal:today'],
             'founders' => ['sometimes', 'array', 'max:10'],
@@ -77,7 +79,20 @@ class ListingEditRequest extends FormRequest
     /** Whitespace-only entries are dropped when saving, so they do not count towards the one required alternative. */
     public function after(): array
     {
-        return [fn (Validator $v) => AlternativesRequirement::check($v, $this->boolean('is_unique'), $this->input('alternatives_to'))];
+        return [
+            fn (Validator $v) => AlternativesRequirement::check($v, $this->boolean('is_unique'), $this->input('alternatives_to')),
+            // A deal/perk description is required the first time a product is submitted for review. Re-edits of an
+            // already linked product keep the old optional behaviour so existing listings are never blocked.
+            fn (Validator $v) => $this->isNewListing() ? DealDescription::check($v, $this->input('promo_description')) : null,
+        ];
+    }
+
+    /** True while the submission has not created its product yet (manual and analyzed flows alike). */
+    public function isNewListing(): bool
+    {
+        $submission = $this->route('submission');
+
+        return $submission instanceof Submission && $submission->product_id === null;
     }
 
     private function httpUrl(): Closure

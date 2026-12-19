@@ -2,6 +2,7 @@
 
 namespace App\Domain\Tools\Services;
 
+use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Support\Security\FetchFailedException;
 use App\Support\Security\FetchedPage;
 use App\Support\Security\SafeFetcher;
@@ -20,10 +21,20 @@ class SeoAnalyzer
     private const WARN = 'warn';
     private const FAIL = 'fail';
 
-    public function __construct(private readonly SafeFetcher $fetcher) {}
+    /** Raster types accepted for the social-card preview image (never SVG). */
+    private const PREVIEW_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
-    /** @return array{url: string, score: int, response_ms: int, summary: array<string, mixed>, checks: list<array{id: string, label: string, status: string, detail: string}>} */
-    public function analyze(string $url): array
+    /** Elements that client-side frameworks mount into; an empty one hints the HTML is filled in by JavaScript. */
+    private const MOUNT_IDS = ['root', 'app', '__next', '__nuxt', 'svelte', '___gatsby', 'q-app'];
+
+    public function __construct(
+        private readonly SafeFetcher $fetcher,
+        private readonly ImageOptimizer $optimizer,
+    ) {}
+
+    /** @return array{url: string, score: int, response_ms: int, summary: array<string, mixed>, checks: list<array{id: string, label: string, status: string, detail: string}>, social: array<string, mixed>, rendering: array<string, mixed>} */
+    /** @param bool $withPreviewImage fetch the social image for an inline preview (the public tool); stored audits skip it */
+    public function analyze(string $url, bool $withPreviewImage = true): array
     {
         $started = hrtime(true);
         $page = $this->fetcher->withLimits(totalTimeoutSeconds: 10)->get($url);
@@ -161,6 +172,17 @@ class SeoAnalyzer
         $add('links', 'Internal links', 2, $internal > 0 ? self::PASS : self::WARN,
             "{$internal} internal and {$external} external links.".($internal === 0 ? ' Link to your other pages so crawlers can discover them.' : ''));
 
+        $rendering = $this->renderingHints($dom, $xp, $words);
+        if ($rendering['level'] !== 'none') {
+            // Content-based checks read the HTML before any JavaScript runs; say so where it matters.
+            foreach ($checks as &$c) {
+                if (in_array($c['id'], ['content', 'h1', 'headings', 'image_alt', 'links'], true)) {
+                    $c['detail'] .= ' (Based on the HTML before JavaScript runs; see the rendering note.)';
+                }
+            }
+            unset($c);
+        }
+
         // --- Site files ---------------------------------------------------------------------------------------------
         $origin = $this->origin($page->finalUrl);
         $robotsTxt = $this->fetchText($origin.'/robots.txt', ['text/plain']);
@@ -197,7 +219,172 @@ class SeoAnalyzer
                 'status_code' => $page->status,
             ],
             'checks' => array_map(fn ($c) => array_diff_key($c, ['weight' => true]), $checks),
+            'social' => $this->socialCard($xp, $page->finalUrl, $title, $description, $withPreviewImage),
+            'rendering' => $rendering,
         ];
+    }
+
+    /**
+     * What a shared link would look like, from the same tags social networks read (with their usual fallbacks).
+     * The image is fetched through SafeFetcher and re-encoded, so the visitor's browser never contacts the site.
+     *
+     * @return array<string, mixed>
+     */
+    private function socialCard(\DOMXPath $xp, string $pageUrl, ?string $title, ?string $description, bool $fetchImage = true): array
+    {
+        $meta = fn (string $key) => $this->attr($xp, '//meta[@property="'.$key.'"]', 'content')
+            ?? $this->attr($xp, '//meta[@name="'.$key.'"]', 'content');
+
+        $ogTitle = $meta('og:title');
+        $ogDescription = $meta('og:description');
+        $ogImage = $this->absoluteUrl($meta('og:image'), $pageUrl);
+        $twImage = $this->absoluteUrl($meta('twitter:image') ?? $meta('twitter:image:src'), $pageUrl);
+        $card = strtolower((string) $meta('twitter:card'));
+
+        $clip = fn (?string $v, int $n) => $v === null ? null : mb_strimwidth($v, 0, $n, '…');
+        $imageUrl = $ogImage ?? $twImage;
+
+        $notes = [];
+        if ($ogTitle === null) {
+            $notes[] = $title !== null ? 'No og:title: networks fall back to the <title> tag.' : 'No og:title or <title>: networks may show the bare link.';
+        }
+        if ($ogDescription === null) {
+            $notes[] = $description !== null ? 'No og:description: networks fall back to the meta description.' : 'No og:description or meta description.';
+        }
+        if ($imageUrl === null) {
+            $notes[] = 'No og:image or twitter:image, so shared links show no picture.';
+        }
+        if ($card === '') {
+            $notes[] = 'No twitter:card: X shows a small "summary" card if it shows one at all.';
+        }
+        if ($twImage !== null && $ogImage !== null && $twImage !== $ogImage) {
+            $notes[] = 'X uses a different image (twitter:image) from other networks; the preview shows og:image.';
+        }
+
+        $image = match (true) {
+            $imageUrl === null => null,
+            $fetchImage => $this->previewImage($imageUrl),
+            default => ['url' => mb_strimwidth($imageUrl, 0, 500, '…'), 'status' => 'not_checked', 'preview' => null, 'width' => 0, 'height' => 0],
+        };
+        if ($image !== null && $image['status'] === 'ok' && ($image['width'] < 600 || $image['height'] < 315)) {
+            $notes[] = "The image is {$image['width']}×{$image['height']} px. Use at least 1200×630 px for sharp large previews.";
+        } elseif ($image !== null && $image['status'] === 'unreachable') {
+            $notes[] = 'The image could not be loaded as a PNG, JPEG, WebP or GIF from a public address, so networks may not show it either.';
+        }
+
+        return [
+            'title' => $clip($ogTitle ?? $title, 200),
+            'description' => $clip($ogDescription ?? $description, 300),
+            'site_name' => $clip($meta('og:site_name'), 100),
+            'host' => strtolower((string) parse_url($pageUrl, PHP_URL_HOST)),
+            'twitter' => [
+                'card' => $card !== '' ? $card : null,
+                'title' => $clip($meta('twitter:title') ?? $ogTitle ?? $title, 200),
+                'description' => $clip($meta('twitter:description') ?? $ogDescription ?? $description, 300),
+            ],
+            'image' => $image,
+            'notes' => $notes,
+        ];
+    }
+
+    /** @return array{url: string, status: string, preview: ?string, width: int, height: int} */
+    private function previewImage(string $url): array
+    {
+        $result = ['url' => mb_strimwidth($url, 0, 500, '…'), 'status' => 'unreachable', 'preview' => null, 'width' => 0, 'height' => 0];
+
+        try {
+            $bytes = $this->fetcher->withLimits(self::PREVIEW_IMAGE_TYPES, 5 * 1024 * 1024, 5)->get($url)->body;
+            $size = @getimagesizefromstring($bytes);
+            $thumb = $this->optimizer->thumbnail($bytes, 600);
+        } catch (\Throwable) {
+            return $result;
+        }
+
+        return [
+            'url' => $result['url'],
+            'status' => 'ok',
+            // Re-encoded WebP served inline: no third-party request from the visitor, no SVG or script content.
+            'preview' => 'data:image/webp;base64,'.base64_encode($thumb->bytes),
+            'width' => (int) ($size[0] ?? $thumb->width),
+            'height' => (int) ($size[1] ?? $thumb->height),
+        ];
+    }
+
+    private function absoluteUrl(?string $href, string $base): ?string
+    {
+        $href = trim((string) $href);
+        if ($href === '' || preg_match('/^(data|javascript|blob):/i', $href)) {
+            return null;
+        }
+        if (preg_match('#^https?://#i', $href)) {
+            return $href;
+        }
+        $p = parse_url($base);
+        $scheme = $p['scheme'] ?? 'https';
+        if (str_starts_with($href, '//')) {
+            return $scheme.':'.$href;
+        }
+        if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $href)) {
+            return null; // another scheme (ftp:, mailto: ...)
+        }
+        $origin = $this->origin($base);
+        if (str_starts_with($href, '/')) {
+            return $origin.$href;
+        }
+        $dir = preg_replace('#/[^/]*$#', '/', $p['path'] ?? '/') ?: '/';
+
+        return $origin.$dir.$href;
+    }
+
+    /**
+     * Heuristic only: this tool never runs JavaScript, so it cannot know what a browser would render. It reports
+     * "likely" / "possible" with the signals it saw, and never claims content is missing.
+     *
+     * @return array{level: string, words: int, signals: list<string>, message: ?string}
+     */
+    private function renderingHints(\DOMDocument $dom, \DOMXPath $xp, int $words): array
+    {
+        $signals = [];
+
+        foreach (self::MOUNT_IDS as $id) {
+            $node = $xp->query('//body//*[@id="'.$id.'"]')->item(0);
+            if ($node !== null && mb_strlen($this->clean($node->textContent)) < 40) {
+                $signals[] = "an empty app container (#{$id})";
+                break;
+            }
+        }
+        if ($xp->query('//body//app-root')->length > 0 && mb_strlen($this->clean((string) $xp->query('//body//app-root')->item(0)?->textContent)) < 40) {
+            $signals[] = 'an empty <app-root> element';
+        }
+
+        foreach ($xp->query('//noscript') as $ns) {
+            if (preg_match('/enable javascript|javascript (is )?(required|disabled)|requires javascript|turn on javascript/i', $ns->textContent)) {
+                $signals[] = 'a <noscript> message asking visitors to enable JavaScript';
+                break;
+            }
+        }
+
+        $scripts = $xp->query('//script[@src]')->length;
+        if ($scripts >= 3 && $words < 150) {
+            $signals[] = "{$scripts} external scripts with little text";
+        }
+
+        $level = match (true) {
+            $words < 50 && $signals !== [] => 'likely',
+            $words < 150 && $signals !== [] => 'possible',
+            default => 'none',
+        };
+
+        $message = $level === 'none' ? null : sprintf(
+            '%s The HTML we fetched has about %d words of visible text and contains %s. This checker reads the HTML without running JavaScript, '
+            .'so the content, heading, image and link checks may not match what visitors see. This does not mean the content is missing: '
+            .'search engines that render JavaScript may see the full page. Compare with a tool that renders the page to be sure.',
+            $level === 'likely' ? 'This page is probably rendered with JavaScript.' : 'This page may be rendered with JavaScript.',
+            $words,
+            implode(', ', $signals),
+        );
+
+        return ['level' => $level, 'words' => $words, 'signals' => $signals, 'message' => $message];
     }
 
     private function parse(string $html): \DOMDocument

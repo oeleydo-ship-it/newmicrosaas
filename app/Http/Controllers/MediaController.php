@@ -58,6 +58,30 @@ class MediaController extends Controller
         ]);
     }
 
+    /** Images members uploaded to forum posts (raster only, re-encoded on upload). */
+    public function forum(string $file): StreamedResponse|HttpResponse
+    {
+        abort_unless(preg_match('/^img-[a-f0-9]{16}\.(png|jpg|webp|gif)$/', $file, $m) === 1, 404);
+
+        $path = "forum/{$file}";
+        $disk = Storage::disk((string) config('screenshots.disk', 'local'));
+        abort_unless($disk->exists($path), 404);
+
+        $mime = match (strtolower($m[1])) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            default => 'image/jpeg',
+        };
+
+        return $disk->response($path, null, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'public, max-age=86400, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+        ]);
+    }
+
     public function blog(string $file): StreamedResponse|HttpResponse
     {
         abort_unless(preg_match('/^img-[a-f0-9]{16}\.(png|jpg|jpeg|webp|gif|svg)$/', $file, $m) === 1, 404);

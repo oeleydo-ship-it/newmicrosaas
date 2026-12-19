@@ -28,7 +28,7 @@ class SeoAuditRunner
         $previous = SeoAudit::query()->where('product_id', $product->id)->whereNotNull('score')->latest('id')->value('score');
 
         try {
-            $r = $this->analyzer->analyze($url);
+            $r = $this->analyzer->analyze($url, withPreviewImage: false);
             $audit = SeoAudit::query()->create([
                 'product_id' => $product->id,
                 'user_id' => $userId,

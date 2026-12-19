@@ -1,6 +1,7 @@
 import { CategoryCardData } from '@/Components/domain/CategoryCard';
 import { ProductCardData } from '@/Components/domain/ProductCard';
 import { SponsoredCard, SponsoredSlot } from '@/Components/domain/SponsoredSlot';
+import { TrendingThread, TrendingThreads } from '@/Components/domain/TrendingThreads';
 import { useBranding } from '@/Components/layout/Logo';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -79,6 +80,7 @@ interface Props {
     heroSponsor?: HeroSponsor | null;
     upcomingLaunches?: UpcomingLaunchItem[];
     popularSearches: string[];
+    trendingThreads?: TrendingThread[] | null;
     sponsored?: SponsoredCard[];
 }
 
@@ -277,11 +279,14 @@ function SidebarNewsletter() {
             </form>
             {form.errors.email && <p className="mt-2 text-xs text-destructive">{form.errors.email}</p>}
             {done && <p className="mt-2 text-xs text-success">Check your inbox to confirm your subscription.</p>}
+            <Link href="/newsletter/sponsor" className="mt-3 inline-block text-xs font-medium text-muted-foreground hover:text-primary">
+                Sponsor the newsletter →
+            </Link>
         </div>
     );
 }
 
-export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLaunches = [], sponsored = [] }: Props) {
+export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLaunches = [], sponsored = [], trendingThreads = [] }: Props) {
     const { name } = useBranding();
     const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
     const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
@@ -632,6 +637,9 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                 ))}
                             </ol>
                         </div>
+
+                        {/* Trending Discussions (null when the forum is disabled) */}
+                        {trendingThreads !== null && <TrendingThreads threads={trendingThreads} />}
 
                         {/* Upcoming Launches */}
                         <div className="p-6">

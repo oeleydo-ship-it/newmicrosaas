@@ -80,8 +80,8 @@ final class EnsureLaunchForumThread
 
         Cache::forget('forum:topics:v1');
         foreach (['hot', 'new', 'top'] as $s) {
-            Cache::forget('forum:feed:v1:all:'.$s);
-            Cache::forget('forum:feed:v1:product-launches:'.$s);
+            Cache::forget('forum:feed:v2:all:'.$s);
+            Cache::forget('forum:feed:v2:product-launches:'.$s);
         }
 
         return $post;

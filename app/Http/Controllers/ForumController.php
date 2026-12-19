@@ -13,7 +13,11 @@ use App\Domain\Forum\Models\ForumFlag;
 use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
 use App\Domain\Forum\Models\ForumVote;
+use App\Domain\Forum\Support\ForumBody;
+use App\Domain\Forum\Support\VideoEmbed;
+use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,8 +81,11 @@ class ForumController extends Controller
                     'product_id',
                     'title',
                     'slug',
-                    DB::raw('LEFT(body, 320) as body'),
+                    // Enough of the rich-text body for a 220-char excerpt and its first inline image.
+                    DB::raw('LEFT(body, 4000) as body'),
                     'link_url',
+                    'image_url',
+                    'video_url',
                     'status_badges',
                     'score',
                     'comments_count',
@@ -118,8 +125,10 @@ class ForumController extends Controller
                 'id' => $post->id,
                 'title' => $post->title,
                 'slug' => $post->slug,
-                'excerpt' => Str::limit(strip_tags((string) $post->body), 220),
+                'excerpt' => Str::limit(ForumBody::plainText((string) $post->body), 220),
                 'link_url' => $post->link_url,
+                'image_url' => $this->safeImage($post->image_url) ?? ForumBody::firstImage((string) $post->body),
+                'video' => VideoEmbed::fromUrl($post->video_url),
                 'status_badges' => array_values(array_filter((array) ($post->status_badges ?? []))),
                 'score' => (int) $post->score,
                 'comments_count' => (int) $post->comments_count,
@@ -141,7 +150,7 @@ class ForumController extends Controller
         };
 
         $cacheable = $search === '' && $badge === '' && $pageNum === 1;
-        $cacheKey = 'forum:feed:v1:'.($activeTopic['slug'] ?? 'all').':'.$sort;
+        $cacheKey = 'forum:feed:v2:'.($activeTopic['slug'] ?? 'all').':'.$sort;
         $posts = $cacheable
             ? Cache::remember($cacheKey, 20, $buildPosts)
             : $buildPosts();
@@ -213,8 +222,9 @@ class ForumController extends Controller
         $validated = $request->validate([
             'topic_id' => ['required', 'integer', 'exists:forum_topics,id'],
             'title' => ['required', 'string', 'min:4', 'max:180'],
-            'body' => ['required', 'string', 'min:10', 'max:10000'],
+            'body' => $this->richBodyRules(10, 10000),
             'link_url' => ['nullable', 'url:http,https', 'max:255'],
+            ...$this->mediaRules(),
             'status_badges' => ['sometimes', 'array', 'max:4'],
             'status_badges.*' => ['string', Rule::in(\App\Domain\Catalog\Support\FounderBadges::keys())],
             'product_id' => [
@@ -223,12 +233,13 @@ class ForumController extends Controller
                 Rule::exists('products', 'id')->where('status', ProductStatus::Published->value),
             ],
         ]);
+        $validated['body'] = ForumBody::sanitize($validated['body']);
 
         if (! $isAdmin && ! empty($validated['link_url']) && ! filter_var($settings->get('forum_allow_external_links', true), FILTER_VALIDATE_BOOLEAN)) {
             return back()->withErrors(['link_url' => 'External links in forum posts are disabled by the administrator.'])->withInput();
         }
 
-        if (! $isAdmin && ($blocked = $this->findBlockedKeyword($validated['title'].' '.$validated['body'], $settings)) !== null) {
+        if (! $isAdmin && ($blocked = $this->findBlockedKeyword($validated['title'].' '.ForumBody::plainText($validated['body']).' '.$validated['body'].' '.($validated['video_url'] ?? ''), $settings)) !== null) {
             return back()->withErrors(['body' => 'Your post triggered the community spam filter. Please revise and try again.'])->withInput();
         }
 
@@ -242,8 +253,10 @@ class ForumController extends Controller
                 'product_id' => $validated['product_id'] ?? null,
                 'title' => trim($validated['title']),
                 'slug' => $slug,
-                'body' => trim($validated['body']),
+                'body' => $validated['body'],
                 'link_url' => ! empty($validated['link_url']) ? trim($validated['link_url']) : null,
+                'image_url' => $validated['image_url'] ?? null,
+                'video_url' => ! empty($validated['video_url']) ? trim($validated['video_url']) : null,
                 'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($validated['status_badges'] ?? [])),
                 'score' => 1,
             ]);
@@ -344,7 +357,7 @@ class ForumController extends Controller
                 $nodes[] = [
                     'id' => $c->id,
                     'parent_id' => $c->parent_id,
-                    'body' => $c->body,
+                    'body_html' => ForumBody::toHtml((string) $c->body),
                     'score' => (int) $c->score,
                     'viewer_vote' => $commentVotes[$c->id] ?? 0,
                     'author' => $this->authorName($c->author),
@@ -369,8 +382,10 @@ class ForumController extends Controller
                 'id' => $post->id,
                 'title' => $post->title,
                 'slug' => $post->slug,
-                'body' => $post->body,
+                'body_html' => ForumBody::toHtml((string) $post->body),
                 'link_url' => $post->link_url,
+                'image_url' => $this->safeImage($post->image_url),
+                'video' => VideoEmbed::fromUrl($post->video_url),
                 'score' => (int) $post->score,
                 'comments_count' => (int) $post->comments_count,
                 'is_pinned' => (bool) $post->is_pinned,
@@ -410,6 +425,8 @@ class ForumController extends Controller
                 'title' => $post->title,
                 'body' => $post->body,
                 'link_url' => $post->link_url ?? '',
+                'image_url' => $this->safeImage($post->image_url) ?? '',
+                'video_url' => $post->video_url ?? '',
                 'status_badges' => array_values(array_filter((array) ($post->status_badges ?? []))),
             ],
             'topics' => $topics,
@@ -426,24 +443,34 @@ class ForumController extends Controller
         $validated = $request->validate([
             'topic_id' => ['required', 'integer', 'exists:forum_topics,id'],
             'title' => ['required', 'string', 'min:4', 'max:180'],
-            'body' => ['required', 'string', 'min:10', 'max:10000'],
+            'body' => $this->richBodyRules(10, 10000),
             'link_url' => ['nullable', 'url:http,https', 'max:255'],
+            ...$this->mediaRules(),
             'status_badges' => ['sometimes', 'array', 'max:4'],
             'status_badges.*' => ['string', Rule::in(\App\Domain\Catalog\Support\FounderBadges::keys())],
         ]);
+        $validated['body'] = ForumBody::sanitize($validated['body']);
 
         $settings = app(Settings::class);
-        if (! $isAdmin && ($this->findBlockedKeyword($validated['title'].' '.$validated['body'], $settings) !== null)) {
+        if (! $isAdmin && ($this->findBlockedKeyword($validated['title'].' '.ForumBody::plainText($validated['body']).' '.$validated['body'].' '.($validated['video_url'] ?? ''), $settings) !== null)) {
             return back()->withErrors(['body' => 'Your edit triggered the community spam filter.'])->withInput();
         }
 
-        $post->update([
+        $changes = [
             'topic_id' => (int) $validated['topic_id'],
             'title' => trim($validated['title']),
-            'body' => trim($validated['body']),
+            'body' => $validated['body'],
             'link_url' => ! empty($validated['link_url']) ? trim($validated['link_url']) : null,
             'status_badges' => \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($validated['status_badges'] ?? [])),
-        ]);
+        ];
+        // Only touch media when the form sent the fields, so older clients don't wipe them.
+        if ($request->exists('image_url')) {
+            $changes['image_url'] = $validated['image_url'] ?? null;
+        }
+        if ($request->exists('video_url')) {
+            $changes['video_url'] = ! empty($validated['video_url']) ? trim($validated['video_url']) : null;
+        }
+        $post->update($changes);
 
         $this->flushForumCache($post->topic?->slug);
 
@@ -540,11 +567,12 @@ class ForumController extends Controller
         }
 
         $validated = $request->validate([
-            'body' => ['required', 'string', 'min:2', 'max:4000'],
+            'body' => $this->richBodyRules(2, 4000),
             'parent_id' => ['nullable', 'integer'],
         ]);
+        $validated['body'] = ForumBody::sanitize($validated['body']);
 
-        if (! $isAdmin && $this->findBlockedKeyword($validated['body'], $settings) !== null) {
+        if (! $isAdmin && $this->findBlockedKeyword(ForumBody::plainText($validated['body']).' '.$validated['body'], $settings) !== null) {
             return back()->withErrors(['body' => 'Your comment triggered the community spam filter.'])->withInput();
         }
 
@@ -567,7 +595,7 @@ class ForumController extends Controller
                 'post_id' => $post->id,
                 'user_id' => $request->user()->id,
                 'parent_id' => $parentId,
-                'body' => trim($validated['body']),
+                'body' => $validated['body'],
                 'score' => 1,
             ]);
 
@@ -682,12 +710,104 @@ class ForumController extends Controller
     private function flushForumCache(?string $topicSlug = null): void
     {
         Cache::forget('forum:topics:v1');
+        \App\Domain\Forum\Services\TrendingThreads::forget();
         foreach (['hot', 'new', 'top'] as $s) {
-            Cache::forget('forum:feed:v1:all:'.$s);
+            Cache::forget('forum:feed:v2:all:'.$s);
             if ($topicSlug) {
-                Cache::forget('forum:feed:v1:'.$topicSlug.':'.$s);
+                Cache::forget('forum:feed:v2:'.$topicSlug.':'.$s);
             }
         }
+    }
+
+    /**
+     * Rules for a rich-text body: the raw HTML is capped generously, while the length
+     * limits apply to the readable text so markup doesn't count against the writer.
+     * When admins switch off external links, links inside the text are refused too.
+     *
+     * @return array<int, mixed>
+     */
+    private function richBodyRules(int $minChars, int $maxChars): array
+    {
+        return [
+            'required',
+            'string',
+            'max:'.($maxChars * 6),
+            function (string $attribute, mixed $value, \Closure $fail) use ($minChars, $maxChars): void {
+                $clean = ForumBody::sanitize((string) $value);
+                $length = mb_strlen(ForumBody::plainText($clean));
+                if ($length < $minChars) {
+                    $fail("Please write at least {$minChars} characters.");
+                } elseif ($length > $maxChars) {
+                    $fail("Please keep it under {$maxChars} characters.");
+                }
+
+                $user = request()->user();
+                $linksAllowed = filter_var(app(Settings::class)->get('forum_allow_external_links', true), FILTER_VALIDATE_BOOLEAN)
+                    || ($user && $user->hasAnyRole(['admin', 'super_admin']));
+                if (! $linksAllowed && ForumBody::hasExternalLinks($clean)) {
+                    $fail('External links in forum posts are disabled by the administrator.');
+                }
+            },
+        ];
+    }
+
+    /** @return array<string, array<int, mixed>> */
+    private function mediaRules(): array
+    {
+        return [
+            'image_url' => ['nullable', 'string', 'max:255', 'regex:'.ForumBody::UPLOAD_PATTERN],
+            'video_url' => [
+                'nullable',
+                'string',
+                'max:500',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && trim($value) !== '' && VideoEmbed::fromUrl($value) === null) {
+                        $fail('Paste a YouTube, Vimeo or Loom video link.');
+                    }
+                },
+            ],
+        ];
+    }
+
+    private function safeImage(?string $url): ?string
+    {
+        return ForumBody::isUploadedImage($url) ? $url : null;
+    }
+
+    /**
+     * Image upload for forum posts (cover image and images inside the text).
+     * Raster only, re-encoded to WebP and scaled to at most 1200px, which also strips
+     * EXIF data such as GPS location from phone photos.
+     */
+    public function uploadImage(Request $request, ImageOptimizer $optimizer): JsonResponse
+    {
+        $this->ensureForumEnabled($request);
+
+        $request->validate([
+            'file' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp,gif', 'max:8192'],
+        ]);
+
+        $bytes = (string) $request->file('file')->get();
+        if ($bytes === '') {
+            return response()->json(['message' => 'Could not read the uploaded image.'], 422);
+        }
+
+        try {
+            $optimized = $optimizer->optimize($bytes, 'og-image');
+        } catch (\Throwable) {
+            return response()->json(['message' => 'This image could not be processed. Try a PNG, JPEG, WebP or GIF.'], 422);
+        }
+
+        $ext = match ($optimized->mime) {
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            'image/gif' => 'gif',
+            default => 'webp',
+        };
+        $filename = 'img-'.bin2hex(random_bytes(8)).'.'.$ext;
+        Storage::disk((string) config('screenshots.disk', 'local'))->put("forum/{$filename}", $optimized->bytes);
+
+        return response()->json(['url' => "/media/forum/{$filename}"]);
     }
 
     private function authorName(?User $user): string

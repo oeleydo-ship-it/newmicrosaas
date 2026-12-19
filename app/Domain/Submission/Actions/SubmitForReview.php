@@ -78,7 +78,7 @@ class SubmitForReview
                     'starting_price' => trim(strip_tags((string) ($edited['starting_price'] ?? ''))) ?: null,
                     'affiliate_commission' => trim(strip_tags((string) ($edited['affiliate_commission'] ?? ''))) ?: null,
                     'promo_code' => trim(strip_tags((string) ($edited['promo_code'] ?? ''))) ?: null,
-                    'promo_description' => trim(strip_tags((string) ($edited['promo_description'] ?? ''))) ?: null,
+                    'promo_description' => \App\Domain\Catalog\Support\DealDescription::normalize($edited['promo_description'] ?? '') ?: null,
                     'founders' => $cleanList((array) ($edited['founders'] ?? []), 10, 80),
                     'tech_stack' => $cleanList((array) ($edited['tech_stack'] ?? []), 20, 50),
                     'indie_tags' => $cleanList((array) ($edited['indie_tags'] ?? []), 10, 40),
@@ -164,7 +164,7 @@ class SubmitForReview
             $startingPrice = trim(strip_tags((string) ($edited['starting_price'] ?? ''))) ?: null;
             $affiliateCommission = trim(strip_tags((string) ($edited['affiliate_commission'] ?? ''))) ?: null;
             $promoCode = trim(strip_tags((string) ($edited['promo_code'] ?? ''))) ?: null;
-            $promoDescription = trim(strip_tags((string) ($edited['promo_description'] ?? ''))) ?: null;
+            $promoDescription = \App\Domain\Catalog\Support\DealDescription::normalize($edited['promo_description'] ?? '') ?: null;
             $statusBadges = \App\Domain\Catalog\Support\FounderBadges::normalize((array) ($edited['status_badges'] ?? []));
 
             $product = SlugRetry::run(fn () => DB::transaction(function () use ($locked, $listing, $normalized, $type, $founders, $techStack, $indieTags, $alternativesTo, $isUnique, $startingPrice, $affiliateCommission, $promoCode, $promoDescription, $statusBadges) {

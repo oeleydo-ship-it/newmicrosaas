@@ -263,8 +263,9 @@ class ForumController extends Controller
     private function flushCache(): void
     {
         Cache::forget('forum:topics:v1');
+        \App\Domain\Forum\Services\TrendingThreads::forget();
         foreach (['hot', 'new', 'top'] as $s) {
-            Cache::forget('forum:feed:v1:all:'.$s);
+            Cache::forget('forum:feed:v2:all:'.$s);
         }
     }
 }

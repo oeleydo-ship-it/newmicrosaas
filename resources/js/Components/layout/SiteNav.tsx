@@ -5,13 +5,18 @@ import { primaryNav, searchHref, submitHref, toolsNav } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 import { PageProps } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Activity, ChevronDown, Menu, Search, SearchCheck, Shuffle, Wrench, X } from 'lucide-react';
+import { Activity, ChevronDown, Contrast, Link2, Menu, Search, SearchCheck, Shuffle, Wrench, X } from 'lucide-react';
 import { useState } from 'react';
 import { Logo } from './Logo';
 import { UserMenu } from './UserMenu';
 
 const linkClass = 'rounded-md px-2 py-1.5 xl:px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground';
-const toolIcons: Record<string, typeof Activity> = { '/tools/uptime-checker': Activity, '/tools/seo-checker': SearchCheck };
+const toolIcons: Record<string, typeof Activity> = {
+    '/tools/uptime-checker': Activity,
+    '/tools/seo-checker': SearchCheck,
+    '/tools/utm-builder': Link2,
+    '/tools/contrast-checker': Contrast,
+};
 
 function ToolsMenu({ active }: { active: boolean }) {
     return (

@@ -1,3 +1,4 @@
+import { isRichTextEmpty, RichTextEditor } from '@/Components/content/RichTextEditor';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Input, Label } from '@/Components/ui/Input';
@@ -6,6 +7,7 @@ import { FOUNDER_BADGES } from '@/lib/founderBadges';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { FormEvent } from 'react';
+import { FORUM_UPLOAD_URL, PostMediaFields } from './partials/PostMediaFields';
 
 interface Topic {
     id: number;
@@ -21,6 +23,8 @@ interface Props {
         title: string;
         body: string;
         link_url: string;
+        image_url?: string;
+        video_url?: string;
         status_badges: string[];
     };
     topics: Topic[];
@@ -32,18 +36,24 @@ export default function ForumEdit({ post, topics }: Props) {
         title: post.title,
         body: post.body,
         link_url: post.link_url,
+        image_url: post.image_url ?? '',
+        video_url: post.video_url ?? '',
         status_badges: post.status_badges,
     });
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (isRichTextEmpty(form.data.body)) {
+            form.setError('body', 'Please write something in your post.');
+            return;
+        }
         form.put(`/forum/${post.slug}`);
     };
 
     return (
         <PublicLayout>
             <Head title={`Edit: ${post.title} — Community Forum`} />
-            <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
                 <Link href={`/forum/${post.slug}`} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     Back to Post
@@ -78,16 +88,28 @@ export default function ForumEdit({ post, topics }: Props) {
 
                         <div>
                             <Label htmlFor="body">Body</Label>
-                            <textarea
+                            <RichTextEditor
                                 id="body"
-                                rows={8}
-                                required
+                                ariaLabel="Post body"
                                 value={form.data.body}
-                                onChange={(e) => form.setData('body', e.target.value)}
-                                className="w-full rounded-md border border-border bg-background p-3 text-sm"
+                                onChange={(html) => form.setData('body', html)}
+                                uploadUrl={FORUM_UPLOAD_URL}
+                                placeholder="Write your post…"
+                                minHeightClass="min-h-[220px]"
+                                imageCaptions={false}
+                                allowSource={false}
                             />
                             {form.errors.body && <p className="mt-1 text-xs text-destructive">{form.errors.body}</p>}
                         </div>
+
+                        <PostMediaFields
+                            imageUrl={form.data.image_url}
+                            videoUrl={form.data.video_url}
+                            onImageChange={(url) => form.setData('image_url', url)}
+                            onVideoChange={(url) => form.setData('video_url', url)}
+                            imageError={form.errors.image_url}
+                            videoError={form.errors.video_url}
+                        />
 
                         <div>
                             <Label htmlFor="link_url">External link (optional)</Label>

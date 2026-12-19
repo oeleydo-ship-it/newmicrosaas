@@ -1,3 +1,4 @@
+import { RICH_TEXT_CLASSES } from '@/Components/content/RichTextEditor';
 import { Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import {
@@ -8,6 +9,7 @@ import {
     Clock,
     Flame,
     Home,
+    Play,
     Plus,
     Share2,
     TrendingUp,
@@ -20,6 +22,96 @@ export interface ForumTopicItem {
     slug: string;
     description: string | null;
     posts_count?: number;
+}
+
+/** A video the server recognised; embed_url is always built server-side from a validated id. */
+export interface ForumVideo {
+    provider: 'youtube' | 'vimeo' | 'loom';
+    id: string;
+    embed_url: string;
+    thumbnail_url: string | null;
+    watch_url: string;
+}
+
+const PROVIDER_LABEL: Record<ForumVideo['provider'], string> = {
+    youtube: 'YouTube',
+    vimeo: 'Vimeo',
+    loom: 'Loom',
+};
+
+/* ------------------------------------------------------------------ */
+/* Media and rich text                                                 */
+/* ------------------------------------------------------------------ */
+
+/** Server-sanitized rich text (posts and comments). */
+export function RichContent({ html, className = '' }: { html: string; className?: string }) {
+    return <div className={`${RICH_TEXT_CLASSES} ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+export function PostImage({ src, alt, href }: { src: string; alt: string; href?: string }) {
+    const img = (
+        <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            className="mx-auto max-h-[540px] w-full object-contain"
+        />
+    );
+    return (
+        <div className="overflow-hidden rounded-2xl border border-border bg-muted/40">
+            {href ? (
+                <Link href={href} aria-label={`Open post: ${alt}`} className="block">
+                    {img}
+                </Link>
+            ) : (
+                img
+            )}
+        </div>
+    );
+}
+
+/**
+ * Video player. In the feed it starts as a thumbnail and only loads the provider's iframe
+ * when clicked, so a page of posts doesn't load a dozen players.
+ */
+export function PostVideo({ video, title, clickToPlay = true }: { video: ForumVideo; title: string; clickToPlay?: boolean }) {
+    const [playing, setPlaying] = useState(!clickToPlay);
+    const label = PROVIDER_LABEL[video.provider];
+
+    return (
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-black">
+            {playing ? (
+                <iframe
+                    src={clickToPlay ? `${video.embed_url}${video.embed_url.includes('?') ? '&' : '?'}autoplay=1` : video.embed_url}
+                    title={`${label} video: ${title}`}
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    className="absolute inset-0 h-full w-full"
+                />
+            ) : (
+                <button
+                    type="button"
+                    onClick={() => setPlaying(true)}
+                    aria-label={`Play ${label} video: ${title}`}
+                    className="group absolute inset-0 flex h-full w-full items-center justify-center"
+                >
+                    {video.thumbnail_url ? (
+                        <img src={video.thumbnail_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-90" />
+                    ) : (
+                        <span className="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-950" aria-hidden="true" />
+                    )}
+                    <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-full bg-black/70 text-white shadow-lg transition-transform group-hover:scale-110 group-hover:bg-primary">
+                        <Play className="ml-1 h-7 w-7 fill-current" aria-hidden="true" />
+                    </span>
+                    <span className="absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
+                        {label}
+                    </span>
+                </button>
+            )}
+        </div>
+    );
 }
 
 /* ------------------------------------------------------------------ */

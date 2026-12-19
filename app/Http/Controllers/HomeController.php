@@ -189,6 +189,8 @@ class HomeController extends Controller
             'upcomingLaunches' => $upcoming,
             // Real top queries once there are enough of them (SearchLogger), else the static defaults.
             'popularSearches' => SearchLogger::popularOrDefault(),
+            // Public, visible, unlocked forum threads ranked by recent activity; empty when the forum is off.
+            'trendingThreads' => \App\Domain\Forum\Services\TrendingThreads::forHome(),
             // Separate array, never merged into organic rankings; empty when monetization is off.
             'sponsored' => $sponsored,
         ]);

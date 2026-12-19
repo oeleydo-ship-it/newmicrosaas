@@ -20,19 +20,24 @@ import {
     ForumRightRail,
     ForumShell,
     ForumTopicItem,
+    ForumVideo,
     formatCount,
     pillClass,
+    PostImage,
+    PostVideo,
+    RichContent,
     SharePill,
     TopicAvatar,
     timeAgo,
     UserAvatar,
     VotePill,
 } from './partials/ForumChrome';
+import { isRichTextEmpty, RichTextEditor } from '@/Components/content/RichTextEditor';
 
 interface ForumCommentNode {
     id: number;
     parent_id: number | null;
-    body: string;
+    body_html: string;
     score: number;
     viewer_vote: number;
     author: string;
@@ -46,8 +51,10 @@ interface PostDetail {
     id: number;
     title: string;
     slug: string;
-    body: string;
+    body_html: string;
     link_url: string | null;
+    image_url: string | null;
+    video: ForumVideo | null;
     score: number;
     comments_count: number;
     is_pinned: boolean;
@@ -132,20 +139,25 @@ function Composer({
 }) {
     return (
         <form
-            onSubmit={onSubmit}
-            className="rounded-2xl border border-border bg-background transition-colors focus-within:border-foreground/40"
+            onSubmit={(e) => {
+                e.preventDefault();
+                if (!isRichTextEmpty(value)) onSubmit(e);
+            }}
+            className="overflow-hidden rounded-2xl border border-border bg-background transition-colors focus-within:border-foreground/40"
         >
-            <textarea
-                rows={3}
-                required
-                autoFocus={autoFocus}
-                placeholder={placeholder}
+            <RichTextEditor
+                variant="compact"
                 value={value}
-                onChange={(e) => onChange(e.target.value)}
-                className="block w-full resize-y rounded-t-2xl border-0 bg-transparent px-4 pt-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+                onChange={onChange}
+                placeholder={placeholder}
+                ariaLabel={placeholder}
+                minHeightClass="min-h-[88px]"
+                allowSource={false}
+                autoFocus={autoFocus}
+                className="rounded-none border-0 bg-transparent"
             />
-            {error && <p className="px-4 text-xs text-destructive">{error}</p>}
-            <div className="flex items-center justify-end gap-2 px-2 pb-2">
+            {error && <p className="px-4 pt-1 text-xs text-destructive">{error}</p>}
+            <div className="flex items-center justify-end gap-2 px-2 pb-2 pt-1">
                 {onCancel && (
                     <button type="button" onClick={onCancel} className="h-8 rounded-full bg-muted px-3 text-xs font-semibold hover:bg-foreground/10">
                         Cancel
@@ -153,7 +165,7 @@ function Composer({
                 )}
                 <button
                     type="submit"
-                    disabled={processing || value.trim() === ''}
+                    disabled={processing || isRichTextEmpty(value)}
                     className="h-8 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                 >
                     {submitLabel}
@@ -252,7 +264,7 @@ function CommentItem({
                         </button>
                     ) : (
                         <>
-                            <p className="whitespace-pre-wrap pt-1 text-sm leading-relaxed text-foreground">{comment.body}</p>
+                            <RichContent html={comment.body_html} className="pt-1 text-sm leading-relaxed text-foreground" />
 
                             <div className="-ml-2 mt-1 flex flex-wrap items-center gap-0.5">
                                 <VotePill
@@ -560,7 +572,19 @@ export default function ForumShow({
                         </div>
                     )}
 
-                    <div className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">{post.body}</div>
+                    {post.video && (
+                        <div className="mt-4">
+                            <PostVideo video={post.video} title={post.title} clickToPlay={false} />
+                        </div>
+                    )}
+
+                    {post.image_url && (
+                        <div className="mt-4">
+                            <PostImage src={post.image_url} alt={post.title} />
+                        </div>
+                    )}
+
+                    <RichContent html={post.body_html} className="mt-4 text-[15px] leading-7 text-foreground" />
 
                     {post.link_url && (
                         <a

@@ -34,6 +34,18 @@ class SiteToolsController extends Controller
         return Inertia::render('Tools/SeoChecker');
     }
 
+    /** Runs entirely in the browser (resources/js/lib/utm.ts). */
+    public function utmPage(): Response
+    {
+        return Inertia::render('Tools/UtmBuilder');
+    }
+
+    /** Runs entirely in the browser (resources/js/lib/contrast.ts). */
+    public function contrastPage(): Response
+    {
+        return Inertia::render('Tools/ContrastChecker');
+    }
+
     public function uptimeCheck(Request $request, UrlProbe $probe): JsonResponse
     {
         $url = $this->validatedUrl($request);

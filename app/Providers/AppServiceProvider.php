@@ -185,6 +185,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perDay(200)->by('site-tools:day:'.$r->ip()),
         ]);
 
+        // Newsletter sponsorship inquiries: a handful per IP; a real brand needs one.
+        RateLimiter::for('sponsor-inquiry', fn (Request $r) => [
+            Limit::perMinute(3)->by('sponsor-inquiry:min:'.$r->ip()),
+            Limit::perDay(10)->by('sponsor-inquiry:day:'.$r->ip()),
+        ]);
+
         // Submissions: 10/hour per user plus 30/hour per IP as a second layer; guest URL analysis: 3/hour per IP.
         RateLimiter::for('submit', fn (Request $r) => [
             Limit::perHour(10)->by('submit:user:'.($r->user()?->getAuthIdentifier() ?? $r->ip())),

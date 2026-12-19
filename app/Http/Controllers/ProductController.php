@@ -196,7 +196,8 @@ class ProductController extends Controller
                         $nodes[] = [
                             'id' => $tc->id,
                             'parent_id' => $tc->parent_id,
-                            'body' => $tc->body,
+                            // Forum comments are rich text; this preview shows them as plain text.
+                            'body' => \App\Domain\Forum\Support\ForumBody::plainText((string) $tc->body),
                             'score' => (int) $tc->score,
                             'author' => $tc->author ? PublicIdentity::name($tc->author) : 'Deleted user',
                             'author_username' => $tc->author?->profile?->username,

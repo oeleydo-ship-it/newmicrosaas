@@ -10,9 +10,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Controller, FieldPath, useFieldArray, useForm } from 'react-hook-form';
-import { PreviewFormValues, previewSchema, toPayload } from './previewSchema';
+import { DEAL_MAX, makePreviewSchema, PreviewFormValues, toPayload } from './previewSchema';
 
 interface Draft {
     name: string;
@@ -88,7 +88,7 @@ const TECH_STACK_PRESETS = [
 ];
 
 interface Props {
-    submission: { id: number; domain: string; website_url: string };
+    submission: { id: number; domain: string; website_url: string; requires_deal?: boolean };
     draft: Draft;
     provenance: Record<string, Provenance>;
     unmatched_categories: string[];
@@ -319,7 +319,9 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         links: draft.links,
     };
 
-    const form = useForm<PreviewFormValues>({ resolver: zodResolver(previewSchema), defaultValues: defaults });
+    const requireDeal = submission.requires_deal ?? false;
+    const schema = useMemo(() => makePreviewSchema({ requireDeal }), [requireDeal]);
+    const form = useForm<PreviewFormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
     const { register, control, handleSubmit, setError, watch, formState } = form;
     const { errors, dirtyFields } = formState;
     const features = useFieldArray({ control, name: 'features' });
@@ -644,22 +646,49 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
 
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <Label htmlFor="promo_code" className="mb-1.5">Deal promo code (optional — lists on /deals)</Label>
+                                        <Label htmlFor="promo_description" className="mb-1.5">
+                                            Deal / perk description{' '}
+                                            {requireDeal ? (
+                                                <span className="text-destructive" aria-hidden="true">
+                                                    *
+                                                </span>
+                                            ) : (
+                                                <span className="font-normal text-muted-foreground">(optional)</span>
+                                            )}
+                                        </Label>
+                                        <Input
+                                            id="promo_description"
+                                            placeholder="e.g. 30% off your first 3 months"
+                                            maxLength={DEAL_MAX}
+                                            required={requireDeal}
+                                            aria-required={requireDeal || undefined}
+                                            aria-invalid={invalid('promo_description')}
+                                            aria-describedby={errors.promo_description ? 'promo_description-error promo_description-hint' : 'promo_description-hint'}
+                                            {...register('promo_description')}
+                                        />
+                                        <p id="promo_description-hint" className="mt-1 text-xs text-muted-foreground">
+                                            {requireDeal
+                                                ? 'Required. Shown on /deals once your listing is approved. Automatic perks need no code.'
+                                                : 'Shown on /deals once your listing is approved.'}
+                                        </p>
+                                        <FieldError id="promo_description-error" message={errors.promo_description?.message} />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="promo_code" className="mb-1.5">
+                                            Promo code <span className="font-normal text-muted-foreground">(optional)</span>
+                                        </Label>
                                         <Input
                                             id="promo_code"
                                             placeholder="e.g. MICROSAAS30"
                                             maxLength={60}
+                                            aria-invalid={invalid('promo_code')}
+                                            aria-describedby="promo_code-hint"
                                             {...register('promo_code')}
                                         />
-                                    </div>
-                                    <div>
-                                        <Label htmlFor="promo_description" className="mb-1.5">Deal / perk description (optional)</Label>
-                                        <Input
-                                            id="promo_description"
-                                            placeholder="e.g. 30% off your first 3 months"
-                                            maxLength={240}
-                                            {...register('promo_description')}
-                                        />
+                                        <p id="promo_code-hint" className="mt-1 text-xs text-muted-foreground">
+                                            Leave empty if the perk applies automatically.
+                                        </p>
+                                        <FieldError message={errors.promo_code?.message} />
                                     </div>
                                 </div>
 

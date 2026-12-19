@@ -27,6 +27,28 @@ interface RichTextEditorProps {
     uploadUrl?: string;
     placeholder?: string;
     minHeightClass?: string;
+    /** 'compact' keeps inline formatting, lists, quote, code and links (for comments). */
+    variant?: 'full' | 'compact';
+    /** Image upload button (full variant only). */
+    allowImages?: boolean;
+    /** Add a caption under inserted images, taken from the file name. */
+    imageCaptions?: boolean;
+    /** Show the raw HTML toggle. */
+    allowSource?: boolean;
+    id?: string;
+    ariaLabel?: string;
+    autoFocus?: boolean;
+    className?: string;
+}
+
+/** Typography for rich text, shared by the editor and wherever the saved HTML is shown. */
+export const RICH_TEXT_CLASSES =
+    'break-words [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary/40 [&_blockquote]:bg-muted/40 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:italic [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_figcaption]:mt-1.5 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:text-muted-foreground [&_figure]:my-4 [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-lg [&_h3]:font-semibold [&_hr]:my-6 [&_hr]:border-border [&_img]:max-h-[420px] [&_img]:w-full [&_img]:rounded-lg [&_img]:border [&_img]:border-border [&_img]:object-contain [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2.5 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0';
+
+/** True when editor HTML has no readable text and no image (e.g. "<br>" or "<p></p>"). */
+export function isRichTextEmpty(html: string): boolean {
+    if (/<img\b/i.test(html)) return false;
+    return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() === '';
 }
 
 function looksLikeHtml(text: string): boolean {
@@ -89,7 +111,17 @@ export function RichTextEditor({
     uploadUrl = '/admin/blog/upload-image',
     placeholder = 'Write your article here...',
     minHeightClass = 'min-h-[380px]',
+    variant = 'full',
+    allowImages = true,
+    imageCaptions = true,
+    allowSource = true,
+    id,
+    ariaLabel,
+    autoFocus = false,
+    className = '',
 }: RichTextEditorProps) {
+    const full = variant === 'full';
+    const showImages = full && allowImages;
     const editorRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [sourceMode, setSourceMode] = useState(false);
@@ -112,6 +144,12 @@ export function RichTextEditor({
             editorRef.current.innerHTML = html;
         }
     }, [value, sourceMode, onChange]);
+
+    useEffect(() => {
+        if (autoFocus) editorRef.current?.focus();
+        // Only on mount.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const syncFromDom = () => {
         if (!editorRef.current) return;
@@ -156,7 +194,8 @@ export function RichTextEditor({
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             const alt = escapeHtml(file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Article image');
-            const imgHtml = `<figure><img src="${escapeHtml(res.data.url)}" alt="${alt}" /><figcaption>${alt}</figcaption></figure><p><br /></p>`;
+            const caption = imageCaptions ? `<figcaption>${alt}</figcaption>` : '';
+            const imgHtml = `<figure><img src="${escapeHtml(res.data.url)}" alt="${alt}" />${caption}</figure><p><br /></p>`;
             if (sourceMode) {
                 onChange((value || '') + '\n' + imgHtml);
             } else {
@@ -176,113 +215,138 @@ export function RichTextEditor({
 
     const btn =
         'inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40';
+    const sep = <span className="mx-1 h-5 w-px bg-border" />;
 
     return (
-        <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        <div className={`overflow-hidden rounded-lg border border-border bg-surface ${className}`}>
             {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 py-1.5">
-                <button type="button" title="Heading 2" disabled={sourceMode} onClick={() => exec('formatBlock', 'H2')} className={btn}>
-                    <Heading2 className="h-4 w-4" />
-                </button>
-                <button type="button" title="Heading 3" disabled={sourceMode} onClick={() => exec('formatBlock', 'H3')} className={btn}>
-                    <Heading3 className="h-4 w-4" />
-                </button>
-                <button
-                    type="button"
-                    title="Paragraph"
-                    disabled={sourceMode}
-                    onClick={() => exec('formatBlock', 'P')}
-                    className="inline-flex h-8 items-center justify-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-                >
-                    P
-                </button>
+            <div
+                role="toolbar"
+                aria-label="Formatting"
+                className={`flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 ${full ? 'py-1.5' : 'py-1'}`}
+            >
+                {full && (
+                    <>
+                        <button type="button" title="Heading 2" disabled={sourceMode} onClick={() => exec('formatBlock', 'H2')} className={btn}>
+                            <Heading2 className="h-4 w-4" />
+                        </button>
+                        <button type="button" title="Heading 3" disabled={sourceMode} onClick={() => exec('formatBlock', 'H3')} className={btn}>
+                            <Heading3 className="h-4 w-4" />
+                        </button>
+                        <button
+                            type="button"
+                            title="Paragraph"
+                            disabled={sourceMode}
+                            onClick={() => exec('formatBlock', 'P')}
+                            className="inline-flex h-8 items-center justify-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+                        >
+                            P
+                        </button>
+                        {sep}
+                    </>
+                )}
 
-                <span className="mx-1 h-5 w-px bg-border" />
-
-                <button type="button" title="Bold (Ctrl+B)" disabled={sourceMode} onClick={() => exec('bold')} className={btn}>
+                <button type="button" title="Bold (Ctrl+B)" aria-label="Bold" disabled={sourceMode} onClick={() => exec('bold')} className={btn}>
                     <Bold className="h-4 w-4" />
                 </button>
-                <button type="button" title="Italic (Ctrl+I)" disabled={sourceMode} onClick={() => exec('italic')} className={btn}>
+                <button type="button" title="Italic (Ctrl+I)" aria-label="Italic" disabled={sourceMode} onClick={() => exec('italic')} className={btn}>
                     <Italic className="h-4 w-4" />
                 </button>
-                <button type="button" title="Underline (Ctrl+U)" disabled={sourceMode} onClick={() => exec('underline')} className={btn}>
-                    <Underline className="h-4 w-4" />
-                </button>
-                <button type="button" title="Strikethrough" disabled={sourceMode} onClick={() => exec('strikeThrough')} className={btn}>
+                {full && (
+                    <button type="button" title="Underline (Ctrl+U)" aria-label="Underline" disabled={sourceMode} onClick={() => exec('underline')} className={btn}>
+                        <Underline className="h-4 w-4" />
+                    </button>
+                )}
+                <button type="button" title="Strikethrough" aria-label="Strikethrough" disabled={sourceMode} onClick={() => exec('strikeThrough')} className={btn}>
                     <Strikethrough className="h-4 w-4" />
                 </button>
 
-                <span className="mx-1 h-5 w-px bg-border" />
+                {sep}
 
-                <button type="button" title="Bulleted list" disabled={sourceMode} onClick={() => exec('insertUnorderedList')} className={btn}>
+                <button type="button" title="Bulleted list" aria-label="Bulleted list" disabled={sourceMode} onClick={() => exec('insertUnorderedList')} className={btn}>
                     <List className="h-4 w-4" />
                 </button>
-                <button type="button" title="Numbered list" disabled={sourceMode} onClick={() => exec('insertOrderedList')} className={btn}>
+                <button type="button" title="Numbered list" aria-label="Numbered list" disabled={sourceMode} onClick={() => exec('insertOrderedList')} className={btn}>
                     <ListOrdered className="h-4 w-4" />
                 </button>
-                <button type="button" title="Blockquote" disabled={sourceMode} onClick={() => exec('formatBlock', 'BLOCKQUOTE')} className={btn}>
+                <button type="button" title="Blockquote" aria-label="Quote" disabled={sourceMode} onClick={() => exec('formatBlock', 'BLOCKQUOTE')} className={btn}>
                     <Quote className="h-4 w-4" />
                 </button>
-                <button type="button" title="Inline code" disabled={sourceMode} onClick={insertInlineCode} className={btn}>
+                <button type="button" title="Inline code" aria-label="Inline code" disabled={sourceMode} onClick={insertInlineCode} className={btn}>
                     <Code className="h-4 w-4" />
                 </button>
-                <button type="button" title="Divider" disabled={sourceMode} onClick={() => exec('insertHorizontalRule')} className={btn}>
-                    <Minus className="h-4 w-4" />
-                </button>
+                {full && (
+                    <button type="button" title="Divider" aria-label="Divider" disabled={sourceMode} onClick={() => exec('insertHorizontalRule')} className={btn}>
+                        <Minus className="h-4 w-4" />
+                    </button>
+                )}
 
-                <span className="mx-1 h-5 w-px bg-border" />
+                {sep}
 
-                <button type="button" title="Insert link" disabled={sourceMode} onClick={insertLink} className={btn}>
+                <button type="button" title="Insert link" aria-label="Insert link" disabled={sourceMode} onClick={insertLink} className={btn}>
                     <Link2 className="h-4 w-4" />
                 </button>
 
-                <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg"
-                    className="hidden"
-                    onChange={onImagePick}
-                />
-                <button
-                    type="button"
-                    title="Upload & insert image"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-60"
-                >
-                    {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                    <span className="hidden sm:inline">{uploading ? 'Uploading...' : 'Image'}</span>
-                </button>
+                {showImages && (
+                    <>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept={
+                                allowSource
+                                    ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg'
+                                    : 'image/png,image/jpeg,image/webp,image/gif'
+                            }
+                            className="hidden"
+                            onChange={onImagePick}
+                        />
+                        <button
+                            type="button"
+                            title="Upload & insert image"
+                            disabled={uploading}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-60"
+                        >
+                            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                            <span className="hidden sm:inline">{uploading ? 'Uploading...' : 'Image'}</span>
+                        </button>
+                    </>
+                )}
 
-                <span className="mx-1 h-5 w-px bg-border" />
+                {full && (
+                    <>
+                        {sep}
+                        <button type="button" title="Undo" aria-label="Undo" disabled={sourceMode} onClick={() => exec('undo')} className={btn}>
+                            <Undo2 className="h-4 w-4" />
+                        </button>
+                        <button type="button" title="Redo" aria-label="Redo" disabled={sourceMode} onClick={() => exec('redo')} className={btn}>
+                            <Redo2 className="h-4 w-4" />
+                        </button>
+                        <button type="button" title="Clear formatting" aria-label="Clear formatting" disabled={sourceMode} onClick={() => exec('removeFormat')} className={btn}>
+                            <RemoveFormatting className="h-4 w-4" />
+                        </button>
+                    </>
+                )}
 
-                <button type="button" title="Undo" disabled={sourceMode} onClick={() => exec('undo')} className={btn}>
-                    <Undo2 className="h-4 w-4" />
-                </button>
-                <button type="button" title="Redo" disabled={sourceMode} onClick={() => exec('redo')} className={btn}>
-                    <Redo2 className="h-4 w-4" />
-                </button>
-                <button type="button" title="Clear formatting" disabled={sourceMode} onClick={() => exec('removeFormat')} className={btn}>
-                    <RemoveFormatting className="h-4 w-4" />
-                </button>
-
-                <button
-                    type="button"
-                    onClick={() => {
-                        if (!sourceMode) {
-                            syncFromDom();
-                        } else {
-                            initializedRef.current = false;
-                        }
-                        setSourceMode((v) => !v);
-                    }}
-                    className={`ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
-                        sourceMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                    }`}
-                >
-                    <Code2 className="h-3.5 w-3.5" />
-                    {sourceMode ? 'Visual' : 'HTML'}
-                </button>
+                {allowSource && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            if (!sourceMode) {
+                                syncFromDom();
+                            } else {
+                                initializedRef.current = false;
+                            }
+                            setSourceMode((v) => !v);
+                        }}
+                        className={`ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                            sourceMode ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        }`}
+                    >
+                        <Code2 className="h-3.5 w-3.5" />
+                        {sourceMode ? 'Visual' : 'HTML'}
+                    </button>
+                )}
             </div>
 
             {uploadError && (
@@ -301,12 +365,16 @@ export function RichTextEditor({
             ) : (
                 <div
                     ref={editorRef}
+                    id={id}
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label={ariaLabel ?? placeholder}
                     contentEditable
                     suppressContentEditableWarning
                     onInput={syncFromDom}
                     onBlur={syncFromDom}
                     data-placeholder={placeholder}
-                    className={`${minHeightClass} max-h-[680px] overflow-y-auto px-5 py-4 text-[15px] leading-7 text-foreground focus:outline-none [&:empty:before]:pointer-events-none [&:empty:before]:text-muted-foreground [&:empty:before]:content-[attr(data-placeholder)] [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary/40 [&_blockquote]:bg-muted/40 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:italic [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_figcaption]:mt-1.5 [&_figcaption]:text-center [&_figcaption]:text-xs [&_figcaption]:text-muted-foreground [&_figure]:my-4 [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-lg [&_h3]:font-semibold [&_hr]:my-6 [&_hr]:border-border [&_img]:max-h-[420px] [&_img]:w-full [&_img]:rounded-lg [&_img]:border [&_img]:border-border [&_img]:object-contain [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:my-2.5 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6`}
+                    className={`${minHeightClass} max-h-[680px] overflow-y-auto ${full ? 'px-5 py-4 text-[15px] leading-7' : 'px-4 py-3 text-sm leading-6'} text-foreground focus:outline-none [&:empty:before]:pointer-events-none [&:empty:before]:text-muted-foreground [&:empty:before]:content-[attr(data-placeholder)] ${RICH_TEXT_CLASSES}`}
                 />
             )}
         </div>
