@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -14,5 +15,7 @@ abstract class TestCase extends BaseTestCase
         $this->withoutVite();
         // Test processes run side by side, and some write real files (sitemaps): each gets a folder of its own.
         config(['filesystems.disks.local.root' => storage_path('framework/testing/local-'.($_SERVER['TEST_TOKEN'] ?? '0'))]);
+        // Image storage (SCREENSHOT_DISK in phpunit.xml): never the real bucket, whatever .env.testing contains.
+        Storage::fake('s3');
     }
 }
