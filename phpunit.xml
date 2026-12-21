@@ -37,6 +37,7 @@
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="SCOUT_DRIVER" value="collection" force="true"/>
+        <env name="SCREENSHOT_DISK" value="s3" force="true"/><!-- the tests fake this disk -->
         <env name="SCOUT_QUEUE" value="false" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

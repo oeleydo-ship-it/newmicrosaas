@@ -40,12 +40,12 @@ test('only the owner can open the preview: others get 404, guests login', functi
     $this->actingAs($owner)->get("/submissions/{$s->id}/preview")->assertOk()->assertInertia(fn (Assert $p) => $p->component('Submit/Preview'));
 });
 
-test('the preview is only for ready submissions', function (SubmissionStatus $status) {
+test('the preview is not available while a submission is worked on, failed or cancelled', function (SubmissionStatus $status) {
     $owner = roleUser('user');
     $s = readySubmission($owner, ['status' => $status]);
 
     $this->actingAs($owner)->get("/submissions/{$s->id}/preview")->assertRedirect("/submissions/{$s->id}/progress");
-})->with([SubmissionStatus::Queued, SubmissionStatus::Processing, SubmissionStatus::Failed, SubmissionStatus::Submitted, SubmissionStatus::Cancelled]);
+})->with([SubmissionStatus::Queued, SubmissionStatus::Processing, SubmissionStatus::Failed, SubmissionStatus::Cancelled]);
 
 test('the preview props carry the draft, provenance, options and urls but no internals', function () {
     $this->seed(\Database\Seeders\CategorySeeder::class);
@@ -96,7 +96,7 @@ function upload($test, $owner, $s, string $slot, UploadedFile $file)
 test('a PNG logo is re-encoded to WebP, stored privately and becomes the chosen logo', function () {
     [$owner, $s] = submissionWithAssets();
 
-    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('my logo.png', ImageFixtures::png(300, 200)))->assertRedirect();
+    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('my logo.png', ImageFixtures::png(300, 200)))->assertOk()->assertJsonStructure(['url', 'message']);
 
     $assets = ExtractionResult::where('submission_id', $s->id)->first()->assets;
     $path = $assets['images']['logo']['path'];
@@ -113,9 +113,9 @@ test('a PNG logo is re-encoded to WebP, stored privately and becomes the chosen 
 test('replacing an upload removes the previous uploaded object but keeps the pipeline objects', function () {
     [$owner, $s] = submissionWithAssets();
 
-    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('a.png', ImageFixtures::png(100, 100)))->assertRedirect();
+    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('a.png', ImageFixtures::png(100, 100)))->assertOk()->assertJsonStructure(['url', 'message']);
     $first = ExtractionResult::where('submission_id', $s->id)->first()->assets['images']['logo']['path'];
-    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('b.jpg', ImageFixtures::jpeg(120, 90)))->assertRedirect();
+    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent('b.jpg', ImageFixtures::jpeg(120, 90)))->assertOk()->assertJsonStructure(['url', 'message']);
     $second = ExtractionResult::where('submission_id', $s->id)->first()->assets['images']['logo']['path'];
 
     expect($second)->not->toBe($first);
@@ -127,7 +127,7 @@ test('replacing an upload removes the previous uploaded object but keeps the pip
 test('a screenshot upload replaces the desktop screenshot and its thumbnail', function () {
     [$owner, $s] = submissionWithAssets();
 
-    upload($this, $owner, $s, 'screenshot', UploadedFile::fake()->createWithContent('shot.jpg', ImageFixtures::jpeg(1200, 800)))->assertRedirect();
+    upload($this, $owner, $s, 'screenshot', UploadedFile::fake()->createWithContent('shot.jpg', ImageFixtures::jpeg(1200, 800)))->assertOk()->assertJsonStructure(['url', 'message']);
 
     $assets = ExtractionResult::where('submission_id', $s->id)->first()->assets;
     expect($assets['screenshots']['desktop']['path'])->toContain('upload-screenshot-')
@@ -135,7 +135,7 @@ test('a screenshot upload replaces the desktop screenshot and its thumbnail', fu
         ->and($assets['screenshots']['desktop_thumb']['width'])->toBeLessThanOrEqual(640);
 });
 
-test('non-images, svg and mislabeled files are rejected and nothing is stored', function (string $name, string $content) {
+test('non-images and mislabeled files are rejected and nothing is stored', function (string $name, string $content) {
     [$owner, $s] = submissionWithAssets();
     $before = ExtractionResult::where('submission_id', $s->id)->first()->assets;
 
@@ -145,12 +145,21 @@ test('non-images, svg and mislabeled files are rejected and nothing is stored', 
     expect(ExtractionResult::where('submission_id', $s->id)->first()->assets)->toBe($before);
     expect(Storage::disk('s3')->allFiles("submissions/{$s->id}"))->toBe([]);
 })->with([
-    'svg' => ['logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'],
-    'svg named png' => ['logo.png', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>'],
     'html named png' => ['logo.png', '<html><script>alert(1)</script></html>'],
     'php named png' => ['logo.png', '<?php system($_GET["c"]);'],
     'text' => ['notes.txt', 'hello'],
 ]);
+
+test('an svg logo is stored without anything that can run', function (string $name) {
+    [$owner, $s] = submissionWithAssets();
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)"><rect width="9" height="9"/></a></svg>';
+
+    upload($this, $owner, $s, 'logo', UploadedFile::fake()->createWithContent($name, $svg))->assertOk();
+
+    $logo = ExtractionResult::where('submission_id', $s->id)->first()->assets['images']['logo'];
+    expect($logo['mime'])->toBe('image/svg+xml')
+        ->and(Storage::disk('s3')->get($logo['path']))->toContain('<rect')->not->toContain('alert')->not->toContain('script')->not->toContain('onload');
+})->with(['logo.svg', 'logo.png']);
 
 test('an animated gif and an oversized pixel image are refused by the image pipeline', function (string $content) {
     [$owner, $s] = submissionWithAssets();
@@ -170,13 +179,13 @@ test('an upload above the size limit is rejected', function () {
         ->assertStatus(422)->assertJsonValidationErrors('file');
 });
 
-test('only the owner of a ready submission can upload', function () {
+test('only the owner can upload, and not after cancelling', function () {
     [$owner, $s] = submissionWithAssets();
     $png = fn () => UploadedFile::fake()->createWithContent('a.png', ImageFixtures::png());
 
     upload($this, roleUser('user'), $s, 'logo', $png())->assertNotFound();
     upload($this, roleUser('super_admin'), $s, 'logo', $png())->assertNotFound();
-    $s->update(['status' => SubmissionStatus::Submitted]);
+    $s->update(['status' => SubmissionStatus::Cancelled]);
     upload($this, $owner, $s, 'logo', $png())->assertStatus(422);
     $this->actingAs($owner)->post("/submissions/{$s->id}/assets/avatar", ['file' => $png()])->assertNotFound();
 });

@@ -3,6 +3,8 @@
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 
+beforeEach(fn () => $this->actingAs(roleUser('user')));
+
 afterEach(fn () => TrustProxies::flushState());
 
 function analyzeFrom(string $forwardedFor)
