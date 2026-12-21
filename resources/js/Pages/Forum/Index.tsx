@@ -34,6 +34,7 @@ interface ForumPostItem {
     comments_count: number;
     is_pinned: boolean;
     is_locked: boolean;
+    is_automated?: boolean;
     viewer_vote: number;
     created_at: string | null;
     topic: { name: string; slug: string } | null;
@@ -100,6 +101,7 @@ function PostCard({ post }: { post: ForumPostItem }) {
                 ) : (
                     <span>{post.author}</span>
                 )}
+                {post.is_automated && <span title="Written with the help of AI and posted automatically">AI-assisted</span>}
                 {post.is_pinned && (
                     <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
                         <Pin className="h-3 w-3" aria-hidden="true" /> Pinned

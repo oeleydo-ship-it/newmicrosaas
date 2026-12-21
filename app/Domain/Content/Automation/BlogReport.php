@@ -114,7 +114,7 @@ class BlogReport
     {
         return [
             'id' => $r->id, 'kind' => $r->kind, 'status' => $r->status, 'stage' => $r->stage, 'attempt' => $r->attempt, 'provider' => $r->provider, 'model' => $r->model,
-            'title' => $r->post?->title ?? $r->schedule?->topic?->title ?? ($r->kind === 'discovery' ? 'Topic search' : 'Article'), 'post_id' => $r->post?->id, 'schedule_id' => $r->blog_generation_schedule_id,
+            'title' => $r->post?->title ?? $r->schedule?->topic?->title ?? (['discovery' => 'Topic search', 'forum' => 'Forum thread'][$r->kind] ?? 'Article'), 'post_id' => $r->post?->id, 'schedule_id' => $r->blog_generation_schedule_id,
             'can_retry' => $r->status === 'failed' && $r->kind === 'article' && $r->schedule?->status === BlogScheduleStatus::Failed,
             'input_tokens' => $r->input_tokens, 'output_tokens' => $r->output_tokens, 'cost' => $r->cost_micros / 1_000_000, 'error_code' => $r->error_code, 'error_message' => $r->error_message,
             'recoveries' => $r->recoveries, 'next_attempt_at' => $r->next_attempt_at?->toIso8601String(), 'created_at' => $r->created_at?->toIso8601String(), 'started_at' => $r->started_at?->toIso8601String(), 'finished_at' => $r->finished_at?->toIso8601String(),

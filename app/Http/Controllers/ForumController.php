@@ -93,6 +93,7 @@ class ForumController extends Controller
                     'comments_count',
                     'is_pinned',
                     'is_locked',
+                    'is_automated',
                     'created_at',
                 ])
                 ->whereNull('hidden_at')
@@ -136,6 +137,7 @@ class ForumController extends Controller
                 'comments_count' => (int) $post->comments_count,
                 'is_pinned' => (bool) $post->is_pinned,
                 'is_locked' => (bool) $post->is_locked,
+                'is_automated' => (bool) $post->is_automated,
                 'viewer_vote' => 0,
                 'created_at' => $post->created_at?->toIso8601String(),
                 'topic' => $post->topic ? [
@@ -403,6 +405,7 @@ class ForumController extends Controller
                 'comments_count' => (int) $post->comments_count,
                 'is_pinned' => (bool) $post->is_pinned,
                 'is_locked' => (bool) $post->is_locked,
+                'is_automated' => (bool) $post->is_automated,
                 'viewer_vote' => $viewerPostVote,
                 'viewer_flagged' => $viewerFlagged,
                 'created_at' => $post->created_at?->toIso8601String(),

@@ -18,6 +18,7 @@ return [
     */
     'jobs' => [
         'discover' => ['queue' => 'blog-generation', 'tries' => (int) env('BLOG_DISCOVER_TRIES', 4), 'timeout' => 300, 'backoff' => [60, 300, 900]],
+        'forum' => ['queue' => 'blog-generation', 'tries' => 3, 'timeout' => 360, 'backoff' => [60, 300]],
         'generate' => ['queue' => 'blog-generation', 'tries' => (int) env('BLOG_GENERATE_TRIES', 5), 'timeout' => 600, 'backoff' => [60, 240, 900, 3600]],
         'section' => ['queue' => 'blog-generation', 'tries' => 3, 'timeout' => 300, 'backoff' => [60, 300]],
         'seo' => ['queue' => 'blog-seo', 'tries' => (int) env('BLOG_SEO_TRIES', 5), 'timeout' => 420, 'backoff' => [60, 240, 900, 3600]],

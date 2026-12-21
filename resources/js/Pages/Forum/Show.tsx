@@ -62,6 +62,7 @@ interface PostDetail {
     comments_count: number;
     is_pinned: boolean;
     is_locked: boolean;
+    is_automated?: boolean;
     viewer_vote: number;
     created_at: string | null;
     topic: { name: string; slug: string } | null;
@@ -563,7 +564,7 @@ export default function ForumShow({
 
                     <h1 className="mt-3 text-2xl font-bold leading-tight tracking-tight">{post.title}</h1>
 
-                    {(post.is_pinned || post.is_locked || post.product) && (
+                    {(post.is_pinned || post.is_locked || post.is_automated || post.product) && (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             {post.is_pinned && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -573,6 +574,11 @@ export default function ForumShow({
                             {post.is_locked && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                                     <Lock className="h-3 w-3" aria-hidden="true" /> Locked
+                                </span>
+                            )}
+                            {post.is_automated && (
+                                <span title="Written with the help of AI and posted automatically" className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                                    AI-assisted
                                 </span>
                             )}
                             {post.product && (

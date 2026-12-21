@@ -7,6 +7,7 @@ use App\Domain\Content\Models\BlogAutomationSettings;
 use App\Domain\Content\Models\BlogGenerationLog;
 use App\Domain\Content\Models\BlogGenerationRun;
 use App\Domain\Content\Models\BlogGenerationSchedule;
+use App\Domain\Forum\Automation\ForumAutomation;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -23,6 +24,7 @@ class AutomationEngine
         private readonly TopicBacklog $topics,
         private readonly BlogAlerts $alerts,
         private readonly WorkerProbe $workers,
+        private readonly ForumAutomation $forum,
     ) {}
 
     /** @return bool false when another tick is still running */
@@ -39,6 +41,7 @@ class AutomationEngine
                 'start' => fn () => $this->startDue($settings),
                 'retry' => fn () => $this->retryFailed($settings),
                 'topics' => fn () => $this->topUpTopics($settings),
+                'forum' => fn () => $this->forum->tick(),
                 'alerts' => fn () => $this->alerts->check($settings),
             ] as $step => $run) {
                 try {

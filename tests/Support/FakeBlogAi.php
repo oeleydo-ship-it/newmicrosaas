@@ -60,6 +60,7 @@ final class FakeBlogAi
             'revise' => ['markdown' => self::article()],
             'section' => ['markdown' => "## A fresh heading\n\n".self::prose(120)],
             'seo' => $this->seo($prompt),
+            'forum_thread' => self::thread(),
             'review' => ['relevance' => 92, 'issues' => []],
         };
 
@@ -83,6 +84,12 @@ final class FakeBlogAi
         $this->topic++;
 
         return ['title' => ucfirst(implode(' ', $words)).' '.Str::random(6), 'primary_keyword' => $words[0].' '.$words[1].' '.Str::lower(Str::random(4)), 'secondary_keywords' => [], 'format' => 'guide', 'category' => 'Guides', 'angle' => 'A practical view.', 'relevance' => 70];
+    }
+
+    /** @return array<string, mixed> */
+    public static function thread(array $with = []): array
+    {
+        return $with + ['category' => 'general', 'title' => 'Is a free plan worth it '.Str::random(6).' '.Str::random(6).'?', 'body' => self::prose(90)."\n\nWhat worked for your team?", 'reports' => []];
     }
 
     /** @return array<string, mixed> */

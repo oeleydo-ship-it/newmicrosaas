@@ -3,7 +3,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { Input, Label, Textarea } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Check, ExternalLink, EyeOff, Flag, FolderPlus, Pencil, RotateCcw, Settings, ShieldAlert, Trash2, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 
@@ -54,6 +54,7 @@ interface Props {
 
 export default function AdminForumIndex({ topics, flags, flag_status, stats, forum_settings }: Props) {
     const [tab, setTab] = useState<'topics' | 'flags' | 'settings'>(stats.open_flags > 0 ? 'flags' : 'topics');
+    const isSuperAdmin = !!(usePage().props.auth as { is_super_admin?: boolean })?.is_super_admin;
     const [editingId, setEditingId] = useState<number | null>(null);
 
     const createForm = useForm({ name: '', slug: '', description: '', sort_order: topics.length + 1 });
@@ -98,11 +99,18 @@ export default function AdminForumIndex({ topics, flags, flag_status, stats, for
     return (
         <AdminLayout>
             <Head title="Forum Management — Admin" />
-            <div className="mb-6">
-                <h1 className="text-2xl font-semibold tracking-tight">Community Forum Management</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    Manage forum categories, review spam &amp; flagged reports, and configure community anti-spam controls.
-                </p>
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-semibold tracking-tight">Community Forum Management</h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Manage forum categories, review spam &amp; flagged reports, and configure community anti-spam controls.
+                    </p>
+                </div>
+                {isSuperAdmin && (
+                    <Button asChild variant="secondary">
+                        <Link href="/admin/forum/automation">Automatic threads</Link>
+                    </Button>
+                )}
             </div>
 
             <div className="mb-6 grid gap-3 sm:grid-cols-4">

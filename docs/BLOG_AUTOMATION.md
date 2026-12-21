@@ -26,6 +26,7 @@ For a first test, use **Generate with AI** with "Manual approval". It writes one
 | Publish when the time has come | `PublishBlogArticleJob` | `blog-publishing` |
 | Sitemap | `RefreshBlogSitemapJob` | `blog-maintenance` |
 | Rewrite one section on request | `RegenerateBlogSectionJob` | `blog-generation` |
+| Write and post a forum thread | `WriteForumThreadJob` | `blog-generation` |
 
 Each finished step is stored, so a retry or a restart continues with the next step and does not pay for finished ones again.
 
@@ -65,6 +66,18 @@ Feeds are read through `SafeFetcher`. Publishers can change their feeds or terms
 ### Alerts
 
 Super admins get an in-app and email notification after 3 failures in a row, when the budget is used up, and when the workers or a queue have stopped for 15 minutes. If the scheduler itself stops, nothing inside the app can report that. Monitor it from outside: `php artisan blog:health` exits with an error code when something is wrong.
+
+## Automatic forum threads
+
+Admin → Forum → **Automatic threads** (super admin only). The same heartbeat, AI provider, key and monthly budget as the blog; it works whether or not the blog automation is on.
+
+- **Whose name.** Threads belong to the super admin who switches this on, and "Post one now" uses the account that presses the button. They are never posted as other members, and there are no automatic replies or votes from others. If that account stops being a super admin, posting stops.
+- **Label.** `forum_posts.is_automated` shows readers "AI-assisted" in the feed and on the thread.
+- **When.** 1 to 6 a day, spread evenly over the posting hours. A time missed by more than two hours is skipped.
+- **What.** News threads (from the feeds in `config('blog.trends.feeds')`, linked to the report) and lasting questions take turns. By default every category except product launches and show-and-tell.
+- **Checks before posting.** Length, category, no links or placeholders, no first-person stories, no topic to avoid (blog settings), no word from the forum spam filter, not close to an existing thread, no copied sentences. A rejected answer is written again, at most three times; then that time is skipped and the reason is shown on the page.
+
+Settings are in `forum_automation_settings`; attempts are `blog_generation_runs` of kind `forum`, listed in the blog history.
 
 ## Production processes
 

@@ -38,6 +38,7 @@ class ForumPost extends Model
             'comments_count' => 'integer',
             'is_pinned' => 'boolean',
             'is_locked' => 'boolean',
+            'is_automated' => 'boolean',
             'status_badges' => 'array',
             'hidden_at' => 'datetime',
         ];

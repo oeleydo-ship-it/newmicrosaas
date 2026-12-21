@@ -439,6 +439,13 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::delete('/forum/topics/{topic}', [Admin\ForumController::class, 'destroyTopic'])->name('forum.topics.destroy');
     Route::post('/forum/flags/{flag}/resolve', [Admin\ForumController::class, 'resolveFlag'])->name('forum.flags.resolve');
     Route::put('/forum/settings', [Admin\ForumController::class, 'updateSettings'])->name('forum.settings.update');
+    // Automatic threads carry the name of the Super Admin who switches them on.
+    Route::middleware('role:super_admin')->prefix('forum/automation')->group(function () {
+        Route::get('/', [Admin\ForumAutomationController::class, 'show'])->name('forum.automation');
+        Route::put('/', [Admin\ForumAutomationController::class, 'update'])->name('forum.automation.update');
+        Route::put('/toggle', [Admin\ForumAutomationController::class, 'toggle'])->name('forum.automation.toggle');
+        Route::post('/post', [Admin\ForumAutomationController::class, 'post'])->middleware('throttle:10,1')->name('forum.automation.post');
+    });
 
     // Newsletter sponsorship inquiries (contact details of prospective sponsors: admins only).
     Route::get('/sponsorship-inquiries', [Admin\SponsorshipInquiryController::class, 'index'])->name('sponsorship-inquiries.index');

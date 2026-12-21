@@ -12,6 +12,7 @@ use App\Domain\Content\Models\BlogGenerationRun;
 use App\Domain\Content\Models\BlogGenerationSchedule;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\BlogTopic;
+use App\Domain\Forum\Jobs\WriteForumThreadJob;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -37,6 +38,7 @@ class GenerationRuns
         'discover' => Jobs\DiscoverBlogTopicsJob::class, 'section' => Jobs\RegenerateBlogSectionJob::class,
         'generate' => Jobs\GenerateBlogArticleJob::class, 'seo' => Jobs\OptimizeBlogSEOJob::class, 'image' => Jobs\GenerateFeaturedImageJob::class,
         'validate' => Jobs\ValidateBlogContentJob::class, 'schedule' => Jobs\ScheduleBlogPublicationJob::class,
+        'forum' => WriteForumThreadJob::class,
     ];
 
     public function __construct(private readonly TopicBacklog $topics) {}
@@ -133,6 +135,17 @@ class GenerationRuns
         ], BlogAutomationSettings::current());
     }
 
+    /** @return BlogGenerationRun|null null when a thread is already being written or no provider is configured */
+    public function startForumThread(User $author, ?User $requestedBy = null): ?BlogGenerationRun
+    {
+        $settings = BlogAutomationSettings::current();
+        if (AiGateway::apiKey($settings->provider) === '') {
+            return null;
+        }
+
+        return $this->single(['kind' => 'forum', 'stage' => 'forum', 'requested_by' => $requestedBy?->id, 'state' => ['author_id' => $author->id]], $settings);
+    }
+
     private function single(array $attributes, BlogAutomationSettings $settings, ?callable $also = null): ?BlogGenerationRun
     {
         try {
@@ -164,7 +177,7 @@ class GenerationRuns
                 BlogAutomationSettings::query()->update(['last_success_at' => now()]);
             }
             BlogGenerationLog::write('succeeded', match ($run->kind) {
-                'discovery' => 'Topic search finished.', 'section' => 'Section rewritten.', default => 'Article finished.'
+                'discovery' => 'Topic search finished.', 'section' => 'Section rewritten.', 'forum' => 'Forum thread finished.', default => 'Article finished.'
             }, $run);
         }
     }
