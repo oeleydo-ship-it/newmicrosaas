@@ -32,7 +32,7 @@ class SettingsController extends Controller
                 'is_public' => $profile->is_public,
             ],
             'limits' => config('community.profile'),
-            'notification_types' => collect((array) config('community.notifications.types'))->map(fn (array $t, string $key) => [
+            'notification_types' => collect((array) config('community.notifications.types'))->filter(fn (array $t) => ! isset($t['roles']) || $user->hasAnyRole($t['roles']))->map(fn (array $t, string $key) => [
                 'type' => $key,
                 'label' => $t['label'],
                 'description' => $t['description'],

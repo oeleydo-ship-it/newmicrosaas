@@ -156,6 +156,11 @@ class LaunchController extends Controller
         })->values()->all();
 
         return Inertia::render('Launches/Show', [
+            'seo' => [
+                'title' => "{$product->name} Launch ({$launch->launch_date->toDateString()})",
+                'description' => $launch->tagline ?: $product->tagline ?: "{$product->name} on launch day: votes, comments and details.",
+                'canonical' => url("/launches/{$launch->slug}"),
+            ],
             'launch' => [
                 'id' => $launch->id,
                 'slug' => $launch->slug,

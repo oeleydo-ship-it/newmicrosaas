@@ -19,10 +19,7 @@ class Notifier
     public static function send(User $user, DirectoryNotification $notification, string $subject): bool
     {
         return DB::transaction(function () use ($user, $notification, $subject) {
-            $claimed = DB::affectingStatement(
-                'insert into notification_dedupes (user_id, type, subject, created_at) values (?, ?, ?, ?) on conflict (user_id, type, subject) do nothing',
-                [$user->getKey(), $notification::type(), $subject, now()],
-            ) === 1;
+            $claimed = self::claim($user, $notification::type(), $subject);
 
             if ($claimed) {
                 $user->notify($notification);
@@ -30,5 +27,14 @@ class Notifier
 
             return $claimed;
         });
+    }
+
+    /** True for the first caller per (user, type, subject). Call inside a transaction; a rollback gives the claim back. */
+    public static function claim(User $user, string $type, string $subject): bool
+    {
+        return DB::affectingStatement(
+            'insert into notification_dedupes (user_id, type, subject, created_at) values (?, ?, ?, ?) on conflict (user_id, type, subject) do nothing',
+            [$user->getKey(), $type, $subject, now()],
+        ) === 1;
     }
 }

@@ -2,6 +2,7 @@ import { AdminFlash } from '@/Components/admin/AdminFlash';
 import { Provenance, SourceBadge } from '@/Components/domain/SourceBadge';
 import { Button } from '@/Components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/Components/ui/Card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/Components/ui/Dialog';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { FOUNDER_BADGES } from '@/lib/founderBadges';
@@ -88,7 +89,7 @@ const TECH_STACK_PRESETS = [
 ];
 
 interface Props {
-    submission: { id: number; domain: string; website_url: string; requires_deal?: boolean };
+    submission: { id: number; domain: string; website_url: string; recommend_deal?: boolean };
     draft: Draft;
     provenance: Record<string, Provenance>;
     unmatched_categories: string[];
@@ -319,16 +320,20 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
         links: draft.links,
     };
 
-    const requireDeal = submission.requires_deal ?? false;
-    const schema = useMemo(() => makePreviewSchema({ requireDeal }), [requireDeal]);
+    const recommendDeal = submission.recommend_deal ?? false;
+    const schema = useMemo(() => makePreviewSchema({ checkDeal: recommendDeal }), [recommendDeal]);
     const form = useForm<PreviewFormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
-    const { register, control, handleSubmit, setError, watch, formState } = form;
+    const { register, control, handleSubmit, setError, setFocus, watch, formState } = form;
     const { errors, dirtyFields } = formState;
     const features = useFieldArray({ control, name: 'features' });
     const links = useFieldArray({ control, name: 'links' });
     const values = watch();
 
-    const submit = handleSubmit((v) => {
+    // Holds the checked form while the "add a deal?" popup is open; null when it is closed.
+    const [withoutDeal, setWithoutDeal] = useState<PreviewFormValues | null>(null);
+    const addingDeal = useRef(false);
+
+    const send = (v: PreviewFormValues) => {
         router.post(urls.submit, toPayload(v), {
             preserveScroll: true,
             onStart: () => setProcessing(true),
@@ -340,7 +345,9 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                 });
             },
         });
-    });
+    };
+
+    const submit = handleSubmit((v) => (recommendDeal && !toPayload(v).promo_description ? setWithoutDeal(v) : send(v)));
 
     const invalid = (n: keyof PreviewFormValues) => (errors[n] ? true : undefined);
     const badge = (n: keyof PreviewFormValues, prov: string) => <SourceBadge info={provenance[prov]} edited={!!dirtyFields[n]} />;
@@ -648,28 +655,18 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                                     <div>
                                         <Label htmlFor="promo_description" className="mb-1.5">
                                             Deal / perk description{' '}
-                                            {requireDeal ? (
-                                                <span className="text-destructive" aria-hidden="true">
-                                                    *
-                                                </span>
-                                            ) : (
-                                                <span className="font-normal text-muted-foreground">(optional)</span>
-                                            )}
+                                            <span className="font-normal text-muted-foreground">{recommendDeal ? '(recommended)' : '(optional)'}</span>
                                         </Label>
                                         <Input
                                             id="promo_description"
                                             placeholder="e.g. 30% off your first 3 months"
                                             maxLength={DEAL_MAX}
-                                            required={requireDeal}
-                                            aria-required={requireDeal || undefined}
                                             aria-invalid={invalid('promo_description')}
                                             aria-describedby={errors.promo_description ? 'promo_description-error promo_description-hint' : 'promo_description-hint'}
                                             {...register('promo_description')}
                                         />
                                         <p id="promo_description-hint" className="mt-1 text-xs text-muted-foreground">
-                                            {requireDeal
-                                                ? 'Required. Shown on /deals once your listing is approved. Automatic perks need no code.'
-                                                : 'Shown on /deals once your listing is approved.'}
+                                            Optional. Shown on /deals once your listing is approved. Automatic perks need no code.
                                         </p>
                                         <FieldError id="promo_description-error" message={errors.promo_description?.message} />
                                     </div>
@@ -933,6 +930,50 @@ export default function Preview({ submission, draft, provenance, unmatched_categ
                     </aside>
                 </div>
             </div>
+
+            <Dialog open={withoutDeal !== null} onOpenChange={(open) => !open && setWithoutDeal(null)}>
+                <DialogContent
+                    onCloseAutoFocus={(e) => {
+                        if (!addingDeal.current) return;
+                        e.preventDefault();
+                        addingDeal.current = false;
+                        setFocus('promo_description');
+                    }}
+                >
+                    <DialogHeader>
+                        <DialogTitle>Add a deal before you submit?</DialogTitle>
+                        <DialogDescription>
+                            We recommend it: a deal can make approval easier and bring your listing more visitors.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ul className="list-disc space-y-1 pl-5 text-sm">
+                        <li>Your product also appears on the Deals page.</li>
+                        <li>Visitors get a reason to try it now.</li>
+                        <li>It can be small, like &ldquo;30% off your first 3 months&rdquo; or &ldquo;Free extra seat for teams&rdquo;.</li>
+                    </ul>
+                    <DialogFooter className="flex-col-reverse sm:flex-row">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                                if (withoutDeal) send(withoutDeal);
+                                setWithoutDeal(null);
+                            }}
+                        >
+                            Submit without a deal
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                addingDeal.current = true;
+                                setWithoutDeal(null);
+                            }}
+                        >
+                            Add a deal
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </PublicLayout>
     );
 }

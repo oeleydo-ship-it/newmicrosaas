@@ -17,38 +17,44 @@ function dealPayload(array $over = []): array
     ], $over);
 }
 
-it('tells the preview page a new listing needs a deal description', function () {
+it('tells the preview page to recommend a deal for a new listing', function () {
     $owner = roleUser('user');
     $s = readySubmission($owner);
 
     $this->actingAs($owner)->get("/submissions/{$s->id}/preview")->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('submission.requires_deal', true));
+        ->assertInertia(fn (Assert $page) => $page->where('submission.recommend_deal', true));
 });
 
-it('rejects a new submission without a meaningful deal description', function (?string $value, string $message) {
+it('rejects a placeholder instead of a deal description', function (string $value) {
     $owner = roleUser('user');
     $s = readySubmission($owner);
 
     $this->actingAs($owner)
         ->postJson("/submissions/{$s->id}/submit", dealPayload(['promo_description' => $value, 'promo_code' => 'SAVE30']))
         ->assertStatus(422)
-        ->assertJsonValidationErrors(['promo_description' => $message]);
+        ->assertJsonValidationErrors(['promo_description' => DealDescription::VAGUE_MESSAGE]);
 
     expect(Product::count())->toBe(0)->and($s->fresh()->status)->toBe(SubmissionStatus::Ready);
 })->with([
-    'missing' => [null, DealDescription::REQUIRED_MESSAGE],
-    'empty' => ['', DealDescription::REQUIRED_MESSAGE],
-    'whitespace only' => ["   \t\n  ", DealDescription::REQUIRED_MESSAGE],
-    'only markup' => ['<b> </b><br>', DealDescription::REQUIRED_MESSAGE],
-    'too short' => ['10% off', DealDescription::VAGUE_MESSAGE],
-    'n/a' => ['N/A', DealDescription::VAGUE_MESSAGE],
-    'none padded' => ['   none   ', DealDescription::VAGUE_MESSAGE],
-    'no deal yet' => ['No deal yet.', DealDescription::VAGUE_MESSAGE],
-    'no discounts currently' => ['no discounts currently', DealDescription::VAGUE_MESSAGE],
-    'not applicable' => ['Not applicable', DealDescription::VAGUE_MESSAGE],
-    'symbols only' => ['------------', DealDescription::VAGUE_MESSAGE],
-    'digits only' => ['1234567890123', DealDescription::VAGUE_MESSAGE],
+    'too short' => ['10% off'],
+    'n/a' => ['N/A'],
+    'none padded' => ['   none   '],
+    'no deal yet' => ['No deal yet.'],
+    'no discounts currently' => ['no discounts currently'],
+    'not applicable' => ['Not applicable'],
+    'symbols only' => ['------------'],
+    'digits only' => ['1234567890123'],
 ]);
+
+it('accepts a new submission without a deal', function (?string $value) {
+    $owner = roleUser('user');
+    $s = readySubmission($owner);
+
+    $this->actingAs($owner)->post("/submissions/{$s->id}/submit", dealPayload(['promo_description' => $value]))
+        ->assertSessionHasNoErrors()->assertRedirect();
+
+    expect(Product::sole()->promo_description)->toBeNull();
+})->with(['missing' => [null], 'empty' => [''], 'whitespace only' => ["   \t\n  "], 'only markup' => ['<b> </b><br>']]);
 
 it('accepts a perk without a promo code and stores it cleaned', function () {
     $owner = roleUser('user');
@@ -65,15 +71,15 @@ it('accepts a perk without a promo code and stores it cleaned', function () {
         ->and($product->status)->toBe(ProductStatus::Pending);
 });
 
-it('requires the description in the manual (no AI) flow too', function () {
+it('treats the deal the same way in the manual (no AI) flow', function () {
     $owner = roleUser('user');
 
     $this->actingAs($owner)->post('/submit/manual', ['url' => 'https://manual-deal.example.com'])->assertRedirect();
     $s = Submission::where('user_id', $owner->id)->latest('id')->firstOrFail();
     $this->actingAs($owner)->get("/submissions/{$s->id}/preview")
-        ->assertInertia(fn (Assert $page) => $page->where('submission.requires_deal', true));
+        ->assertInertia(fn (Assert $page) => $page->where('submission.recommend_deal', true));
 
-    $this->actingAs($owner)->postJson("/submissions/{$s->id}/submit", dealPayload(['promo_description' => ' ']))
+    $this->actingAs($owner)->postJson("/submissions/{$s->id}/submit", dealPayload(['promo_description' => 'none']))
         ->assertStatus(422)->assertJsonValidationErrors('promo_description');
 
     $this->actingAs($owner)->post("/submissions/{$s->id}/submit", dealPayload(['name' => 'Manual Deal App']))->assertRedirect();
@@ -88,7 +94,7 @@ it('keeps the description optional when re-editing an already submitted listing'
     expect($s->product_id)->not->toBeNull();
 
     $this->actingAs($owner)->get("/submissions/{$s->id}/preview")
-        ->assertInertia(fn (Assert $page) => $page->where('submission.requires_deal', false));
+        ->assertInertia(fn (Assert $page) => $page->where('submission.recommend_deal', false));
 
     // Existing listings are not blocked: clearing the deal on a re-edit is allowed.
     $this->actingAs($owner)->post("/submissions/{$s->id}/submit", dealPayload(['promo_description' => '']))

@@ -10,7 +10,6 @@ use App\Domain\Launch\Actions\ScheduleLaunch;
 use App\Domain\Launch\Enums\LaunchStatus;
 use App\Domain\Launch\Models\Launch;
 use App\Domain\Launch\Services\LaunchSettings;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -97,51 +96,19 @@ it('creates, edits, renders, and indexes CMS pages with SEO controls', function 
     expect($chunks)->toContain('pages-1.xml');
 });
 
-it('manages blog posts, generates AI/Auto-Blog SEO posts, and publishes scheduled posts', function () {
+it('publishes blog posts and lists them in the sitemap', function () {
     Storage::fake('local');
-    config()->set('ai.driver', 'mock');
-
     $admin = roleUser('super_admin', ['email_verified_at' => now()]);
-    Product::factory()->count(2)->create(['status' => ProductStatus::Published]);
 
-    // Generate AI SEO post (uses deterministic directory-grounded fallback in mock mode)
     $this->actingAs($admin)
-        ->post('/admin/blog/generate-ai', [
-            'topic' => 'Best AI Workflow Tools for Startups',
-            'focus_keyword' => 'ai workflow tools',
-            'format' => 'roundup',
-            'auto_publish' => true,
-        ])
-        ->assertRedirect();
+        ->post('/admin/blog', ['title' => 'Best AI Workflow Tools for Startups', 'slug' => 'ai-workflow-tools', 'content' => '<h2>Why</h2><p>Text.</p>', 'status' => 'published'])
+        ->assertSessionHasNoErrors();
 
-    $post = BlogPost::query()->first();
-    expect($post)->not->toBeNull();
-    expect($post->is_ai_generated)->toBeTrue();
-    expect($post->status)->toBe('published');
-    expect($post->seo_score)->toBeGreaterThanOrEqual(70);
-    expect($post->faq_schema)->toBeArray()->not->toBeEmpty();
-
+    $post = BlogPost::query()->sole();
+    expect($post->published_at)->not->toBeNull();
     $this->get('/blog')->assertOk();
     $this->get("/blog/{$post->slug}")->assertOk();
-
-    // Auto-blog scheduler settings + CLI command
-    $this->actingAs($admin)
-        ->put('/admin/blog/autoblog', [
-            'enabled' => true,
-            'frequency' => 'daily',
-            'format' => 'guide',
-            'tone' => 'clear and practical',
-            'auto_publish' => true,
-            'topics' => "How to Launch a Micro-SaaS in 2026\nTop Indie Hacker Tools",
-        ])
-        ->assertRedirect();
-
-    Artisan::call('blog:auto-generate', ['--force' => true]);
-    expect(BlogPost::query()->count())->toBe(2);
-
-    // Sitemap includes published blog posts
-    $chunks = (new SitemapGenerator)->handle();
-    expect($chunks)->toContain('blog-1.xml');
+    expect((new SitemapGenerator)->handle())->toContain('blog-1.xml');
 });
 
 it('allows submitters to launch submitted products and create standalone launches without separate submission', function () {

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Monitoring\Services\UrlProbe;
+use App\Domain\Tools\Jobs\RenderSeoReport;
+use App\Domain\Tools\Services\PageRenderer;
 use App\Domain\Tools\Services\SeoAnalyzer;
 use App\Support\Security\FetchFailedException;
 use App\Support\Security\UnsafeUrlException;
@@ -77,13 +79,16 @@ class SiteToolsController extends Controller
         return response()->json($payload['result']);
     }
 
-    public function seoCheck(Request $request, SeoAnalyzer $analyzer): JsonResponse
+    public function seoCheck(Request $request, SeoAnalyzer $analyzer, PageRenderer $renderer): JsonResponse
     {
         $url = $this->validatedUrl($request);
         $key = 'tools:seo:'.sha1($url);
 
         if (($cached = Cache::get($key)) !== null) {
-            return response()->json($cached);
+            // The rendered report replaces the first one as soon as it exists.
+            $better = Cache::get(RenderSeoReport::key($url));
+
+            return response()->json(is_array($better) ? $better : $cached);
         }
 
         try {
@@ -96,10 +101,28 @@ class SiteToolsController extends Controller
             return response()->json(['message' => FetchFailedException::PUBLIC_MESSAGE, 'errors' => ['url' => [FetchFailedException::PUBLIC_MESSAGE]]], 422);
         }
 
+        unset($report['internal_links']);
         $report['checked_at'] = now()->toIso8601String();
+        if ($report['rendering']['level'] !== 'none' && $renderer->enabled()) {
+            // Only workers reach the browser: the page polls seoRendered() and swaps the report in.
+            $report['rendered_key'] = sha1($url);
+            if (Cache::add(RenderSeoReport::key($url), RenderSeoReport::PENDING, 120)) {
+                RenderSeoReport::dispatch($url);
+            }
+        }
         Cache::put($key, $report, 600);
 
         return response()->json($report);
+    }
+
+    /** Result of the second, browser-rendered audit started by seoCheck(). */
+    public function seoRendered(string $key): JsonResponse
+    {
+        $state = Cache::get(RenderSeoReport::KEY_PREFIX.$key);
+
+        return response()->json(is_array($state)
+            ? ['status' => 'done', 'report' => $state]
+            : ['status' => $state === RenderSeoReport::PENDING ? 'pending' : 'unavailable']);
     }
 
     private function validatedUrl(Request $request): string

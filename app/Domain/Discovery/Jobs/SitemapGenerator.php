@@ -128,6 +128,7 @@ class SitemapGenerator implements ShouldQueue
             $static('/tools', 'monthly', 0.5),
             $static('/tools/uptime-checker', 'monthly', 0.5),
             $static('/tools/seo-checker', 'monthly', 0.5),
+            $static('/tools/site-scan', 'monthly', 0.5),
             $static('/tools/utm-builder', 'monthly', 0.4),
             $static('/tools/contrast-checker', 'monthly', 0.4),
             $static('/newsletter/sponsor', 'monthly', 0.3),

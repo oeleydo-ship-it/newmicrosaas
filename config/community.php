@@ -42,6 +42,7 @@ return [
             'review_response' => ['label' => 'Owner response to your review', 'description' => 'The owner of a product responded to your review.'],
             'uptime_alert' => ['label' => 'Website down / back up', 'description' => 'Uptime monitoring detected your product website went down or recovered.'],
             'seo_alert' => ['label' => 'SEO score dropped', 'description' => 'A scheduled SEO audit found your product website\'s score dropped by 10 points or more.'],
+            'blog_automation' => ['label' => 'Blog automation needs attention', 'description' => 'Generation keeps failing, the AI budget is used up, or the queue workers have stopped.', 'roles' => ['super_admin']],
         ],
         'per_page' => 15,
     ],

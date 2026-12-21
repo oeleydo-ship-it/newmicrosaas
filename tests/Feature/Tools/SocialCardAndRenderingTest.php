@@ -141,8 +141,8 @@ it('flags a likely JavaScript-rendered page as uncertain, without claiming conte
         ->and($rendering['message'])->toContain('probably rendered with JavaScript')
         ->and($rendering['message'])->toContain('does not mean the content is missing')
         ->and(collect($report['checks'])->firstWhere('id', 'content')['detail'])->toContain('before JavaScript runs')
-        // Informational only: the scored checks and their count are unchanged.
-        ->and($report['checks'])->toHaveCount(20);
+        // Without a browser the note is informational only: nothing is scored on a guess.
+        ->and(collect($report['checks'])->pluck('id'))->not->toContain('no_js_content');
 });
 
 it('reports a possible JavaScript-rendered page with a softer level', function () {

@@ -26,6 +26,7 @@ export default function Register() {
     return (
         <GuestLayout>
             <Head title="Register" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Register</h1>
 
             <OAuthButtons />
 

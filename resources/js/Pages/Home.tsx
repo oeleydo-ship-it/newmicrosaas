@@ -206,12 +206,12 @@ function FeedRow({ product, rank }: { product: ProductCardData; rank?: number })
 
                         <span className="inline-flex items-center gap-1 tabular-nums" title="Product page views">
                             <Eye className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                            {realViews.toLocaleString()}
+                            {realViews.toLocaleString('en-US')}
                         </span>
 
                         <span className="inline-flex items-center gap-1 tabular-nums" title="Website visits (clicks)">
                             <MousePointerClick className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                            {realClicks.toLocaleString()}
+                            {realClicks.toLocaleString('en-US')}
                         </span>
                     </div>
                 </div>
@@ -376,7 +376,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                 Today.
                             </h1>
                             <p className="mt-3 text-[13.5px] text-muted-foreground">
-                                {todayLaunchesCount.toLocaleString()} new launches today &middot; {totalProductsCount.toLocaleString()} total products
+                                {todayLaunchesCount.toLocaleString('en-US')} new launches today &middot; {totalProductsCount.toLocaleString('en-US')} total products
                             </p>
                         </div>
 
@@ -620,11 +620,11 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                             <div className="mt-0.5 flex items-center gap-2.5 text-[11px] text-muted-foreground">
                                                 <span className="inline-flex items-center gap-1 tabular-nums" title="Website clicks">
                                                     <MousePointerClick className="h-3 w-3 opacity-70" aria-hidden="true" />
-                                                    {(item.outbound_clicks_count ?? 0).toLocaleString()}
+                                                    {(item.outbound_clicks_count ?? 0).toLocaleString('en-US')}
                                                 </span>
                                                 <span className="inline-flex items-center gap-1 tabular-nums" title="Page views">
                                                     <Eye className="h-3 w-3 opacity-70" aria-hidden="true" />
-                                                    {(item.views_count ?? 0).toLocaleString()}
+                                                    {(item.views_count ?? 0).toLocaleString('en-US')}
                                                 </span>
                                             </div>
                                         </div>

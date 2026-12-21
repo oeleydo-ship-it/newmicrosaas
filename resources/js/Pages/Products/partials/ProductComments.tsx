@@ -117,7 +117,7 @@ function CommentThread({
                         )}
 
                         {comment.created_at && (
-                            <span className="text-muted-foreground">{relativeDate(comment.created_at)}</span>
+                            <span suppressHydrationWarning className="text-muted-foreground">{relativeDate(comment.created_at)}</span>
                         )}
                     </div>
 

@@ -85,3 +85,9 @@ it('encodes JSON-LD so user text cannot close the script tag', function () {
 
     expect($json)->not->toContain('</script>')->and(json_decode($json, true)['text'])->toBe('</script><script>alert(1)</script>');
 });
+
+it('does not add the site name when the title already has it in another spelling', function () {
+    expect(SeoMeta::withSiteName('New Micro Saas — Discover the Best Tools', 'NewMicroSaaS'))->toBe('New Micro Saas — Discover the Best Tools')
+        ->and(SeoMeta::withSiteName('Pricing', 'NewMicroSaaS'))->toBe('Pricing — NewMicroSaaS')
+        ->and(SeoMeta::withSiteName('', 'NewMicroSaaS'))->toBe('NewMicroSaaS');
+});

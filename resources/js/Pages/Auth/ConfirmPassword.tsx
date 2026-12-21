@@ -22,6 +22,7 @@ export default function ConfirmPassword() {
     return (
         <GuestLayout>
             <Head title="Confirm Password" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Confirm Password</h1>
 
             <div className="mb-4 text-sm text-gray-600">
                 This is a secure area of the application. Please confirm your

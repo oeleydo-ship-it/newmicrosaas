@@ -1,5 +1,5 @@
+import { formatDate } from '@/lib/format';
 import { MarkdownContent } from '@/Components/content/MarkdownContent';
-import { encodeJsonLd } from '@/Components/seo/SeoHead';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import PublicLayout from '@/Layouts/PublicLayout';
@@ -23,8 +23,10 @@ interface Props {
         excerpt: string | null;
         content: string;
         cover_image_url: string | null;
+        cover_image_alt: string;
+        status: string;
         category: string | null;
-        tags: string[];
+        tags: { name: string; slug: string }[];
         reading_time_minutes: number;
         views_count: number;
         author: string;
@@ -38,26 +40,13 @@ interface Props {
             canonical_url: string;
             og_image_url: string | null;
             noindex: boolean;
-            json_ld: Record<string, unknown>;
+            json_ld: Record<string, unknown>[];
         };
     };
     related: RelatedCard[];
 }
 
 export default function Show({ post, related }: Props) {
-    const faqJsonLd =
-        post.faq_schema.length > 0
-            ? {
-                  '@context': 'https://schema.org',
-                  '@type': 'FAQPage',
-                  mainEntity: post.faq_schema.map((f) => ({
-                      '@type': 'Question',
-                      name: f.question,
-                      acceptedAnswer: { '@type': 'Answer', text: f.answer },
-                  })),
-              }
-            : null;
-
     return (
         <PublicLayout>
             <Head title={post.seo.meta_title}>
@@ -74,7 +63,9 @@ export default function Show({ post, related }: Props) {
                 {post.seo.noindex && <meta head-key="robots" name="robots" content="noindex, nofollow" />}
             </Head>
 
-            {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: encodeJsonLd(faqJsonLd) }} />}
+            {post.status !== 'published' && (
+                <p className="border-b border-border bg-muted px-4 py-2 text-center text-sm">Preview. Only administrators can see this article.</p>
+            )}
 
             <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
                 <Link href="/blog" className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -84,7 +75,11 @@ export default function Show({ post, related }: Props) {
 
                 <header className="mb-8">
                     <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {post.category && <Badge variant="primary">{post.category}</Badge>}
+                        {post.category && (
+                            <Link href={`/blog?category=${encodeURIComponent(post.category)}`} className="rounded-full">
+                                <Badge variant="primary">{post.category}</Badge>
+                            </Link>
+                        )}
                         <span className="inline-flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5" />
                             {post.reading_time_minutes} min read
@@ -92,7 +87,7 @@ export default function Show({ post, related }: Props) {
                         {post.published_at && (
                             <span className="inline-flex items-center gap-1">
                                 <Calendar className="h-3.5 w-3.5" />
-                                {new Date(post.published_at).toLocaleDateString()}
+                                {formatDate(post.published_at)}
                             </span>
                         )}
                         <span>By {post.author}</span>
@@ -105,7 +100,7 @@ export default function Show({ post, related }: Props) {
                         <div className="mt-6 overflow-hidden rounded-xl border border-border bg-muted/30">
                             <img
                                 src={post.cover_image_url}
-                                alt={post.title}
+                                alt={post.cover_image_alt}
                                 className="mx-auto max-h-[520px] w-full object-contain"
                             />
                         </div>
@@ -131,9 +126,11 @@ export default function Show({ post, related }: Props) {
                 {post.tags.length > 0 && (
                     <div className="mt-8 flex flex-wrap gap-2 border-t border-border pt-6">
                         {post.tags.map((tag) => (
-                            <Badge key={tag} variant="default">
-                                #{tag}
-                            </Badge>
+                            <Link key={tag.slug} href={`/blog?tag=${tag.slug}`} className="rounded-full">
+                                <Badge variant="default" className="hover:text-foreground">
+                                    #{tag.name}
+                                </Badge>
+                            </Link>
                         ))}
                     </div>
                 )}

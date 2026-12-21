@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Admin\Models\AuditLog;
-use App\Domain\Admin\Services\Settings;
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Content\Automation\Ai\AiGateway;
+use App\Domain\Content\Automation\ArticleHtml;
+use App\Domain\Content\Automation\BlogPublisher;
+use App\Domain\Content\Automation\GenerationRuns;
+use App\Domain\Content\Jobs\RegenerateBlogSectionJob;
+use App\Domain\Content\Models\BlogAutomationSettings;
+use App\Domain\Content\Models\BlogCategory;
+use App\Domain\Content\Models\BlogGenerationRun;
 use App\Domain\Content\Models\BlogPost;
-use App\Domain\Content\Services\AutoBlogGenerator;
 use App\Domain\Content\Services\SeoAnalyzer;
 use App\Domain\Extraction\Services\ImageOptimizer;
 use App\Http\Controllers\Controller;
@@ -15,19 +21,19 @@ use App\Support\Security\SvgSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Admin Blog Management + AI Auto-Blog & SEO Suite. */
+/** Blog posts in the admin. The automation around them is in BlogAutomationController and BlogCalendarController. */
 class BlogController extends Controller
 {
-    public function index(Request $request, Settings $settings): Response
+    public function index(Request $request): Response
     {
-        BlogPost::publishDueScheduled();
-
         $search = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', 'all');
 
@@ -38,7 +44,7 @@ class BlogController extends Controller
                     ->orWhere('focus_keyword', 'ilike', "%{$search}%")
                     ->orWhere('category', 'ilike', "%{$search}%");
             }))
-            ->when(in_array($status, ['draft', 'scheduled', 'published'], true), fn ($q) => $q->where('status', $status))
+            ->when(in_array($status, ['draft', 'review', 'scheduled', 'published'], true), fn ($q) => $q->where('status', $status))
             ->orderByDesc('created_at')
             ->paginate(20)
             ->withQueryString()
@@ -54,6 +60,7 @@ class BlogController extends Controller
                 'seo_score' => $p->seo_score,
                 'reading_time_minutes' => $p->reading_time_minutes,
                 'views_count' => $p->views_count,
+                'problems' => count(array_filter($p->validation['checks'] ?? [], fn ($c) => $c['status'] === 'fail')),
                 'author' => $p->author?->name,
                 'published_at' => $p->published_at?->toIso8601String(),
                 'updated_at' => $p->updated_at?->toIso8601String(),
@@ -62,20 +69,11 @@ class BlogController extends Controller
         return Inertia::render('Admin/Blog/Index', [
             'posts' => $posts,
             'filters' => ['q' => $search, 'status' => $status],
-            'categories' => Category::query()->orderBy('name')->get(['id', 'name', 'slug']),
-            'autoblog' => [
-                'enabled' => filter_var($settings->get('autoblog_enabled', false), FILTER_VALIDATE_BOOLEAN),
-                'frequency' => (string) $settings->get('autoblog_frequency', 'weekly'),
-                'format' => (string) $settings->get('autoblog_format', 'roundup'),
-                'tone' => (string) $settings->get('autoblog_tone', 'authoritative and practical'),
-                'auto_publish' => filter_var($settings->get('autoblog_auto_publish', false), FILTER_VALIDATE_BOOLEAN),
-                'topics' => (string) $settings->get('autoblog_topics', ''),
-                'last_run_at' => (string) $settings->get('autoblog_last_run_at', ''),
-            ],
             'stats' => [
                 'total' => BlogPost::query()->count(),
                 'published' => BlogPost::query()->where('status', 'published')->count(),
                 'drafts' => BlogPost::query()->where('status', 'draft')->count(),
+                'review' => BlogPost::query()->where('status', 'review')->count(),
                 'avg_seo' => (int) round((float) (BlogPost::query()->avg('seo_score') ?? 0)),
             ],
         ]);
@@ -85,7 +83,7 @@ class BlogController extends Controller
     {
         return Inertia::render('Admin/Blog/Form', [
             'post' => null,
-            'categories' => Category::query()->orderBy('name')->pluck('name')->all(),
+            'categories' => self::categories(),
         ]);
     }
 
@@ -104,6 +102,7 @@ class BlogController extends Controller
     public function edit(BlogPost $post): Response
     {
         $analysis = SeoAnalyzer::analyze($post->toArray());
+        $run = BlogGenerationRun::query()->where(['kind' => 'section', 'blog_post_id' => $post->id])->latest('id')->first();
 
         return Inertia::render('Admin/Blog/Form', [
             'post' => [
@@ -129,8 +128,13 @@ class BlogController extends Controller
                 'seo_score' => $analysis['score'],
                 'seo_checks' => $analysis['checks'],
                 'faq_schema' => $post->faq_schema ?? [],
+                'cover_image_alt' => $post->cover_image_alt ?? '',
+                'validation' => $post->validation,
+                'planned_at' => $post->schedule?->publish_at?->toIso8601String(),
+                'sections' => array_map(fn (array $s) => $s['heading'] ?? 'Introduction', ArticleHtml::sections(RegenerateBlogSectionJob::html($post))),
+                'section_run' => $run === null ? null : ['id' => $run->id, 'status' => $run->status, 'error' => $run->error_message],
             ],
-            'categories' => Category::query()->orderBy('name')->pluck('name')->all(),
+            'categories' => self::categories(),
         ]);
     }
 
@@ -154,27 +158,46 @@ class BlogController extends Controller
             ->with('toast', ['id' => Str::random(8), 'message' => "Blog post \"{$title}\" deleted.", 'variant' => 'success']);
     }
 
-    /** One-click AI SEO blog post generation from /admin/blog. */
-    public function generateAi(Request $request, AutoBlogGenerator $generator): RedirectResponse
+    /** Approve a finished article: now, at a chosen time, or at its planned time. */
+    public function approve(Request $request, BlogPost $post, BlogPublisher $publisher): RedirectResponse
     {
-        $validated = $request->validate([
-            'topic' => ['nullable', 'string', 'max:220'],
-            'focus_keyword' => ['nullable', 'string', 'max:120'],
-            'format' => ['nullable', Rule::in(['roundup', 'guide', 'comparison', 'spotlight', 'trends'])],
-            'tone' => ['nullable', 'string', 'max:120'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'auto_publish' => ['sometimes', 'boolean'],
-        ]);
+        $data = $request->validate(['publish' => ['required', Rule::in(['planned', 'now', 'at'])], 'at' => ['required_if:publish,at', 'nullable', 'date', 'after:now']]);
+        $post = $publisher->approve($post, $request->user(), match ($data['publish']) {
+            'now' => now(), 'at' => Carbon::parse($data['at']), default => null,
+        });
+        AuditLog::record($request->user(), 'blog.approved', $post, ['slug' => $post->slug]);
 
-        $post = $generator->generate($validated, $request->user());
-        AuditLog::record($request->user(), 'blog.ai_generated', $post, ['seo_score' => $post->seo_score]);
+        return back()->with('toast', BlogAutomationController::toast($post->published_at?->isFuture() ? 'Approved. It will be published at the scheduled time.' : 'Approved. It is being published now.'));
+    }
 
-        return redirect()->route('admin.blog.edit', $post)
-            ->with('toast', [
-                'id' => Str::random(8),
-                'message' => "AI SEO post generated (Score: {$post->seo_score}/100). Review & publish below!",
-                'variant' => 'success',
-            ]);
+    /** The same action for several posts. */
+    public function bulk(Request $request, BlogPublisher $publisher): RedirectResponse
+    {
+        $data = $request->validate(['action' => ['required', Rule::in(['approve', 'publish', 'unpublish', 'delete'])], 'ids' => ['required', 'array', 'max:100'], 'ids.*' => ['integer']]);
+        $posts = BlogPost::query()->whereKey($data['ids'])->get();
+        foreach ($posts as $post) {
+            match ($data['action']) {
+                'approve' => $publisher->approve($post, $request->user()),
+                'publish' => $publisher->approve($post, $request->user(), now()),
+                'unpublish' => $post->update(['status' => $post->validation ? 'review' : 'draft', 'published_at' => null]),
+                'delete' => $post->delete(),
+            };
+            AuditLog::record($request->user(), 'blog.bulk_'.$data['action'], $post, ['slug' => $post->slug]);
+        }
+
+        return back()->with('toast', BlogAutomationController::toast($posts->count().' '.Str::plural('post', $posts->count()).' updated.'));
+    }
+
+    /** Let the AI rewrite one section; the result is saved into the article. */
+    public function regenerateSection(Request $request, BlogPost $post, GenerationRuns $runs): RedirectResponse
+    {
+        $data = $request->validate(['section' => ['required', 'integer', 'min:0', 'max:100'], 'instructions' => ['nullable', 'string', 'max:1000']]);
+        if (AiGateway::apiKey(BlogAutomationSettings::current()->provider) === '') {
+            throw ValidationException::withMessages(['section' => 'No API key is set for the AI provider.']);
+        }
+        $run = $runs->startSection($post, $data['section'], (string) ($data['instructions'] ?? ''), $request->user());
+
+        return back()->with('toast', $run ? BlogAutomationController::toast('Rewriting the section. The page updates when it is done.') : BlogAutomationController::toast('A section of this article is already being rewritten.', 'error'));
     }
 
     /** Inline AJAX image uploader for blog cover images and article body images (PNG/JPG/WebP/GIF/SVG up to 20 MB). */
@@ -256,28 +279,6 @@ class BlogController extends Controller
         ]);
     }
 
-    /** Save Auto-Blog scheduler settings. */
-    public function updateAutoBlog(Request $request, Settings $settings): RedirectResponse
-    {
-        $validated = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'frequency' => ['required', Rule::in(['daily', 'every_3_days', 'weekly'])],
-            'format' => ['required', Rule::in(['roundup', 'guide', 'comparison', 'spotlight', 'trends'])],
-            'tone' => ['nullable', 'string', 'max:120'],
-            'auto_publish' => ['required', 'boolean'],
-            'topics' => ['nullable', 'string', 'max:5000'],
-        ]);
-
-        $settings->set('autoblog_enabled', $validated['enabled']);
-        $settings->set('autoblog_frequency', $validated['frequency']);
-        $settings->set('autoblog_format', $validated['format']);
-        $settings->set('autoblog_tone', trim((string) ($validated['tone'] ?? 'authoritative and practical')));
-        $settings->set('autoblog_auto_publish', $validated['auto_publish']);
-        $settings->set('autoblog_topics', (string) ($validated['topics'] ?? ''));
-
-        return back()->with('toast', ['id' => Str::random(8), 'message' => 'Auto-Blog SEO schedule updated.', 'variant' => 'success']);
-    }
-
     /** @return array<string, mixed> */
     private function validatePost(Request $request, ?int $ignoreId = null): array
     {
@@ -297,11 +298,12 @@ class BlogController extends Controller
             'excerpt' => ['nullable', 'string', 'max:600'],
             'content' => ['required', 'string', 'max:250000'],
             'cover_image_url' => ['nullable', 'string', 'max:500', 'regex:/^(https?:\/\/|\/media\/)/i'],
+            'cover_image_alt' => ['nullable', 'string', 'max:200'],
             'category' => ['nullable', 'string', 'max:80'],
             'tags' => ['nullable', 'string', 'max:500'],
-            'status' => ['required', Rule::in(['draft', 'scheduled', 'published'])],
+            'status' => ['required', Rule::in(['draft', 'review', 'scheduled', 'published'])],
             'is_featured' => ['sometimes', 'boolean'],
-            'published_at' => ['nullable', 'date'],
+            'published_at' => ['nullable', 'date', 'required_if:status,scheduled'],
             'meta_title' => ['nullable', 'string', 'max:160'],
             'meta_description' => ['nullable', 'string', 'max:320'],
             'focus_keyword' => ['nullable', 'string', 'max:120'],
@@ -333,5 +335,11 @@ class BlogController extends Controller
         $validated['reading_time_minutes'] = $analysis['reading_time_minutes'];
 
         return $validated;
+    }
+
+    /** @return list<string> blog categories first, then the directory's as suggestions */
+    private static function categories(): array
+    {
+        return BlogCategory::query()->orderBy('name')->pluck('name')->merge(Category::query()->orderBy('name')->pluck('name'))->unique()->values()->all();
     }
 }

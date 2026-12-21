@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/format';
 import { Button } from '@/Components/ui/Button';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -234,7 +235,7 @@ function CommentItem({
                 {comment.created_at && (
                     <>
                         <span className="text-muted-foreground" aria-hidden="true">•</span>
-                        <time dateTime={comment.created_at} title={new Date(comment.created_at).toLocaleString()} className="text-muted-foreground">
+                        <time suppressHydrationWarning dateTime={comment.created_at} title={formatDateTime(comment.created_at)} className="text-muted-foreground">
                             {timeAgo(comment.created_at)}
                         </time>
                     </>
@@ -479,8 +480,9 @@ export default function ForumShow({
                                         <>
                                             <span className="text-muted-foreground" aria-hidden="true">•</span>
                                             <time
+                                                suppressHydrationWarning
                                                 dateTime={post.created_at}
-                                                title={new Date(post.created_at).toLocaleString()}
+                                                title={formatDateTime(post.created_at)}
                                                 className="text-muted-foreground"
                                             >
                                                 {timeAgo(post.created_at)}

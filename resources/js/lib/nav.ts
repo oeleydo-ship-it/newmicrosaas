@@ -16,6 +16,7 @@ export const primaryNav: NavItem[] = [
 export const toolsNav: (NavItem & { description: string })[] = [
     { label: 'Uptime Checker', href: '/tools/uptime-checker', description: 'Is a website up or down?' },
     { label: 'SEO Checker', href: '/tools/seo-checker', description: 'Audit on-page SEO with a score' },
+    { label: 'Site Scan', href: '/tools/site-scan', description: 'Scan your whole website and keep the report' },
     { label: 'UTM Builder', href: '/tools/utm-builder', description: 'Tag campaign links with UTM parameters' },
     { label: 'Contrast Checker', href: '/tools/contrast-checker', description: 'WCAG AA/AAA colour contrast' },
 ];
@@ -49,6 +50,7 @@ export const footerGroups: { title: string; links: NavItem[] }[] = [
         links: [
             { label: 'Uptime Checker', href: '/tools/uptime-checker' },
             { label: 'SEO Checker', href: '/tools/seo-checker' },
+            { label: 'Site Scan', href: '/tools/site-scan' },
             { label: 'UTM Builder', href: '/tools/utm-builder' },
             { label: 'All tools', href: '/tools' },
         ],

@@ -52,6 +52,13 @@
     $page['props']['seo_meta'] = $seoMeta;
     $isHome = request()->path() === '/';
 
+    // Ask the server renderer now (same variables as @inertiaHead / @inertia, which then reuse the answer). When it
+    // replies, its <head> already holds every managed tag, so the Blade copies below are only the fallback.
+    if (! isset($__inertiaSsrDispatched)) {
+        $__inertiaSsrDispatched = true;
+        $__inertiaSsrResponse = app(\Inertia\Ssr\Gateway::class)->dispatch($page);
+    }
+
     $schemaGraph = [
         [
             '@type' => 'Organization',
@@ -101,11 +108,12 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+        @if (! $__inertiaSsrResponse)
         <title inertia>{{ $seoMeta['title'] }}</title>
         <meta inertia="description" name="description" content="{{ $seoMeta['description'] }}">
         <meta inertia="robots" name="robots" content="{{ $seoMeta['robots'] }}">
         <link inertia="canonical" rel="canonical" href="{{ $seoMeta['canonical'] }}">
-        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
         @foreach ($seoMeta['og'] as $property => $content)
             <meta inertia="{{ $property }}" property="{{ $property }}" content="{{ $content }}">
         @endforeach
@@ -115,6 +123,7 @@
         @foreach ($seoMeta['json_ld'] as $i => $schema)
             <script inertia="ld-{{ $i }}" type="application/ld+json">{!! \App\Support\Seo\SeoMeta::encodeJsonLd($schema) !!}</script>
         @endforeach
+        @endif
 
         @if ($googleVerify !== '')
             <meta name="google-site-verification" content="{{ $googleVerify }}">

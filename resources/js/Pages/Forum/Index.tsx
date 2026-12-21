@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/format';
 import Breadcrumbs, { Crumb } from '@/Components/seo/Breadcrumbs';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { FOUNDER_BADGE_MAP, FOUNDER_BADGES } from '@/lib/founderBadges';
@@ -86,7 +87,7 @@ function PostCard({ post }: { post: ForumPostItem }) {
                 {post.created_at && (
                     <>
                         <span aria-hidden="true">•</span>
-                        <time dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>
+                        <time suppressHydrationWarning dateTime={post.created_at} title={formatDateTime(post.created_at)}>
                             {timeAgo(post.created_at)}
                         </time>
                     </>

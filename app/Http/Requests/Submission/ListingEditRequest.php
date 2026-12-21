@@ -81,8 +81,8 @@ class ListingEditRequest extends FormRequest
     {
         return [
             fn (Validator $v) => AlternativesRequirement::check($v, $this->boolean('is_unique'), $this->input('alternatives_to')),
-            // A deal/perk description is required the first time a product is submitted for review. Re-edits of an
-            // already linked product keep the old optional behaviour so existing listings are never blocked.
+            // A deal/perk is optional, but placeholders like "n/a" are refused on the first submission. Re-edits of an
+            // already linked product are not checked, so existing listings are never blocked.
             fn (Validator $v) => $this->isNewListing() ? DealDescription::check($v, $this->input('promo_description')) : null,
         ];
     }

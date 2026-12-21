@@ -1,5 +1,4 @@
 import {
-    DEAL_REQUIRED_MESSAGE,
     DEAL_VAGUE_MESSAGE,
     dealDescriptionProblem,
     makePreviewSchema,
@@ -40,9 +39,6 @@ const issueFor = (schema: ReturnType<typeof makePreviewSchema>, v: PreviewFormVa
 
 describe('dealDescriptionProblem (mirror of DealDescription::problem)', () => {
     it.each([
-        ['', DEAL_REQUIRED_MESSAGE],
-        ['   \t\n ', DEAL_REQUIRED_MESSAGE],
-        ['<b> </b><br>', DEAL_REQUIRED_MESSAGE],
         ['10% off', DEAL_VAGUE_MESSAGE],
         ['N/A', DEAL_VAGUE_MESSAGE],
         ['   none   ', DEAL_VAGUE_MESSAGE],
@@ -55,7 +51,7 @@ describe('dealDescriptionProblem (mirror of DealDescription::problem)', () => {
         expect(dealDescriptionProblem(input)).toBe(message);
     });
 
-    it.each(['30% off the first 3 months', 'Free extra seat for teams', 'Lifetime deal: €49 once', 'Réduction de 20 % la première année'])(
+    it.each(['', '   \t\n ', '<b> </b><br>', '30% off the first 3 months', 'Free extra seat for teams', 'Lifetime deal: €49 once', 'Réduction de 20 % la première année'])(
         'accepts %j',
         (input) => {
             expect(dealDescriptionProblem(input)).toBeNull();
@@ -64,20 +60,20 @@ describe('dealDescriptionProblem (mirror of DealDescription::problem)', () => {
 });
 
 describe('preview schema', () => {
-    it('requires a meaningful deal description for a new listing', () => {
-        const schema = makePreviewSchema({ requireDeal: true });
-        expect(issueFor(schema, values({ promo_description: '   ' }))).toBe(DEAL_REQUIRED_MESSAGE);
+    it('lets a new listing leave the deal empty, but not fill it with a placeholder', () => {
+        const schema = makePreviewSchema({ checkDeal: true });
+        expect(issueFor(schema, values({ promo_description: '   ' }))).toBeNull();
         expect(issueFor(schema, values({ promo_description: 'none' }))).toBe(DEAL_VAGUE_MESSAGE);
         expect(issueFor(schema, values())).toBeNull();
     });
 
     it('keeps the promo code optional when a description is given', () => {
-        expect(makePreviewSchema({ requireDeal: true }).safeParse(values({ promo_code: '' })).success).toBe(true);
+        expect(makePreviewSchema({ checkDeal: true }).safeParse(values({ promo_code: '' })).success).toBe(true);
     });
 
     it('keeps the description optional for re-edits (default schema)', () => {
         expect(issueFor(previewSchema, values({ promo_description: '' }))).toBeNull();
-        expect(issueFor(makePreviewSchema({ requireDeal: false }), values({ promo_description: '' }))).toBeNull();
+        expect(issueFor(makePreviewSchema({ checkDeal: false }), values({ promo_description: '' }))).toBeNull();
     });
 
     it('enforces the 240 character limit either way', () => {

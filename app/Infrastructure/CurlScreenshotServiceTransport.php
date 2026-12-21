@@ -18,7 +18,7 @@ class CurlScreenshotServiceTransport implements ScreenshotServiceTransport
     /** Two PNG/JPEG screenshots as base64 JSON fit well inside this. */
     private const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
-    private const ALLOWED_PATHS = ['/capture'];
+    private const ALLOWED_PATHS = ['/capture', '/render'];
 
     private readonly string $base;
 

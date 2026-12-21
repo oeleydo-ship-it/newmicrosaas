@@ -3,6 +3,7 @@ import '../css/app.css';
 
 import { renderPage } from '@/Components/seo/renderPage';
 import { ToastProvider } from '@/Components/ui/Toast';
+import { withSiteName } from '@/lib/siteTitle';
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot, hydrateRoot } from 'react-dom/client';
@@ -13,12 +14,7 @@ const getSiteName = (): string => {
 };
 
 createInertiaApp({
-    title: (title) => {
-        const siteName = getSiteName();
-        if (!title) return siteName;
-        if (title.toLowerCase().includes(siteName.toLowerCase())) return title;
-        return `${title} — ${siteName}`;
-    },
+    title: (title) => withSiteName(title, getSiteName()),
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.tsx`,

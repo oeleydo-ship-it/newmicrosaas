@@ -12,5 +12,7 @@ final class FetchedPage
         public readonly string $contentType,
         public readonly string $body,
         public readonly array $redirects = [],
+        /** @var array<string, string> response headers of the final hop, lowercased names */
+        public readonly array $headers = [],
     ) {}
 }

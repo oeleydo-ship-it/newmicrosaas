@@ -1,5 +1,6 @@
 import { renderPage } from '@/Components/seo/renderPage';
 import { ToastProvider } from '@/Components/ui/Toast';
+import { withSiteName } from '@/lib/siteTitle';
 import { createInertiaApp } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
@@ -16,11 +17,7 @@ createServer((page) => {
     return createInertiaApp({
         page,
         render: ReactDOMServer.renderToString,
-        title: (title) => {
-            if (!title) return siteName;
-            if (title.toLowerCase().includes(siteName.toLowerCase())) return title;
-            return `${title} — ${siteName}`;
-        },
+        title: (title) => withSiteName(title, siteName),
         resolve: (name) =>
             resolvePageComponent(
                 `./Pages/${name}.tsx`,

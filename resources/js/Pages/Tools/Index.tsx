@@ -1,20 +1,20 @@
 import PublicLayout from '@/Layouts/PublicLayout';
 import { freeTools } from '@/lib/toolsApi';
 import { Head, Link } from '@inertiajs/react';
-import { Activity, ArrowRight, Contrast, Link2, SearchCheck } from 'lucide-react';
+import { Activity, ArrowRight, Contrast, Link2, Radar, SearchCheck } from 'lucide-react';
 
-const icons = { 'uptime-checker': Activity, 'seo-checker': SearchCheck, 'utm-builder': Link2, 'contrast-checker': Contrast } as const;
+const icons = { 'uptime-checker': Activity, 'seo-checker': SearchCheck, 'site-scan': Radar, 'utm-builder': Link2, 'contrast-checker': Contrast } as const;
 
 export default function ToolsIndex() {
     return (
         <PublicLayout>
             <Head title="Free website tools">
-                <meta head-key="description" name="description" content="Free tools for makers: uptime and SEO checks, a UTM campaign URL builder and a WCAG colour contrast checker." />
+                <meta head-key="description" name="description" content="Free tools for makers: uptime and SEO checks, a whole-site scan, a UTM campaign URL builder and a WCAG colour contrast checker." />
             </Head>
             <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold tracking-tight">Free website tools</h1>
                 <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-                    Quick checks for founders and makers. No sign-up needed.
+                    Quick checks for founders and makers. Most need no sign-up.
                 </p>
                 <div className="mt-8 grid gap-4 sm:grid-cols-2">
                     {freeTools.map((tool) => {

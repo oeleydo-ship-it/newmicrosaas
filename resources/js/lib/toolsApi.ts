@@ -47,7 +47,13 @@ export const freeTools = [
         slug: 'seo-checker',
         href: '/tools/seo-checker',
         name: 'SEO Checker',
-        description: 'Audit any page: 20 checks with a score, plus a social card preview and a JavaScript-rendering hint.',
+        description: 'Audit any page: more than 30 checks with a score, a social card preview, and pages built with JavaScript opened in a real browser.',
+    },
+    {
+        slug: 'site-scan',
+        href: '/tools/site-scan',
+        name: 'Site Scan',
+        description: 'Scan up to 25 pages of your website for broken pages, duplicate titles and shared problems, and keep a private report. Free account needed.',
     },
     {
         slug: 'utm-builder',

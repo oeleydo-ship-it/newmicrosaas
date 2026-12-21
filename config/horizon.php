@@ -98,6 +98,11 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis-blog:blog-publishing' => 120,
+        // Articles wait for each other on purpose; report only when nothing has moved for an hour.
+        'redis-blog:blog-generation' => 3600,
+        'redis-blog:blog-seo,blog-images' => 3600,
+        'redis-blog:blog-maintenance' => 3600,
     ],
 
     /*
@@ -210,6 +215,29 @@ return [
             // Must be >= the longest job $timeout (RunExtraction: 180s); queue retry_after (240s) is above both.
             'timeout' => 200,
             'nice' => 0,
+        ],
+
+        /*
+        | Blog automation (docs/BLOG_AUTOMATION.md). Separate from supervisor-1, so that long AI calls never hold up the
+        | rest of the site. Publishing has a worker of its own and so never waits behind generation; "nice" ranks the
+        | others below it for the CPU. Job timeout (600 at most) < supervisor timeout (630) < retry_after (780).
+        */
+        'blog-publishing' => [
+            'connection' => 'redis-blog', 'queue' => ['blog-publishing'], 'balance' => false,
+            'maxProcesses' => 1, 'maxTime' => 3600, 'maxJobs' => 500, 'memory' => 128, 'tries' => 1, 'timeout' => 90, 'nice' => 0,
+        ],
+        'blog-generation' => [
+            'connection' => 'redis-blog', 'queue' => ['blog-generation'], 'balance' => false,
+            'maxProcesses' => (int) env('BLOG_GENERATION_WORKERS', 1), 'maxTime' => 3600, 'maxJobs' => 100, 'memory' => 192, 'tries' => 1, 'timeout' => 630, 'nice' => 5,
+        ],
+        // In this order: the SEO queue is emptied before images are made.
+        'blog-content' => [
+            'connection' => 'redis-blog', 'queue' => ['blog-seo', 'blog-images'], 'balance' => false,
+            'maxProcesses' => (int) env('BLOG_CONTENT_WORKERS', 1), 'maxTime' => 3600, 'maxJobs' => 100, 'memory' => 256, 'tries' => 1, 'timeout' => 630, 'nice' => 5,
+        ],
+        'blog-maintenance' => [
+            'connection' => 'redis-blog', 'queue' => ['blog-maintenance'], 'balance' => false,
+            'maxProcesses' => 1, 'maxTime' => 3600, 'maxJobs' => 100, 'memory' => 128, 'tries' => 1, 'timeout' => 200, 'nice' => 10,
         ],
     ],
 

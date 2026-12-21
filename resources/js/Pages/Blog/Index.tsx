@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format';
 import { Badge } from '@/Components/ui/Badge';
 import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
@@ -15,6 +16,7 @@ interface PostCard {
     slug: string;
     excerpt: string | null;
     cover_image_url: string | null;
+    cover_image_alt: string;
     category: string | null;
     tags: string[];
     reading_time_minutes: number;
@@ -26,34 +28,28 @@ interface Props {
     featured: PostCard | null;
     posts: { data: PostCard[]; links: PaginationLink[]; total: number };
     categories: string[];
-    filters: { q: string; category: string };
+    tags: { name: string; slug: string }[];
+    filters: { q: string; category: string; tag: string; tag_name: string | null };
+    seo: { title: string; description?: string };
 }
 
-export default function Index({ featured, posts, categories, filters }: Props) {
+export default function Index({ featured, posts, categories, tags, filters, seo }: Props) {
     const [q, setQ] = useState(filters.q);
 
-    const applyFilter = (next: { q?: string; category?: string }) => {
-        router.get('/blog', { q: next.q ?? q, category: next.category ?? filters.category }, { preserveState: true });
-    };
-
+    const filtered = !!(filters.q || filters.category || filters.tag);
     const onSearch = (e: FormEvent) => {
         e.preventDefault();
-        applyFilter({ q });
+        router.get('/blog', q.trim() ? { q: q.trim() } : {}, { preserveState: true });
     };
 
     return (
         <PublicLayout>
-            <Head title="Blog — Guides, Comparisons & AI SaaS Insights">
-                <meta head-key="description"
-                    name="description"
-                    content="Read curated AI and SaaS tool roundups, software comparisons, founder guides, and product launch insights."
-                />
-            </Head>
+            <Head title={seo.title}>{seo.description && <meta head-key="description" name="description" content={seo.description} />}</Head>
 
             <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Blog &amp; Guides</h1>
+                        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{filters.category || (filters.tag_name ? `#${filters.tag_name}` : 'Blog & Guides')}</h1>
                         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
                             Curated software roundups, comparisons, SEO guides, and founder insights from across the directory.
                         </p>
@@ -75,33 +71,37 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                 </header>
 
                 {categories.length > 0 && (
-                    <div className="mb-8 flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            onClick={() => applyFilter({ category: '' })}
-                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                                filters.category === ''
-                                    ? 'bg-primary text-primary-foreground'
-                                    : 'border border-border bg-surface text-muted-foreground hover:text-foreground'
-                            }`}
-                        >
-                            All topics
-                        </button>
-                        {categories.map((cat) => (
-                            <button
-                                key={cat}
-                                type="button"
-                                onClick={() => applyFilter({ category: cat })}
-                                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                                    filters.category === cat
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'border border-border bg-surface text-muted-foreground hover:text-foreground'
-                                }`}
+                    <nav aria-label="Blog categories" className="mb-4 flex flex-wrap gap-2">
+                        {['', ...categories].map((cat) => {
+                            const active = filters.category === cat && !filters.tag;
+                            return (
+                                <Link
+                                    key={cat}
+                                    href={cat ? `/blog?category=${encodeURIComponent(cat)}` : '/blog'}
+                                    aria-current={active ? 'page' : undefined}
+                                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                        active ? 'bg-primary text-primary-foreground' : 'border border-border bg-surface text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    {cat || 'All topics'}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                )}
+                {tags.length > 0 && (
+                    <nav aria-label="Blog tags" className="mb-8 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                        {tags.map((t) => (
+                            <Link
+                                key={t.slug}
+                                href={`/blog?tag=${t.slug}`}
+                                aria-current={filters.tag === t.slug ? 'page' : undefined}
+                                className={filters.tag === t.slug ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground'}
                             >
-                                {cat}
-                            </button>
+                                #{t.name}
+                            </Link>
                         ))}
-                    </div>
+                    </nav>
                 )}
 
                 {featured && (
@@ -125,7 +125,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                     )}
                                     <p className="mt-4 text-xs text-muted-foreground">
                                         By {featured.author}
-                                        {featured.published_at ? ` · ${new Date(featured.published_at).toLocaleDateString()}` : ''}
+                                        {featured.published_at ? ` · ${formatDate(featured.published_at)}` : ''}
                                     </p>
                                 </div>
                                 {featured.cover_image_url && (
@@ -133,7 +133,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                         <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-border bg-muted/30">
                                             <img
                                                 src={featured.cover_image_url}
-                                                alt={featured.title}
+                                                alt={featured.cover_image_alt}
                                                 className="h-full w-full object-contain"
                                             />
                                         </div>
@@ -147,8 +147,8 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                 {posts.data.length === 0 && !featured ? (
                     <EmptyState
                         icon={<BookOpen className="h-6 w-6" aria-hidden="true" />}
-                        title="No blog articles yet"
-                        description="Check back soon for curated AI & SaaS guides, comparisons, and roundups."
+                        title={filtered ? 'No matching articles' : 'No blog articles yet'}
+                        description={filtered ? 'Try another search or topic.' : 'Check back soon for curated AI & SaaS guides, comparisons, and roundups.'}
                     />
                 ) : (
                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -159,7 +159,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                         <div className="aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted/30">
                                             <img loading="lazy"
                                                 src={post.cover_image_url}
-                                                alt={post.title}
+                                                alt={post.cover_image_alt}
                                                 className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
                                             />
                                         </div>
@@ -178,7 +178,7 @@ export default function Index({ featured, posts, categories, filters }: Props) {
                                         )}
                                         <p className="mt-4 pt-3 border-t border-border text-xs text-muted-foreground">
                                             {post.author}
-                                            {post.published_at ? ` · ${new Date(post.published_at).toLocaleDateString()}` : ''}
+                                            {post.published_at ? ` · ${formatDate(post.published_at)}` : ''}
                                         </p>
                                     </div>
                                 </Card>

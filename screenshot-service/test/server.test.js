@@ -130,3 +130,19 @@ test('createLimiter hands slots over in order and frees them', async () => {
   r2();
   assert.equal(l.active, 0);
 });
+
+test('POST /render returns the rendered HTML for one viewport and keeps the same gates', async () => {
+  const render = (b, headers = {}) => fetch(`${base}/render`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-screenshot-token': TOKEN, ...headers }, body: b });
+  let seen;
+  capture = async (a) => { seen = a; return { screenshots: { desktop: { html: '<html><h1>Hi</h1></html>', final_url: 'https://example.com/' } }, errors: {}, blocked: 0 }; };
+
+  const ok = await render(body({ viewport: 'desktop' }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { request_id: 'req_12345678', html: '<html><h1>Hi</h1></html>', final_url: 'https://example.com/' });
+  assert.equal(seen.output, 'html');
+
+  capture = async () => { throw new Error('must not be called'); };
+  assert.equal((await render(body({ viewport: 'both' }))).status, 400);
+  assert.equal((await render(body({ viewport: 'desktop' }), { 'x-screenshot-token': 'wrong' })).status, 401);
+  assert.equal((await render(body({ viewport: 'desktop', url: 'https://private.test/' }))).status, 422);
+});

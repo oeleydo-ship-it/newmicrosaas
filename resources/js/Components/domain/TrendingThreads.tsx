@@ -11,7 +11,7 @@ export interface TrendingThread {
     last_activity_at: string;
 }
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** Homepage sidebar list of active forum discussions (ranked server-side by recent activity). */
 export function TrendingThreads({ threads }: { threads: TrendingThread[] }) {
@@ -52,7 +52,7 @@ export function TrendingThreads({ threads }: { threads: TrendingThread[] }) {
                                     title="Votes"
                                 >
                                     <ArrowBigUp className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                                    {thread.score.toLocaleString()}
+                                    {thread.score.toLocaleString('en-US')}
                                 </span>
                                 <span
                                     className="inline-flex items-center gap-1 tabular-nums"
@@ -60,7 +60,7 @@ export function TrendingThreads({ threads }: { threads: TrendingThread[] }) {
                                     title="Replies"
                                 >
                                     <MessageSquare className="h-3 w-3 opacity-70" aria-hidden="true" />
-                                    {thread.comments_count.toLocaleString()}
+                                    {thread.comments_count.toLocaleString('en-US')}
                                 </span>
                             </div>
                         </li>

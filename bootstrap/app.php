@@ -51,7 +51,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $redirect;
             }
             if (! $request->expectsJson() && ! $request->is('api/*') && ! $request->is('webhooks/*') && ! $request->is('badges/*') && ! $request->is('sitemaps/*')) {
-                return \Inertia\Inertia::render('Errors/NotFound')->toResponse($request)->setStatusCode(404);
+                return \Inertia\Inertia::render('Errors/NotFound', [
+                    // Unmatched URLs skip the web middleware, so the server renderer needs its route list here.
+                    'ziggy' => [...(new \Tighten\Ziggy\Ziggy)->toArray(), 'location' => $request->url()],
+                ])->toResponse($request)->setStatusCode(404);
             }
 
             return null;

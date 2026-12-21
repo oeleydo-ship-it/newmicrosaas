@@ -31,6 +31,7 @@ export default function ResetPassword({
     return (
         <GuestLayout>
             <Head title="Reset Password" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Reset Password</h1>
 
             <form onSubmit={submit}>
                 <div>

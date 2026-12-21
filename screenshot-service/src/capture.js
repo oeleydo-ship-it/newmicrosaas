@@ -85,10 +85,11 @@ export async function closeBrowser() {
  * @param {object} p.config
  * @param {(msg: string, extra?: object) => void} p.log
  * @param {{check: Function}} [p.guard] injectable for tests
+ * @param {'screenshot'|'html'} [p.output] html = return the DOM after scripts ran instead of an image
  * @param {AbortSignal} [p.signal] aborted when the client goes away: the capture is torn down
  * @returns {Promise<{screenshots: object, errors: object, blocked: number}>}
  */
-export async function capture({ url, viewport, config, log, guard = createGuard(), signal }) {
+export async function capture({ url, viewport, config, log, guard = createGuard(), signal, output = 'screenshot' }) {
   const wanted = viewport === 'both' ? ['desktop', 'mobile'] : [viewport];
   const startedAt = Date.now();
   const deadline = startedAt + config.requestBudgetMs;
@@ -112,7 +113,7 @@ export async function capture({ url, viewport, config, log, guard = createGuard(
         continue;
       }
       try {
-        screenshots[name] = await captureViewport({ browser, name, url, config, guard, state, remaining, liveContexts, log });
+        screenshots[name] = await captureViewport({ browser, name, url, config, guard, state, remaining, liveContexts, log, output });
       } catch (e) {
         if (e.code === 'request_timeout') throw e;
         errors[name] = e instanceof CaptureError ? e.code : 'capture_failed';
@@ -147,7 +148,7 @@ export async function capture({ url, viewport, config, log, guard = createGuard(
 
 const statusFor = (code) => (code === 'blocked_url' ? 422 : code === 'navigation_timeout' || code === 'request_timeout' ? 504 : 502);
 
-async function captureViewport({ browser, name, url, config, guard, state, remaining, liveContexts, log }) {
+async function captureViewport({ browser, name, url, config, guard, state, remaining, liveContexts, log, output = 'screenshot' }) {
   const vp = VIEWPORTS[name];
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
@@ -245,6 +246,13 @@ async function captureViewport({ browser, name, url, config, guard, state, remai
     await Promise.allSettled(state.pending);
     if (state.tripped) throw new CaptureError('blocked_url', 422);
     if (state.tooLarge) throw new CaptureError(state.tooLarge, 502);
+
+    if (output === 'html') {
+      // The serialized DOM is untrusted text: size-capped here, only ever parsed (never displayed) by the app.
+      const html = await page.content();
+      if (Buffer.byteLength(html) > config.maxHtmlBytes) throw new CaptureError('html_too_large', 502);
+      return { html, final_url: page.url() };
+    }
 
     let type = 'png';
     let buf;

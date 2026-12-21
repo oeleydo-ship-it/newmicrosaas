@@ -19,6 +19,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
     return (
         <GuestLayout>
             <Head title="Forgot Password" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Forgot Password</h1>
 
             <div className="mb-4 text-sm text-gray-600">
                 Forgot your password? No problem. Just let us know your email

@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format';
 import { Button } from '@/Components/ui/Button';
 import { Input, Label, Textarea } from '@/Components/ui/Input';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
@@ -159,7 +160,7 @@ export function ProductChangelogsPanel({
                             <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-foreground/85">{entry.body}</p>
                             <p className="mt-2 text-xs text-muted-foreground">
                                 Posted by {entry.author}
-                                {entry.created_at ? ` · ${new Date(entry.created_at).toLocaleDateString()}` : ''}
+                                {entry.created_at ? ` · ${formatDate(entry.created_at)}` : ''}
                             </p>
                         </li>
                     ))}
@@ -181,7 +182,7 @@ function ForumCommentRow({ comment, depth = 0 }: { comment: LinkedForumComment; 
                     ) : (
                         <span className="font-semibold text-foreground">{comment.author}</span>
                     )}
-                    {comment.created_at && <span>· {new Date(comment.created_at).toLocaleDateString()}</span>}
+                    {comment.created_at && <span>· {formatDate(comment.created_at)}</span>}
                     <span>· {comment.score} pts</span>
                 </div>
                 <p className="mt-1.5 whitespace-pre-line text-sm text-foreground/90">{comment.body}</p>

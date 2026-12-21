@@ -15,6 +15,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
     return (
         <GuestLayout>
             <Head title="Email Verification" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Email Verification</h1>
 
             <div className="mb-4 text-sm text-gray-600">
                 Thanks for signing up! Before getting started, could you verify

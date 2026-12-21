@@ -1,3 +1,4 @@
+import { formatDateTime } from '@/lib/format';
 import { BookmarkButton } from '@/Components/domain/BookmarkButton';
 import Breadcrumbs, { Crumb } from '@/Components/seo/Breadcrumbs';
 import { label } from '@/Components/domain/FilterSidebar';
@@ -511,7 +512,7 @@ export default function Show({
                                                         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                                         : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
                                                 }`}
-                                                title={product.uptime.last_checked_at ? `Last checked ${new Date(product.uptime.last_checked_at).toLocaleString()}` : undefined}
+                                                title={product.uptime.last_checked_at ? `Last checked ${formatDateTime(product.uptime.last_checked_at)}` : undefined}
                                             >
                                                 <span
                                                     aria-hidden="true"
@@ -530,6 +531,7 @@ export default function Show({
                                                 {new Date(product.last_verified_at).toLocaleDateString('en-US', {
                                                     month: 'short',
                                                     year: 'numeric',
+                                                    timeZone: 'UTC',
                                                 })}
                                             </span>
                                         )}

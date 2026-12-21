@@ -32,6 +32,7 @@ export default function Login({
     return (
         <GuestLayout>
             <Head title="Log in" />
+            <h1 className="mb-4 text-xl font-semibold tracking-tight">Log in</h1>
 
             {status && (
                 <div className="mb-4 text-sm font-medium text-green-600">

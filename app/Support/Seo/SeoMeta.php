@@ -51,10 +51,12 @@ final class SeoMeta
         $seo = is_array($props['seo'] ?? null) ? $props['seo'] : [];
         $og = is_array($seo['og'] ?? null) ? $seo['og'] : [];
         $defaults = $this->defaults();
+        // Pages without a `seo` prop get their own text from config/page_seo.php rather than the homepage's.
+        $fallback = config('page_seo')[$page['component'] ?? ''] ?? [];
 
-        $title = self::text($seo['title'] ?? $og['title'] ?? null) ?? $defaults['title'];
+        $title = self::text($seo['title'] ?? $og['title'] ?? null) ?? $fallback['title'] ?? $defaults['title'];
         $fullTitle = self::withSiteName($title, $defaults['site_name']);
-        $description = self::excerpt(self::text($seo['description'] ?? $og['description'] ?? null) ?? $defaults['description']);
+        $description = self::excerpt(self::text($seo['description'] ?? $og['description'] ?? null) ?? $fallback['description'] ?? $defaults['description']);
 
         $canonical = self::canonicalUrl(self::text($seo['canonical'] ?? null) ?? $request->fullUrl());
         $robots = self::robots($seo, $request);
@@ -228,14 +230,18 @@ final class SeoMeta
         ];
     }
 
-    /** Same rule as the client title callback in app.tsx, so server and client titles match. */
+    /** Same rule as the client withSiteName() in lib/siteTitle.ts, so server and client titles match. */
     public static function withSiteName(string $title, string $siteName): string
     {
         if ($title === '') {
             return $siteName;
         }
 
-        return str_contains(mb_strtolower($title), mb_strtolower($siteName)) ? $title : $title.' — '.$siteName;
+        // Letters and digits only, so "New Micro Saas" and "NewMicroSaaS" count as the same name.
+        $bare = fn (string $s): string => (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($s));
+        $name = $bare($siteName);
+
+        return $name !== '' && str_contains($bare($title), $name) ? $title : $title.' — '.$siteName;
     }
 
     /** @return list<array<string, mixed>> */

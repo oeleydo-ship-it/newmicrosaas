@@ -183,3 +183,6 @@ docker compose exec app php artisan test --group=network --filter=ScreenshotServ
 
 Without a token the service refuses to start and the app uses the null capturer: submissions work, just without
 screenshots.
+
+## Rendered HTML (`POST /render`)
+Same body, token, SSRF guard, budgets and sandbox as `/capture`, for one viewport. Returns `{request_id, html, final_url}`: the DOM after scripts ran, at most `MAX_HTML_BYTES` (4 MB). The app only parses this HTML for the SEO tools (`App\Domain\Tools\Services\PageRenderer`); it is never shown to a visitor.

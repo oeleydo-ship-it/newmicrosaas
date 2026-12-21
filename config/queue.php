@@ -73,6 +73,17 @@ return [
             'after_commit' => false,
         ],
 
+        // Blog automation (config/blog.php). Its AI jobs run longer than the default connection allows: retry_after
+        // must stay above the longest blog job (600 s) and its Horizon supervisor timeout (630 s).
+        'redis-blog' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'blog-generation',
+            'retry_after' => (int) env('BLOG_QUEUE_RETRY_AFTER', 780),
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

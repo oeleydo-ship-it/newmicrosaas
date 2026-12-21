@@ -20,9 +20,7 @@ export const parseTags = (raw: string): string[] => Array.from(new Set(raw.split
 
 export const DEAL_MIN = 10;
 export const DEAL_MAX = 240;
-export const DEAL_REQUIRED_MESSAGE =
-    'Describe the deal or perk you offer directory visitors, e.g. "30% off the first 3 months" or "Free extra seat for teams".';
-export const DEAL_VAGUE_MESSAGE = 'Describe a real deal or perk (at least 10 characters), not a placeholder like "n/a" or "none".';
+export const DEAL_VAGUE_MESSAGE = 'Describe a real deal or perk (at least 10 characters), or leave this empty if you have none.';
 
 /** Same placeholder list as App\Domain\Catalog\Support\DealDescription::PLACEHOLDER. */
 const DEAL_PLACEHOLDER =
@@ -31,7 +29,7 @@ const DEAL_PLACEHOLDER =
 /** Client mirror of DealDescription::problem(): null when the description is acceptable, else the message. */
 export function dealDescriptionProblem(raw: string): string | null {
     const text = raw.replace(/<[^>]*>/g, '').replace(/\s+/gu, ' ').trim();
-    if (text === '') return DEAL_REQUIRED_MESSAGE;
+    if (text === '') return null;
     const letters = text.match(/\p{L}/gu)?.length ?? 0;
     if ([...text].length < DEAL_MIN || letters < 3 || DEAL_PLACEHOLDER.test(text.toLowerCase())) return DEAL_VAGUE_MESSAGE;
     return null;
@@ -74,12 +72,12 @@ const baseSchema = z.object({
 });
 
 /**
- * @param requireDeal true for the first submission of a new listing (the server sends submission.requires_deal);
- * re-edits of an existing listing keep the deal description optional.
+ * @param checkDeal true for the first submission of a new listing (the server sends submission.recommend_deal): the
+ * deal may be left empty, but not filled with a placeholder. Re-edits of an existing listing are not checked.
  */
-export const makePreviewSchema = ({ requireDeal = false }: { requireDeal?: boolean } = {}) =>
+export const makePreviewSchema = ({ checkDeal = false }: { checkDeal?: boolean } = {}) =>
     baseSchema.superRefine((v, ctx) => {
-        if (requireDeal) {
+        if (checkDeal) {
             const problem = dealDescriptionProblem(v.promo_description);
             if (problem) ctx.addIssue({ code: 'custom', path: ['promo_description'], message: problem });
         }
@@ -99,7 +97,7 @@ export const makePreviewSchema = ({ requireDeal = false }: { requireDeal?: boole
         }
     });
 
-/** Without the deal requirement (re-edits); kept for existing callers. */
+/** Without the deal check (re-edits); kept for existing callers. */
 export const previewSchema = makePreviewSchema();
 
 export type PreviewFormValues = z.infer<typeof baseSchema>;

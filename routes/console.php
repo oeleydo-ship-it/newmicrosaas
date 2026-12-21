@@ -21,8 +21,14 @@ Schedule::job(new \App\Domain\Discovery\Jobs\SitemapGenerator)->dailyAt('04:30')
 // Uptime monitoring (plan-gated): queue due checks every minute; keep 90 days of check history.
 Schedule::command('uptime:dispatch')->everyMinute()->onOneServer()->withoutOverlapping();
 Schedule::command('uptime:dispatch --prune')->dailyAt('04:15')->onOneServer();
+// Site Scan reports are kept for site_scan.keep_days (pages go with them).
+Schedule::call(fn () => \App\Domain\Tools\Models\SiteScan::query()->where('created_at', '<', now()->subDays((int) config('site_scan.keep_days')))->delete())
+    ->dailyAt('04:25')->name('site-scan:prune')->onOneServer();
 Schedule::command('seo:dispatch')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();
 // Social-proof activity older than the longest look-back (30 days) is never shown again.
 Schedule::call(fn () => \App\Domain\SocialProof\Models\SocialProofEvent::query()->where('created_at', '<', now()->subDays(31))->delete())
     ->dailyAt('04:20')->name('social-proof:prune')->onOneServer();
-Schedule::command('blog:auto-generate')->hourly()->onOneServer()->withoutOverlapping();
+// AI blog automation: one heartbeat a minute decides everything from the database (docs/BLOG_AUTOMATION.md).
+Schedule::command('blog:tick')->everyMinute()->onOneServer()->withoutOverlapping(5);
+Schedule::command('blog:prune')->dailyAt('04:40')->onOneServer();
+Schedule::command('horizon:snapshot')->everyFiveMinutes()->onOneServer();

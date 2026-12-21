@@ -205,7 +205,7 @@ class SafeFetcher
                 throw new FetchFailedException("Remote responded with HTTP {$status}.", 'http_status', $status);
             }
 
-            return new FetchedPage($target->canonical, $status, $mediaType, $body, $redirects);
+            return new FetchedPage($target->canonical, $status, $mediaType, $body, $redirects, $result->headers);
         }
 
         // Unreachable: the final hop either returns or throws above.

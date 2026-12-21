@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format';
 import { MarkdownContent } from '@/Components/content/MarkdownContent';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -56,7 +57,7 @@ export default function Show({ page }: Props) {
                     {page.excerpt && <p className="mt-3 text-lg text-muted-foreground">{page.excerpt}</p>}
                     {page.updated_at && (
                         <p className="mt-3 text-xs text-muted-foreground">
-                            Last updated {new Date(page.updated_at).toLocaleDateString()}
+                            Last updated {formatDate(page.updated_at)}
                         </p>
                     )}
                 </header>

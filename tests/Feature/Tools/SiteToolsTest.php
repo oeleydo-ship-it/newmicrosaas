@@ -107,7 +107,8 @@ it('scores a well-optimised page highly and explains every check', function () {
         ->and($statuses['robots_txt'])->toBe('pass')
         ->and($statuses['sitemap'])->toBe('pass')
         ->and($statuses['indexable'])->toBe('pass')
-        ->and(count($report['checks']))->toBe(20);
+        ->and(count($report['checks']))->toBeGreaterThanOrEqual(30)
+        ->and(collect($report['checks'])->pluck('id')->duplicates()->all())->toBe([]);
 });
 
 it('flags a page that is missing the basics and blocks crawlers', function () {

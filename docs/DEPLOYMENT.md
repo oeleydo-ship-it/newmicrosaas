@@ -65,3 +65,27 @@ Migration `2026_12_18_000500_billing_seo_and_social_proof` runs with `php artisa
 - **To start selling**: set `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, enable monetization (Admin → Settings or `MONETIZATION_ENABLED=true`), and point a Stripe webhook at `https://YOUR_DOMAIN/webhooks/stripe` with `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`. Enable the customer portal in the Stripe dashboard. While monetization is off, every owner gets every feature.
 - **SEO audits** (`/owner/seo`): manual audits per day by plan; scheduled re-audits via `seo:dispatch` (scheduler, every 15 min) with an in-app/email alert when the score drops 10+ points.
 - **Social proof** (`/owner/social-proof`): 16 features, plan-gated server-side. Public endpoints `/sp/{key}.js`, `/sp/{key}/feed.json` (CORS `*`, cached 60 s) and `/sp/{key}/track` (CSRF-exempt beacon, throttled 60/min per IP). Activity older than 31 days is pruned daily.
+
+## Server-side rendering (needed for SEO)
+Without it the HTML holds the head tags but no heading, text or links: crawlers that skip JavaScript see an empty page.
+
+1. Node 22+ on the server. `npm ci && npm run build` builds the browser bundle and `bootstrap/ssr/ssr.js` (repeat on every deploy).
+2. Keep the renderer running under supervisor/systemd as the site user: `php artisan inertia:start-ssr` (listens on 127.0.0.1:13714; do not expose the port).
+3. `.env`: `INERTIA_SSR_ENABLED=true`, then `php artisan config:cache`.
+4. On each deploy, after the build: `php artisan inertia:stop-ssr` (supervisor starts it again with the new bundle).
+
+Check: `curl -s https://your-domain/ | grep -c "<h1"` prints 1. If the renderer is down, pages fall back to browser rendering by themselves.
+
+## Response time
+A warm home page needs about 100 ms of PHP. If even `/tools` takes over a second, the server is reloading the framework on each request: enable OPcache for PHP-FPM and run `php artisan optimize` on every deploy.
+
+## robots.txt
+`/robots.txt` is served by the app (rules plus the sitemap address, editable in Admin -> Settings). A web server rule that looks for a static file, or Cloudflare's managed robots.txt, can hide it. Check: `curl -s https://your-domain/robots.txt` must end with a `Sitemap:` line.
+
+## Site Scan and the SEO Checker's browser
+- `/tools/site-scan` runs on the queue (Horizon, `default`); reports are private to the user and deleted after `SITE_SCAN_KEEP_DAYS` (90). Limits: `SITE_SCAN_MAX_PAGES` (25), `SITE_SCAN_PER_DAY` (5), `SITE_SCAN_MAX_RENDERED_PAGES` (25), see `config/site_scan.php`. Needs `php artisan migrate`.
+- Pages built with JavaScript are opened in the screenshot service (`POST /render`, docs/SCREENSHOTS.md). Rebuild that image when deploying this version. Without the service both tools still work and say that they read the HTML only.
+
+## Blog automation
+- Articles are planned, written and published by the scheduler and Horizon. Setup, the Supervisor example, timeouts and alerts: `docs/BLOG_AUTOMATION.md`. Needs `php artisan migrate`, then `php artisan horizon:terminate` so that Horizon starts the new `blog-*` supervisors.
+- Horizon's process manager needs a stop time of at least 660 s (`stopwaitsecs` or `TimeoutStopSec`). Monitor `php artisan blog:health` from outside; it exits with an error code when the scheduler or workers have stopped.

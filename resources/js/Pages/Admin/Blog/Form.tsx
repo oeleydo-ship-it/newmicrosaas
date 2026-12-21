@@ -1,3 +1,4 @@
+import { ArticleReview, ReviewPost } from '@/Components/blog/ArticleReview';
 import { MarkdownContent } from '@/Components/content/MarkdownContent';
 import { RichTextEditor } from '@/Components/content/RichTextEditor';
 import { Button } from '@/Components/ui/Button';
@@ -7,23 +8,21 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import { CheckCircle2, Circle, Eye, Globe, Loader2, Plus, Trash2, Upload, X } from 'lucide-react';
-import { ChangeEvent, FormEvent, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useCallback, useMemo, useRef, useState } from 'react';
 
 interface FaqItem {
     question: string;
     answer: string;
 }
 
-interface PostData {
-    id: number;
+interface PostData extends ReviewPost {
     title: string;
-    slug: string;
     excerpt: string;
     content: string;
     cover_image_url: string;
     category: string;
     tags: string;
-    status: string;
+    cover_image_alt: string;
     is_featured: boolean;
     published_at: string;
     meta_title: string;
@@ -62,6 +61,7 @@ export default function Form({ post, categories }: Props) {
         excerpt: post?.excerpt ?? '',
         content: post?.content ?? '',
         cover_image_url: post?.cover_image_url ?? '',
+        cover_image_alt: post?.cover_image_alt ?? '',
         category: post?.category ?? '',
         tags: post?.tags ?? '',
         status: post?.status ?? 'draft',
@@ -76,6 +76,14 @@ export default function Form({ post, categories }: Props) {
         noindex: post?.noindex ?? false,
         faq_schema: (post?.faq_schema ?? []) as FaqItem[],
     });
+
+    // A section was rewritten on the server: take the new text over (the form has no unsaved changes then).
+    const content = post?.content ?? '';
+    const { setData, setDefaults } = form;
+    const onRewritten = useCallback(() => {
+        setData('content', content);
+        setDefaults('content', content);
+    }, [content, setData, setDefaults]);
 
     const onTitleChange = (val: string) => {
         form.setData('title', val);
@@ -175,9 +183,18 @@ export default function Form({ post, categories }: Props) {
                         Optimize your article with live SEO scoring, Google snippet preview, and FAQ structured data.
                     </p>
                 </div>
-                <Button asChild variant="secondary">
-                    <Link href="/admin/blog">Back to blog</Link>
-                </Button>
+                <div className="flex gap-2">
+                    {post && (
+                        <Button asChild variant="secondary">
+                            <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer">
+                                {post.status === 'published' ? 'View article' : 'Preview page'}
+                            </a>
+                        </Button>
+                    )}
+                    <Button asChild variant="secondary">
+                        <Link href="/admin/blog">Back to blog</Link>
+                    </Button>
+                </div>
             </div>
 
             <form onSubmit={submit} className="grid gap-6 lg:grid-cols-12">
@@ -334,6 +351,13 @@ export default function Form({ post, categories }: Props) {
                                     <FieldError message={form.errors.cover_image_url} />
                                 </div>
                                 <div>
+                                    <Label htmlFor="cover_image_alt" className="text-xs text-muted-foreground">
+                                        Image description for screen readers and search
+                                    </Label>
+                                    <Input id="cover_image_alt" maxLength={200} value={form.data.cover_image_alt} onChange={(e) => form.setData('cover_image_alt', e.target.value)} />
+                                    <FieldError message={form.errors.cover_image_alt} />
+                                </div>
+                                <div>
                                     <Label htmlFor="tags" className="text-xs text-muted-foreground">
                                         Tags (comma-separated)
                                     </Label>
@@ -479,24 +503,27 @@ export default function Form({ post, categories }: Props) {
                 </div>
 
                 <div className="space-y-6 lg:col-span-4">
+                    {post && <ArticleReview post={post} dirty={form.isDirty} onRewritten={onRewritten} />}
                     <Card className="p-6 space-y-4">
                         <h2 className="text-base font-semibold">Publishing</h2>
                         <div>
                             <Label htmlFor="status">Status</Label>
                             <NativeSelect id="status" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}>
                                 <option value="draft">Draft</option>
+                                <option value="review">Awaiting approval</option>
                                 <option value="scheduled">Scheduled (auto-publish)</option>
                                 <option value="published">Published</option>
                             </NativeSelect>
                         </div>
                         <div>
-                            <Label htmlFor="published_at">Publish date &amp; time</Label>
+                            <Label htmlFor="published_at">Publish date &amp; time (UTC)</Label>
                             <Input
                                 id="published_at"
                                 type="datetime-local"
                                 value={form.data.published_at}
                                 onChange={(e) => form.setData('published_at', e.target.value)}
                             />
+                            <FieldError message={form.errors.published_at} />
                         </div>
                         <label className="flex items-center gap-2 text-sm">
                             <input

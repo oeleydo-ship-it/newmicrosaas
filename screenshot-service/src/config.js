@@ -21,6 +21,7 @@ export function loadConfig(env = process.env) {
       maxResourceBytes: int(env, 'MAX_RESOURCE_BYTES', 10 * 1024 * 1024, 1024, 50 * 1024 * 1024),
       maxTotalBytes: int(env, 'MAX_TOTAL_BYTES', 25 * 1024 * 1024, 1024, 100 * 1024 * 1024),
       maxScreenshotBytes: int(env, 'MAX_SCREENSHOT_BYTES', 8 * 1024 * 1024, 1024, 12 * 1024 * 1024),
+      maxHtmlBytes: int(env, 'MAX_HTML_BYTES', 4 * 1024 * 1024, 1024, 8 * 1024 * 1024),
       // Worst case a request spends: DNS pre-check (3s) + queue wait (3s) + budget (22s) = 28s, under the app's 30s timeout.
       maxRequestBodyBytes: 4096,
       // The Chromium sandbox is ON unless explicitly disabled (see docs/SCREENSHOTS.md for the one case that needs it off).

@@ -80,6 +80,17 @@ Route::get('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::clas
 // Fully client-side tools: no POST endpoint, nothing leaves the browser.
 Route::get('/tools/utm-builder', [App\Http\Controllers\SiteToolsController::class, 'utmPage'])->name('tools.utm');
 Route::get('/tools/contrast-checker', [App\Http\Controllers\SiteToolsController::class, 'contrastPage'])->name('tools.contrast');
+// Site Scan: public landing page; reports belong to the signed-in person who ran them (404 for everyone else).
+Route::get('/tools/site-scan', [App\Http\Controllers\SiteScanController::class, 'index'])->name('tools.site-scan');
+Route::middleware('auth')->group(function () {
+    Route::get('/tools/site-scan/start', [App\Http\Controllers\SiteScanController::class, 'start'])->name('tools.site-scan.start');
+    Route::post('/tools/site-scan', [App\Http\Controllers\SiteScanController::class, 'store'])->middleware(['verified', 'throttle:site-tools'])->name('tools.site-scan.store');
+    Route::get('/tools/site-scan/{scan}', [App\Http\Controllers\SiteScanController::class, 'show'])->whereUlid('scan')->name('tools.site-scan.show');
+    Route::get('/tools/site-scan/{scan}/pages/{page}', [App\Http\Controllers\SiteScanController::class, 'page'])->whereUlid('scan')->whereNumber('page')->name('tools.site-scan.page');
+    Route::delete('/tools/site-scan/{scan}', [App\Http\Controllers\SiteScanController::class, 'destroy'])->whereUlid('scan')->middleware('throttle:dashboard-write')->name('tools.site-scan.destroy');
+});
+Route::get('/tools/seo-checker/rendered/{key}', [App\Http\Controllers\SiteToolsController::class, 'seoRendered'])
+    ->where('key', '[a-f0-9]{40}')->middleware('throttle:60,1')->name('tools.seo.rendered');
 Route::middleware('throttle:site-tools')->group(function () {
     Route::post('/tools/uptime-checker', [App\Http\Controllers\SiteToolsController::class, 'uptimeCheck'])->name('tools.uptime.check');
     Route::post('/tools/seo-checker', [App\Http\Controllers\SiteToolsController::class, 'seoCheck'])->name('tools.seo.check');
@@ -386,9 +397,37 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     Route::get('/blog', [Admin\BlogController::class, 'index'])->name('blog.index');
     Route::get('/blog/create', [Admin\BlogController::class, 'create'])->name('blog.create');
     Route::post('/blog', [Admin\BlogController::class, 'store'])->name('blog.store');
-    Route::post('/blog/generate-ai', [Admin\BlogController::class, 'generateAi'])->name('blog.generate-ai');
+    Route::post('/blog/bulk', [Admin\BlogController::class, 'bulk'])->name('blog.bulk');
     Route::post('/blog/upload-image', [Admin\BlogController::class, 'uploadImage'])->name('blog.upload-image');
-    Route::put('/blog/autoblog', [Admin\BlogController::class, 'updateAutoBlog'])->name('blog.autoblog');
+    // AI blog automation (docs/BLOG_AUTOMATION.md). Settings, API keys and the on/off switch: Super Admin only.
+    Route::prefix('blog')->name('blog.')->group(function () {
+        Route::get('/automation', [Admin\BlogAutomationController::class, 'dashboard'])->name('automation');
+        Route::get('/runs', [Admin\BlogAutomationController::class, 'runs'])->name('runs');
+        Route::get('/runs/{run}', [Admin\BlogAutomationController::class, 'run'])->whereNumber('run')->name('runs.show');
+        Route::middleware('role:super_admin')->group(function () {
+            Route::get('/settings', [Admin\BlogAutomationController::class, 'settings'])->name('settings');
+            Route::put('/settings', [Admin\BlogAutomationController::class, 'updateSettings'])->name('settings.update');
+            Route::put('/automation/toggle', [Admin\BlogAutomationController::class, 'toggle'])->name('automation.toggle');
+        });
+        Route::get('/calendar', [Admin\BlogCalendarController::class, 'index'])->name('calendar');
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('/generate', [Admin\BlogCalendarController::class, 'generate'])->name('generate');
+            Route::post('/schedules/{schedule}/start', [Admin\BlogCalendarController::class, 'start'])->name('schedules.start');
+            Route::post('/topics/discover', [Admin\BlogAutomationController::class, 'discover'])->name('topics.discover');
+            Route::post('/{post}/sections', [Admin\BlogController::class, 'regenerateSection'])->whereNumber('post')->name('sections');
+        });
+        Route::put('/schedules/{schedule}', [Admin\BlogCalendarController::class, 'update'])->name('schedules.update');
+        Route::delete('/schedules/{schedule}', [Admin\BlogCalendarController::class, 'cancel'])->name('schedules.cancel');
+        Route::get('/topics', [Admin\BlogTopicController::class, 'index'])->name('topics');
+        Route::post('/topics', [Admin\BlogTopicController::class, 'store'])->name('topics.store');
+        Route::put('/topics/{topic}', [Admin\BlogTopicController::class, 'update'])->name('topics.update');
+        Route::delete('/topics/{topic}', [Admin\BlogTopicController::class, 'destroy'])->name('topics.destroy');
+        Route::get('/taxonomy', [Admin\BlogTaxonomyController::class, 'index'])->name('taxonomy');
+        Route::post('/taxonomy/{type}', [Admin\BlogTaxonomyController::class, 'store'])->whereIn('type', ['category', 'tag'])->name('taxonomy.store');
+        Route::put('/taxonomy/{type}/{id}', [Admin\BlogTaxonomyController::class, 'update'])->whereIn('type', ['category', 'tag'])->whereNumber('id')->name('taxonomy.update');
+        Route::delete('/taxonomy/{type}/{id}', [Admin\BlogTaxonomyController::class, 'destroy'])->whereIn('type', ['category', 'tag'])->whereNumber('id')->name('taxonomy.destroy');
+        Route::post('/{post}/approve', [Admin\BlogController::class, 'approve'])->whereNumber('post')->name('approve');
+    });
     Route::get('/blog/{post}/edit', [Admin\BlogController::class, 'edit'])->name('blog.edit');
     Route::put('/blog/{post}', [Admin\BlogController::class, 'update'])->name('blog.update');
     Route::delete('/blog/{post}', [Admin\BlogController::class, 'destroy'])->name('blog.destroy');

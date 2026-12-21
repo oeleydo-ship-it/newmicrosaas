@@ -157,7 +157,7 @@ export default function Index({ view, timezone, today, counts, launches }: Props
                                             {launch.status === 'scheduled' && (
                                                 <Badge variant="default">
                                                     <Calendar className="mr-1 h-3 w-3" aria-hidden="true" />
-                                                    {formatCountdown(launch.scheduled_at) ?? launch.launch_date}
+                                                    <span suppressHydrationWarning>{formatCountdown(launch.scheduled_at) ?? launch.launch_date}</span>
                                                 </Badge>
                                             )}
                                             {launch.ranking?.badge && (

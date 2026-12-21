@@ -128,3 +128,19 @@ See `docs/EXTRACTION.md`.
 | `SCREENSHOT_DISK` | `s3` | Filesystem disk for processed images; must be private. Objects: `submissions/{id}/{kind}-{sha256-prefix}.webp`. |
 
 Service-internal tunables (container env, rarely changed): `NAVIGATION_TIMEOUT_MS` (15000), `REQUEST_BUDGET_MS` (22000), `MAX_RESOURCE_BYTES` (10MB), `MAX_TOTAL_BYTES` (25MB), `MAX_SCREENSHOT_BYTES` (8MB), `CHROMIUM_SANDBOX` (`true`), `EGRESS_PROXY_URL` (set by compose). See docs/SCREENSHOTS.md.
+
+## Blog automation (config/blog.php)
+
+All optional. Keys and schedule are normally set under Admin → Blog → Settings. See `docs/BLOG_AUTOMATION.md`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | empty | Secret. Used when no key is saved in the settings. OpenAI uses `OPENAI_API_KEY`. |
+| `BLOG_QUEUE_CONNECTION` | `redis-blog` with Redis queues, else `QUEUE_CONNECTION` | Queue connection of the blog jobs. |
+| `BLOG_QUEUE_RETRY_AFTER` | `780` | Seconds before Redis hands a job out again; must exceed the Horizon timeout of 630 s. |
+| `BLOG_GENERATION_WORKERS` / `BLOG_CONTENT_WORKERS` | `1` / `1` | Horizon workers for writing, and for SEO, images and checks. |
+| `BLOG_DISCOVER_TRIES`, `BLOG_GENERATE_TRIES`, `BLOG_SEO_TRIES`, `BLOG_VALIDATE_TRIES`, `BLOG_IMAGE_TRIES` | `4`, `5`, `5`, `5`, `3` | Attempts per job. |
+| `BLOG_AI_TIMEOUT` | `180` | Seconds for one AI call. |
+| `BLOG_AI_MAX_OUTPUT_TOKENS` | `16000` | Output cap per call; also used to reserve budget. |
+| `BLOG_OPENAI_RPM` / `BLOG_ANTHROPIC_RPM` / `BLOG_GEMINI_RPM` | `20` / `20` / `10` | Calls per minute to each provider. |
+| `BLOG_PUBLISH_GAP_MINUTES` | `60` | Gap between overdue articles after downtime. |

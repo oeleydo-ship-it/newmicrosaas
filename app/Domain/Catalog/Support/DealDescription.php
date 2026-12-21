@@ -5,8 +5,8 @@ namespace App\Domain\Catalog\Support;
 use Illuminate\Validation\Validator;
 
 /**
- * New listings describe the deal or perk they offer directory visitors (it is what /deals shows). A promo code stays
- * optional: many perks are applied automatically. Mirrored client-side in resources/js/Pages/Submit/previewSchema.ts.
+ * The deal or perk a listing offers directory visitors (it is what /deals shows). Optional: the submit page only
+ * recommends it. When a new listing does give one, it must be a real description, not a placeholder. Mirrored client-side in resources/js/Pages/Submit/previewSchema.ts.
  */
 final class DealDescription
 {
@@ -14,9 +14,7 @@ final class DealDescription
 
     public const MAX = 240;
 
-    public const REQUIRED_MESSAGE = 'Describe the deal or perk you offer directory visitors, e.g. "30% off the first 3 months" or "Free extra seat for teams".';
-
-    public const VAGUE_MESSAGE = 'Describe a real deal or perk (at least 10 characters), not a placeholder like "n/a" or "none".';
+    public const VAGUE_MESSAGE = 'Describe a real deal or perk (at least 10 characters), or leave this empty if you have none.';
 
     /** Placeholders that say "there is no deal" in words. Compared against the normalized, lowercased text. */
     private const PLACEHOLDER = '/^(n\/?a|na|none|nothing|null|nil|tbd|tba|todo|test|asdf+|x+|-+|\.+|not applicable|coming soon|no(ne)?\s+(deal|perk|promo|promotion|discount|offer|code)s?(\s+(yet|available|currently|at the moment|for now|right now))?)[.!]*$/u';
@@ -32,7 +30,7 @@ final class DealDescription
     {
         $text = self::normalize($value);
         if ($text === '') {
-            return self::REQUIRED_MESSAGE;
+            return null;
         }
         if (mb_strlen($text) < self::MIN
             || preg_match_all('/\p{L}/u', $text) < 3

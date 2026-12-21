@@ -1,4 +1,4 @@
-// Tiny HTTP API: POST /capture {url, viewport, request_id} + GET /health. Internal-only: authenticated with a shared
+// Tiny HTTP API: POST /capture and POST /render {url, viewport, request_id} + GET /health. Internal-only: authenticated with a shared
 // secret, accepts ONLY those three fields, never writes to disk, holds no storage credentials.
 
 import http from 'node:http';
@@ -120,7 +120,8 @@ export function createServer(config, deps = {}) {
       if (req.method === 'GET' && path === '/health') {
         return send(res, 200, { status: 'ok', active: limiter.active });
       }
-      if (req.method !== 'POST' || path !== '/capture') return send(res, 404, { error: 'not_found' });
+      const output = path === '/render' ? 'html' : 'screenshot';
+      if (req.method !== 'POST' || (path !== '/capture' && path !== '/render')) return send(res, 404, { error: 'not_found' });
 
       if (!tokenMatches(req.headers['x-screenshot-token'], config.token)) {
         log('warn', 'unauthorized request');
@@ -143,6 +144,7 @@ export function createServer(config, deps = {}) {
       const v = validatePayload(payload);
       if (!v.ok) return send(res, v.error === 'blocked_url' ? 422 : 400, { error: v.error });
       const { url, viewport, request_id: requestId } = v.value;
+      if (output === 'html' && viewport === 'both') return send(res, 400, { error: 'bad_request' }); // one DOM per call
 
       // First gate: the API refuses a private target before any browser work. (Every browser request is gated again.)
       const guard = guardFactory();
@@ -161,8 +163,11 @@ export function createServer(config, deps = {}) {
       if (release === null) return send(res, 429, { error: 'busy' });
       const started = Date.now();
       try {
-        const out = await capture({ url, viewport, config, log: (m, x) => log('info', m, { request_id: requestId, ...x }), guard, signal: abort.signal });
+        const out = await capture({ url, viewport, config, log: (m, x) => log('info', m, { request_id: requestId, ...x }), guard, signal: abort.signal, output });
         log('info', 'captured', { request_id: requestId, host, viewport, ms: Date.now() - started, blocked_requests: out.blocked, errors: out.errors });
+        if (output === 'html') {
+          return send(res, 200, { request_id: requestId, html: out.screenshots[viewport].html, final_url: out.screenshots[viewport].final_url });
+        }
         return send(res, 200, { request_id: requestId, screenshots: out.screenshots, errors: out.errors });
       } catch (e) {
         const code = e instanceof CaptureError ? e.code : 'internal_error';
