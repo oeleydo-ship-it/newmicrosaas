@@ -40,6 +40,7 @@ class OpenAiSearchTranslator implements AiSearchTranslator
                     ['role' => 'system', 'content' => $system],
                     ['role' => 'user', 'content' => $query],
                 ],
+                ...DeepSeek::options($baseUrl),
             ]);
 
         if (! $response->successful()) {

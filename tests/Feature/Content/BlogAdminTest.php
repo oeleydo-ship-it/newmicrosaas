@@ -88,7 +88,8 @@ it('refuses settings that cannot work', function () {
     $this->put('/admin/blog/settings', blogSettingsForm(['api_keys' => []]))->assertSessionHasErrors('enabled');
     $this->put('/admin/blog/settings', blogSettingsForm(['publish_times' => ['09:00']]))->assertSessionHasErrors('publish_times');
     $this->put('/admin/blog/settings', blogSettingsForm(['timezone' => 'Mars/Base']))->assertSessionHasErrors('timezone');
-    $this->put('/admin/blog/settings', blogSettingsForm(['model' => 'my-private-model']))->assertSessionHasErrors('custom_input_price');
+    app(Settings::class)->set('ai_model', 'my-private-model');
+    $this->put('/admin/blog/settings', blogSettingsForm())->assertSessionHasErrors('custom_input_price');
     expect(BlogAutomationSettings::current()->enabled)->toBeFalse();
 });
 

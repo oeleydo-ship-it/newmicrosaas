@@ -27,6 +27,7 @@ final class FakeBlogAi
         Http::preventStrayRequests();
         Http::fake(['api.openai.com/*' => fn (Request $r) => $fake->answer($r)]);
         app(Settings::class)->set('openai_api_key', 'sk-test-secret-key', secret: true);
+        app(Settings::class)->set('ai_model', 'gpt-6.2-sol');
         config(['blog.http.requests_per_minute.openai' => 10000]);
         BlogAutomationSettings::current()->update($settings + ['trends_enabled' => false, 'enabled' => true, 'enabled_at' => now(), 'mode' => 'scheduled', 'timezone' => 'UTC']);
 

@@ -31,6 +31,10 @@ class AiGateway
      */
     public function json(BlogGenerationRun $run, string $operation, string $system, string $prompt, array $schema): array
     {
+        // A run that was queued or failed before the site AI was changed continues with the current one.
+        if ($run->provider === 'openai' && $run->model !== $model = BlogAutomationSettings::siteModel()) {
+            $run->update(['model' => $model]);
+        }
         $maxTokens = (int) config('blog.http.max_output_tokens');
         $price = BudgetLedger::textPrice(BlogAutomationSettings::current(), $run->provider, $run->model);
         $cost = fn (int $in, int $out): ?int => $price === null ? null : (int) ceil(($in * $price['input'] + $out * $price['output']) / 1_000_000);

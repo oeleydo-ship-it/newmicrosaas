@@ -4,8 +4,9 @@ namespace App\Domain\Content\Automation\Ai;
 
 use App\Domain\Admin\Services\Settings;
 use App\Infrastructure\BlogAiHttp;
+use App\Infrastructure\DeepSeek;
 
-/** OpenAI, or the OpenAI-compatible endpoint configured in the platform settings (`openai_base_url`). */
+/** The site AI: OpenAI, or the OpenAI-compatible service a Super Admin configured (`openai_base_url`). */
 final class OpenAiProvider implements Provider
 {
     private const BASE = 'https://api.openai.com/v1';
@@ -20,11 +21,13 @@ final class OpenAiProvider implements Provider
             'max_completion_tokens' => $request->maxTokens,
             'response_format' => ['type' => 'json_schema', 'json_schema' => ['name' => $request->operation, 'strict' => true, 'schema' => $request->schema]],
         ];
-        $response = $this->send('/chat/completions', $payload, $apiKey);
+        // DeepSeek documents only plain JSON mode, so the strict form is not tried there.
+        $response = DeepSeek::isHost($this->base()) ? null : $this->send('/chat/completions', $payload, $apiKey);
 
         // Compatible endpoints and older models may not know strict schemas: ask for plain JSON and describe the shape.
         $message = strtolower((string) data_get($response, 'body.error.message', ''));
-        if ($response['status'] === 400 && preg_match('/response_format|json_schema|max_completion_tokens|strict/', $message)) {
+        if ($response === null || ($response['status'] === 400 && ($this->host() !== 'api.openai.com' || preg_match('/response_format|json_schema|max_completion_tokens|strict/', $message)))) {
+            $payload += DeepSeek::options($this->base());
             unset($payload['max_completion_tokens']);
             $payload['max_tokens'] = $request->maxTokens;
             $payload['response_format'] = ['type' => 'json_object'];
@@ -60,14 +63,22 @@ final class OpenAiProvider implements Provider
     /** @return array{status: int, body: array<string, mixed>, retry_after: ?int} */
     private function send(string $path, array $payload, string $apiKey): array
     {
-        $base = $this->settings->get('openai_base_url') ?: config('ai.openai.base_url') ?: self::BASE;
+        return $this->http->post(rtrim($this->base(), '/').$path, ['Authorization' => 'Bearer '.$apiKey], $payload);
+    }
 
-        return $this->http->post(rtrim((string) $base, '/').$path, ['Authorization' => 'Bearer '.$apiKey], $payload);
+    private function base(): string
+    {
+        return trim((string) ($this->settings->get('openai_base_url') ?: config('ai.openai.base_url'))) ?: self::BASE;
+    }
+
+    private function host(): string
+    {
+        return strtolower((string) parse_url($this->base(), PHP_URL_HOST));
     }
 
     /** @return array<string, mixed> */
     private function ok(array $response): array
     {
-        return $response['status'] >= 200 && $response['status'] < 300 ? $response['body'] : throw AiException::fromResponse('OpenAI', $response);
+        return $response['status'] >= 200 && $response['status'] < 300 ? $response['body'] : throw AiException::fromResponse($this->host() === 'api.openai.com' ? 'OpenAI' : $this->host(), $response);
     }
 }

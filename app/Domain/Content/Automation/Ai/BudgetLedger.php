@@ -29,10 +29,14 @@ final class BudgetLedger
     /** @return array{input: int, output: int}|null micro-dollars per 1M tokens; null = unknown */
     public static function textPrice(BlogAutomationSettings $settings, string $provider, string $model): ?array
     {
+        $price = config('blog.providers')[$provider]['models'][$model] ?? ($provider === 'openai' ? (config('ai.pricing')[$model] ?? null) : null);
+        // The site model can change without this form being saved: a price typed for the old model must not replace a known one.
+        if ($provider === 'openai' && is_array($price)) {
+            return ['input' => (int) $price['input'], 'output' => (int) $price['output']];
+        }
         if ($settings->custom_input_price !== null && $settings->custom_output_price !== null && $settings->provider === $provider && $settings->modelName() === $model) {
             return ['input' => $settings->custom_input_price, 'output' => $settings->custom_output_price];
         }
-        $price = config('blog.providers')[$provider]['models'][$model] ?? ($provider === 'openai' ? (config('ai.pricing')[$model] ?? null) : null);
 
         return is_array($price) ? ['input' => (int) $price['input'], 'output' => (int) $price['output']] : null;
     }

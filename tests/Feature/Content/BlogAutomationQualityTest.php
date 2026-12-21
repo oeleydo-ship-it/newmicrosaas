@@ -165,6 +165,31 @@ it('tells the super admins about repeated failures, a used-up budget and stopped
     expect($alerts())->toBe(2);
 });
 
+it('always uses the model, key and address of the site AI, also for a run queued with another model', function () {
+    FakeBlogAi::install(['enabled' => false, 'provider' => 'openai', 'model' => 'gpt-6.2-sol']);
+    $site = app(Settings::class);
+    $site->set('ai_model', 'deepseek-flash');
+    $site->set('openai_base_url', 'https://api.deepseek.com/v1');
+    $site->set('openai_api_key', 'site-key-1', secret: true);
+    // DeepSeek V4: plain JSON mode and no thinking, or the request is refused here.
+    Http::fake(['api.deepseek.com/*' => fn ($r) => $r['response_format']['type'] !== 'json_object' || $r['thinking'] !== ['type' => 'disabled'] || ! isset($r['max_tokens'])
+        ? Http::response(['error' => ['message' => 'Unsupported']], 400)
+        : Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => '{"ok":true}']]], 'usage' => ['prompt_tokens' => 11, 'completion_tokens' => 7]])]);
+    $ask = fn (BlogGenerationRun $run) => app(\App\Domain\Content\Automation\Ai\AiGateway::class)->json($run, 'topics', 'system', 'prompt', ['type' => 'object', 'properties' => ['ok' => ['type' => 'boolean']], 'required' => ['ok'], 'additionalProperties' => false]);
+
+    expect(BlogAutomationSettings::current()->modelName())->toBe('deepseek-flash');
+    $run = BlogGenerationRun::query()->create(['kind' => 'discovery', 'status' => 'running', 'stage' => 'discover', 'provider' => 'openai', 'model' => 'gpt-6.2-sol']);
+    expect($ask($run))->toBe(['ok' => true])->and($run->refresh()->model)->toBe('deepseek-flash');
+
+    // A change in the site settings counts from the next call on, without a restart.
+    $site->set('ai_model', 'deepseek-v4-pro');
+    $site->set('openai_api_key', 'site-key-2', secret: true);
+    $ask($run);
+    expect(Http::recorded())->toHaveCount(2);
+    $sent = Http::recorded()->map(fn ($pair) => [$pair[0]['model'], $pair[0]->header('Authorization')[0]])->unique()->values()->all();
+    expect($sent)->toBe([['deepseek-flash', 'Bearer site-key-1'], ['deepseek-v4-pro', 'Bearer site-key-2']]);
+});
+
 it('speaks to every supported provider in its own format', function (string $provider, string $host, array $reply) {
     FakeBlogAi::install(['enabled' => false, 'provider' => $provider]);
     app(Settings::class)->set(config("blog.providers.{$provider}.setting"), 'test-key-123', secret: true);

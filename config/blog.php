@@ -107,7 +107,7 @@ return [
     'providers' => [
         'openai' => [
             'label' => 'OpenAI', 'setting' => 'openai_api_key', 'config' => 'ai.openai.api_key',
-            'default_model' => 'gpt-6.2-sol',
+            // Text uses the site AI: model, key and address from Super Admin -> Settings -> AI.
             'models' => [
                 'gpt-6.3-astra' => ['input' => $usd(8), 'output' => $usd(40)],
                 'gpt-6.2-sol' => ['input' => $usd(2), 'output' => $usd(10)],

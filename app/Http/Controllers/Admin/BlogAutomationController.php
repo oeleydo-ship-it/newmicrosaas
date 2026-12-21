@@ -83,8 +83,9 @@ class BlogAutomationController extends Controller
             ],
             // Only whether a key exists ever leaves the server.
             'providers' => collect(config('blog.providers'))->map(fn (array $p, string $id) => [
-                'id' => $id, 'label' => $p['label'], 'key_set' => AiGateway::apiKey($id) !== '', 'default_model' => $p['default_model'],
-                'models' => collect($p['models'])->map(fn ($m, $name) => ['name' => $name, 'input' => $m['input'] / 1_000_000, 'output' => $m['output'] / 1_000_000])->values(),
+                'id' => $id, 'label' => $p['label'], 'key_set' => AiGateway::apiKey($id) !== '',
+                'default_model' => $id === 'openai' ? BlogAutomationSettings::siteModel() : $p['default_model'],
+                'models' => collect($id === 'openai' ? $p['models'] + config('ai.pricing') : $p['models'])->map(fn ($m, $name) => ['name' => $name, 'input' => $m['input'] / 1_000_000, 'output' => $m['output'] / 1_000_000])->values(),
                 'image_models' => array_keys($p['image_models']),
             ])->values(),
             'timezones' => \DateTimeZone::listIdentifiers(),

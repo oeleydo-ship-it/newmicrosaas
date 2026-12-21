@@ -2,6 +2,7 @@
 
 namespace App\Domain\Content\Models;
 
+use App\Domain\Admin\Services\Settings;
 use Illuminate\Database\Eloquent\Model;
 
 /** The single row of automation settings. API keys are not here: they stay encrypted in platform_settings. */
@@ -52,8 +53,24 @@ class BlogAutomationSettings extends Model
         return $this->trend_focus ?: (string) config('blog.trends.focus');
     }
 
+    /**
+     * The model a Super Admin chose for the whole site. Read at call time, together with its key and address, so that
+     * the three always belong to the same service.
+     */
+    public static function siteModel(): string
+    {
+        $stored = app(Settings::class)->get('ai_model');
+
+        return trim(is_string($stored) && trim($stored) !== '' ? $stored : (string) config('ai.model'));
+    }
+
+    /** The site AI has no model setting of its own here; only a separate provider has. */
     public function modelName(): string
     {
+        if ($this->provider === 'openai') {
+            return self::siteModel();
+        }
+
         return $this->model ?: (string) config("blog.providers.{$this->provider}.default_model");
     }
 }

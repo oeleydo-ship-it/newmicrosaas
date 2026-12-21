@@ -64,12 +64,21 @@ return [
         ],
         [
             'id' => 'deepseek-flash',
-            'label' => 'DeepSeek Flash (DeepSeek)',
+            'label' => 'DeepSeek V4 Flash (DeepSeek)',
             'provider' => 'DeepSeek',
             'model' => 'deepseek-flash',
-            'base_url' => 'https://api.deepseek.com/v1',
-            'pricing_label' => '~$0.11–$0.15 in per 1M',
-            'notes' => 'Official DeepSeek Flash API (also supports deepseek-v4-pro).',
+            'base_url' => 'https://api.deepseek.com',
+            'pricing_label' => '$0.15–$0.30 in / $0.60–$1.20 out per 1M',
+            'notes' => 'Newest V4 Flash version. The lower price applies outside peak hours.',
+        ],
+        [
+            'id' => 'deepseek-v4-pro',
+            'label' => 'DeepSeek V4 Pro (DeepSeek)',
+            'provider' => 'DeepSeek',
+            'model' => 'deepseek-v4-pro',
+            'base_url' => 'https://api.deepseek.com',
+            'pricing_label' => '$0.66–$1.32 in / $1.98–$3.96 out per 1M',
+            'notes' => 'Stronger V4 model for long articles. The lower price applies outside peak hours.',
         ],
         [
             'id' => 'ministral-3-3b',
@@ -90,8 +99,10 @@ return [
         'qwen3.7-flash' => ['input' => 30_000, 'output' => 119_000],
         'glm-4.7-flashx' => ['input' => 70_000, 'output' => 400_000],
         'gpt-6-luna' => ['input' => 100_000, 'output' => 500_000],
-        'deepseek-flash' => ['input' => 130_000, 'output' => 400_000],
-        'deepseek-v4-pro' => ['input' => 270_000, 'output' => 1_100_000],
+        // DeepSeek charges half outside peak hours. The peak price is used, so a budget is never overspent (checked 2026-12-21).
+        'deepseek-flash' => ['input' => 300_000, 'output' => 1_200_000],
+        'deepseek-v4-flash' => ['input' => 300_000, 'output' => 1_200_000], // older name, still served by the Flash model
+        'deepseek-v4-pro' => ['input' => 1_320_000, 'output' => 3_960_000],
         'deepseek-chat' => ['input' => 140_000, 'output' => 280_000],
         'ministral-3-3b-latest' => ['input' => 100_000, 'output' => 100_000],
         'ministral-3-3b' => ['input' => 100_000, 'output' => 100_000],

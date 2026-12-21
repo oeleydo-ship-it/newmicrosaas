@@ -3,7 +3,7 @@ import { Button } from '@/Components/ui/Button';
 import { Card } from '@/Components/ui/Card';
 import { FieldError, Input, Label, NativeSelect, Textarea } from '@/Components/ui/Input';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { Plus, X } from 'lucide-react';
 import { FormEvent, ReactNode } from 'react';
 
@@ -115,9 +115,12 @@ export default function Settings({ settings, providers, timezones, trends }: Pro
     /** First message for a list field, whichever row it belongs to. */
     const listError = (key: string) => errors[key] ?? Object.entries(errors).find(([k]) => k.startsWith(`${key}.`))?.[1];
     const provider = providers.find((p) => p.id === d.provider) ?? providers[0];
-    const price = provider.models.find((m) => m.name === (d.model || provider.default_model));
+    /** The AI set up for the whole site. Its model, key and address are only changed in the site settings. */
+    const isSiteAi = provider.id === 'openai';
+    const price = provider.models.find((m) => m.name === ((!isSiteAi && d.model) || provider.default_model));
     const imageProvider = providers.find((p) => p.id === d.image_provider);
-    const keyProviders = providers.filter((p) => p.id === d.provider || p.id === d.image_provider);
+    const keyProviders = providers.filter((p) => p.id !== 'openai' && (p.id === d.provider || p.id === d.image_provider));
+    const priceText = price ? `${money(price.input)} in and ${money(price.output)} out per million tokens` : 'Unknown model: enter its prices, or a budget cannot be enforced.';
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -294,12 +297,23 @@ export default function Settings({ settings, providers, timezones, trends }: Pro
                         >
                             {providers.map((p) => (
                                 <option key={p.id} value={p.id}>
-                                    {p.label}
+                                    {p.id === 'openai' ? 'Site AI (from Super Admin settings)' : p.label}
                                 </option>
                             ))}
                         </NativeSelect>
                     </div>
-                    <div>
+                    {isSiteAi && (
+                        <div>
+                            <p className="mb-1.5 text-sm font-medium">Model</p>
+                            <p className="flex h-10 items-center break-all text-sm">{provider.default_model}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{priceText}</p>
+                            {!provider.key_set && <p className="mt-1 text-xs text-destructive">No API key is saved yet.</p>}
+                            <Link href="/admin/settings?tab=ai" className="mt-1 inline-block text-xs font-medium text-primary hover:underline">
+                                Change the site AI
+                            </Link>
+                        </div>
+                    )}
+                    <div className={isSiteAi ? 'hidden' : undefined}>
                         <Label htmlFor="model">Model</Label>
                         <Input id="model" list="models" value={d.model} placeholder={provider.default_model} onChange={(e) => form.setData('model', e.target.value)} />
                         <datalist id="models">
@@ -308,11 +322,11 @@ export default function Settings({ settings, providers, timezones, trends }: Pro
                             ))}
                         </datalist>
                         <p className="mt-1 text-xs text-muted-foreground">
-                            {price ? `${money(price.input)} in and ${money(price.output)} out per million tokens` : 'Unknown model: enter its prices, or a budget cannot be enforced.'}
+                            {priceText}
                         </p>
                         <FieldError message={errors.model} />
                     </div>
-                    {(!price || d.custom_input_price !== '') && (
+                    {(!price || (!isSiteAi && d.custom_input_price !== '')) && (
                         <>
                             {text('custom_input_price', 'Input price per million tokens ($)', { type: 'number', step: 'any', min: 0 })}
                             {text('custom_output_price', 'Output price per million tokens ($)', { type: 'number', step: 'any', min: 0 })}
@@ -346,6 +360,7 @@ export default function Settings({ settings, providers, timezones, trends }: Pro
                                     <option key={m}>{m}</option>
                                 ))}
                             </NativeSelect>
+                            {imageProvider.id === 'openai' && <p className="mt-1 text-xs text-muted-foreground">Works only if the site AI is OpenAI itself. Otherwise articles are published without an image.</p>}
                             <FieldError message={errors.image_model} />
                         </div>
                     )}

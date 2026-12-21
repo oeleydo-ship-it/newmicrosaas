@@ -427,6 +427,7 @@ class SettingsController extends Controller
                 'messages' => [
                     ['role' => 'user', 'content' => 'Reply with OK'],
                 ],
+                ...\App\Infrastructure\DeepSeek::options($baseUrl),
             ]);
             $reply = trim((string) ($res->choices[0]->message->content ?? 'OK'));
         } catch (Throwable $e) {

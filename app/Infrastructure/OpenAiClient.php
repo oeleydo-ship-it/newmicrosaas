@@ -59,8 +59,22 @@ class OpenAiClient implements AiClient
 
         $jsonSchema = $this->schema->jsonSchema($categories);
 
+        $baseUrl = trim((string) config('ai.openai.base_url', ''));
+        $plainJson = fn () => $client->chat()->create([
+            'model' => config('ai.model'),
+            'temperature' => (float) config('ai.temperature'),
+            'max_tokens' => $maxOut,
+            'messages' => [
+                ['role' => 'system', 'content' => $system."\n\nReturn ONLY a valid JSON object matching this exact JSON Schema:\n".json_encode($jsonSchema)],
+                ['role' => 'user', 'content' => $user],
+            ],
+            'response_format' => ['type' => 'json_object'],
+            ...DeepSeek::options($baseUrl),
+        ]);
+
         try {
-            $response = $client->chat()->create([
+            // DeepSeek documents only plain JSON mode, so the strict form is not tried there.
+            $response = DeepSeek::isHost($baseUrl) ? $plainJson() : $client->chat()->create([
                 'model' => config('ai.model'),
                 'temperature' => (float) config('ai.temperature'),
                 'max_completion_tokens' => $maxOut,
@@ -79,19 +93,9 @@ class OpenAiClient implements AiClient
             $status = $e->getStatusCode();
             // Some OpenAI-compatible relays (Qwen, GLM, DeepSeek, Mistral) reject strict json_schema or max_completion_tokens;
             // fall back cleanly to json_object + max_tokens with the schema in the system prompt.
-            if ($status === 400 && trim((string) config('ai.openai.base_url', '')) !== '') {
+            if ($status === 400 && $baseUrl !== '' && ! DeepSeek::isHost($baseUrl)) {
                 try {
-                    $fallbackSystem = $system."\n\nReturn ONLY a valid JSON object matching this exact JSON Schema:\n".json_encode($jsonSchema);
-                    $response = $client->chat()->create([
-                        'model' => config('ai.model'),
-                        'temperature' => (float) config('ai.temperature'),
-                        'max_tokens' => $maxOut,
-                        'messages' => [
-                            ['role' => 'system', 'content' => $fallbackSystem],
-                            ['role' => 'user', 'content' => $user],
-                        ],
-                        'response_format' => ['type' => 'json_object'],
-                    ]);
+                    $response = $plainJson();
                 } catch (ErrorException $fallbackError) {
                     throw new AiRequestRejectedException('AI provider rejected the request (HTTP '.$fallbackError->getStatusCode().', '.($fallbackError->getErrorCode() ?? 'n/a').').');
                 }

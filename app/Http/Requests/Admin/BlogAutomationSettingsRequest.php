@@ -91,6 +91,7 @@ class BlogAutomationSettingsRequest extends FormRequest
         return [
             ...$data, 'monthly_budget_micros' => $micros('monthly_budget'), 'custom_input_price' => $micros('custom_input_price'), 'custom_output_price' => $micros('custom_output_price'),
             'target_keywords' => $list('target_keywords'), 'categories' => $list('categories'), 'topics_to_avoid' => $list('topics_to_avoid'), 'publish_times' => $times, 'week_days' => $days,
+            'model' => $data['provider'] === 'openai' ? null : ($data['model'] ?? null), // the site AI brings its own model
             'image_model' => $data['image_provider'] === 'none' ? null : $data['image_model'],
             'enabled_at' => $data['enabled'] && ! $current->enabled ? now() : $current->enabled_at,
         ];
