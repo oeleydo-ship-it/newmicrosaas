@@ -70,7 +70,7 @@ final class LaunchSettings
         if ($startLocal === false) {
             return self::dayBounds($localDate, $tz);
         }
-        $endLocal = $startLocal->addHours(24);
+        $endLocal = $startLocal->addDay(); // the same clock time on the next day, so DST days last 23 or 25 hours
 
         return [$startLocal->utc(), $endLocal->utc()];
     }

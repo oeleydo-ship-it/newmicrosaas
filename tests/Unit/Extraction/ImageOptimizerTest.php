@@ -55,7 +55,7 @@ it('rejects html and random bytes as unsupported', function (string $bytes) {
 })->with(['html' => ['<html><body>hi</body></html>'], 'junk' => [str_repeat("\x01\x02", 50)], 'empty' => ['']]);
 
 it('rejects oversized input before decoding', function () {
-    $big = ImageFixtures::png(8, 8).str_repeat('A', 2 * 1024 * 1024);
+    $big = ImageFixtures::png(8, 8).str_repeat('A', 10 * 1024 * 1024);
     try {
         optimizer()->optimize($big, 'logo');
         $this->fail('expected rejection');
@@ -78,15 +78,15 @@ it('rejects a decompression bomb from the header alone, without decoding', funct
     expect(memory_get_peak_usage(true) - $before)->toBeLessThan(64 * 1024 * 1024);
 });
 
-it('accepts 4096 and rejects 4097 on either edge', function () {
-    $ok = ImageFixtures::pngClaiming(4096, 1);
+it('accepts 8192 and rejects 8193 on either edge', function () {
+    $ok = ImageFixtures::pngClaiming(8192, 1);
     // header-only pass: the real data is 4x4 so decode fails AFTER the dimension gate, with a different reason
     try {
         optimizer()->optimize($ok, 'logo');
     } catch (ImageRejectedException $e) {
         expect($e->reason)->not->toBe('dimensions_too_large');
     }
-    foreach ([[4097, 1], [1, 4097]] as [$w, $h]) {
+    foreach ([[8193, 1], [1, 8193]] as [$w, $h]) {
         try {
             optimizer()->optimize(ImageFixtures::pngClaiming($w, $h), 'logo');
             $this->fail('expected rejection');
@@ -175,6 +175,6 @@ it('rejects a gif frame that exceeds its logical screen, and screens over the ca
     }
 })->with([
     'frame bigger than screen' => [fn () => ImageFixtures::gifFrames(10, 10, 1, 20, 20), 'bad_dimensions'],
-    'screen over 4096' => [fn () => ImageFixtures::gifFrames(5000, 10, 1), 'dimensions_too_large'],
+    'screen over 8192' => [fn () => ImageFixtures::gifFrames(8200, 10, 1), 'dimensions_too_large'],
     'truncated structure' => [fn () => substr(ImageFixtures::gifFrames(10, 10, 1), 0, 15), 'decode_failed'],
 ]);

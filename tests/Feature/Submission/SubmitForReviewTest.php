@@ -78,14 +78,14 @@ test('submitting creates a pending product owned by nobody verified, recorded as
     Notification::assertNothingSent();
 });
 
-test('submitting twice (double click) returns the same product and creates no second one', function () {
+test('submitting again updates the same product, keeps it in review and creates no second one', function () {
     $owner = roleUser('user');
     $s = readySubmission($owner);
 
     $this->actingAs($owner)->post("/submissions/{$s->id}/submit", editPayload())->assertRedirect();
     $this->actingAs($owner)->post("/submissions/{$s->id}/submit", editPayload(['name' => 'Changed Later']))->assertRedirect();
 
-    expect(Product::count())->toBe(1)->and(Product::sole()->name)->toBe('Acme Notes');
+    expect(Product::count())->toBe(1)->and(Product::sole()->name)->toBe('Changed Later')->and(Product::sole()->status)->toBe(ProductStatus::Pending);
     expect(AuditLog::where('action', 'submission.submitted')->count())->toBe(1);
 
     $action = app(SubmitForReview::class);

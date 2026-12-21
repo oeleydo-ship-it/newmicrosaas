@@ -13,6 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(fn () => HomeFeed::forget());
 
 it('renders empty states with an empty database', function () {
+    Illuminate\Support\Facades\DB::table('categories')->delete(); // a migration adds the default categories
     $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Home')
         ->where('feed.featured', [])

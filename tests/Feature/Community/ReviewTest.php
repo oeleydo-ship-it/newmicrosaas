@@ -293,7 +293,7 @@ it('exposes review_viewer.can_review for eligible users and the owner flag', fun
 it('emits no AggregateRating when there are no reviews and correct values otherwise [RF 5]', function () {
     $p = reviewable();
     $this->get("/products/{$p->slug}")->assertInertia(fn (Assert $a) => $a
-        ->where('structured_data.@type', 'Product')->missing('structured_data.aggregateRating'));
+        ->where('structured_data.@type', 'SoftwareApplication')->missing('structured_data.aggregateRating'));
 
     makeReview($p, 5);
     makeReview($p, 4);
@@ -358,7 +358,7 @@ function parallelReviewRequests(array $jobs): array
     $procs = [];
     foreach ($jobs as $i => [$uid, $method, $uri, $body]) {
         $cmd = [PHP_BINARY, base_path('tests/Support/review_request.php'), (string) $uid, $method, $uri, $body === null ? '-' : json_encode($body), '10.1.'.intdiv($i, 250).'.'.($i % 250 + 1)];
-        $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path()), $pipes];
+        $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), ['DB_DATABASE' => DB::getDatabaseName()] + getenv()), $pipes];
     }
     $out = [];
     foreach ($procs as [$proc, $pipes]) {

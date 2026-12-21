@@ -16,11 +16,11 @@ function submitter(): User
     return roleUser('user');
 }
 
-test('the submit page renders for guests and users', function () {
-    $this->get('/submit')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Submit/Index')->where('mode', 'guest'));
+test('the submit page needs a signed-in user with a verified email', function () {
+    $this->get('/submit')->assertRedirect('/login');
     $this->actingAs(submitter())->get('/submit')->assertOk()->assertInertia(fn (Assert $p) => $p->component('Submit/Index')->where('mode', 'ready'));
     $this->actingAs(roleUser('user')->forceFill(['email_verified_at' => null]))->get('/submit')
-        ->assertInertia(fn (Assert $p) => $p->where('mode', 'unverified'));
+        ->assertRedirect('/verify-email');
 });
 
 test('guests posting to /submit are sent to login, unverified users to verify-email, permissionless users get 403', function () {
@@ -116,7 +116,12 @@ test('the ip-wide submit limiter applies across users', function () {
     $this->actingAs(submitter())->postJson('/submit', ['url' => 'http://127.0.0.1'])->assertStatus(429);
 });
 
-test('guest analyze reports a would-create result and writes nothing', function () {
+test('analyze needs a login', function () {
+    $this->postJson('/submit/analyze', ['url' => 'https://example.com'])->assertUnauthorized();
+});
+
+test('analyze reports a would-create result and writes nothing', function () {
+    $this->actingAs(submitter());
     $before = DB::table('submissions')->count();
 
     $this->postJson('/submit/analyze', ['url' => 'https://Example.com/?utm_source=a'])
@@ -130,12 +135,14 @@ test('guest analyze reports a would-create result and writes nothing', function 
     Queue::assertNothingPushed();
 });
 
-test('guest analyze rejects unsafe urls generically', function () {
+test('analyze rejects unsafe urls generically', function () {
+    $this->actingAs(submitter());
     $this->postJson('/submit/analyze', ['url' => 'http://localhost'])
         ->assertStatus(422)->assertJsonPath('errors.url.0', "That doesn't look like a valid public website address.");
 });
 
-test('guest analyze exposes published duplicates only', function () {
+test('analyze exposes published duplicates only', function () {
+    $this->actingAs(submitter());
     Product::factory()->published()->create(['slug' => 'acme', 'website_url' => 'https://acme.com']);
     Product::factory()->status(ProductStatus::Pending)->create(['website_url' => 'https://hidden.com']);
     Submission::factory()->create(['normalized_url' => 'https://someone-else.com/', 'domain' => 'someone-else.com']);
@@ -147,7 +154,8 @@ test('guest analyze exposes published duplicates only', function () {
     }
 });
 
-test('the 4th guest analyze from one ip is rate limited', function () {
+test('the 4th analyze from one ip is rate limited', function () {
+    $this->actingAs(submitter());
     for ($i = 0; $i < 3; $i++) {
         $this->postJson('/submit/analyze', ['url' => 'https://example.com'])->assertOk();
     }

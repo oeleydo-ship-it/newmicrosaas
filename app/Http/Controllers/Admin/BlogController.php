@@ -231,7 +231,7 @@ class BlogController extends Controller
         ]);
 
         $file = $request->file('file');
-        $bytes = file_get_contents($file->getRealPath());
+        $bytes = $file->get();
         if ($bytes === false || $bytes === '') {
             return response()->json(['message' => 'Could not read uploaded image.'], 422);
         }

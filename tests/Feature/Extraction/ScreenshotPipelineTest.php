@@ -106,7 +106,7 @@ it('records screenshot_error on the job when the service is down and still reach
     expect($s->status)->toBe(SubmissionStatus::Ready)
         ->and($job->screenshot_error)->toBe('service_unavailable')
         ->and($job->status)->toBe('completed')
-        ->and(ExtractionResult::where('submission_id', $s->id)->sole()->assets['screenshots'])->toBe([]);
+        ->and(ExtractionResult::where('submission_id', $s->id)->sole()->assets['screenshots']['desktop']['origin'])->toBe('og_image'); // the site's own share image stands in
 });
 
 it('records screenshot_error when the capturer throws', function () {

@@ -3,7 +3,9 @@
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\HomeFeed;
-use Illuminate\Support\Facades\Http;
+use App\Support\Security\SafeFetcher;
+use Tests\Support\Ssrf\FakeDnsResolver;
+use Tests\Support\Ssrf\FakeTransport;
 
 it('serves live embeddable SVG badge, dynamic OG launch card, ISO-week leaderboard, and verifies backlinks to dofollow', function () {
     $founder = roleUser('user', ['email_verified_at' => now()]);
@@ -41,12 +43,11 @@ it('serves live embeddable SVG badge, dynamic OG launch card, ISO-week leaderboa
         ->post("/products/{$product->slug}/verify-backlink")
         ->assertForbidden();
 
-    Http::fake([
-        'https://launchrocket.example.com' => Http::response(
-            '<html><body><a href="https://newmicrosaas.com/products/launchrocket">Featured on NewMicroSaaS</a></body></html>',
-            200
-        ),
-    ]);
+    $html = '<html><body><a href="https://newmicrosaas.com/products/launchrocket">Featured on NewMicroSaaS</a></body></html>';
+    app()->instance(SafeFetcher::class, new SafeFetcher(
+        new FakeDnsResolver(['launchrocket.example.com' => ['93.184.216.34']]),
+        new FakeTransport([['status' => 200, 'headers' => ['content-type' => 'text/html'], 'chunks' => [$html]]]),
+    ));
 
     $this->actingAs($founder)
         ->post("/products/{$product->slug}/verify-backlink")
@@ -55,3 +56,18 @@ it('serves live embeddable SVG badge, dynamic OG launch card, ISO-week leaderboa
     expect($product->fresh()->dofollow_enabled)->toBeTrue();
     expect($product->fresh()->backlink_verified_at)->not->toBeNull();
 });
+
+it('never requests an internal address when verifying a backlink', function (string $url, array $dns, array $script) {
+    $founder = roleUser('user', ['email_verified_at' => now()]);
+    $product = Product::factory()->create(['website_url' => $url, 'status' => ProductStatus::Published, 'owner_id' => $founder->id]);
+    $transport = new FakeTransport($script);
+    app()->instance(SafeFetcher::class, new SafeFetcher(new FakeDnsResolver($dns), $transport));
+
+    $this->actingAs($founder)->post("/products/{$product->slug}/verify-backlink")->assertRedirect()->assertSessionHas('toast.variant', 'error');
+
+    expect($transport->requests)->toHaveCount(count($script))->and($product->fresh()->dofollow_enabled)->toBeFalse();
+})->with([
+    'loopback' => ['http://127.0.0.1:6379/', [], []],
+    'name that points to a private address' => ['https://intern.example.com', ['intern.example.com' => ['10.0.0.5']], []],
+    'redirect to cloud metadata' => ['https://open.example.com', ['open.example.com' => ['93.184.216.34']], [['status' => 302, 'headers' => ['location' => 'http://169.254.169.254/latest/meta-data/']]]],
+]);

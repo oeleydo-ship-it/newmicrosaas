@@ -27,7 +27,7 @@ class UploadSubmissionAsset
         'svg_not_supported' => "SVG images aren't supported. Upload a PNG, JPEG or WebP image.",
         'unsupported_type' => 'Upload a PNG, JPEG, WebP or GIF image.',
         'too_large' => 'That image file is too large.',
-        'dimensions_too_large' => 'That image is too large in pixels. Use one up to 4096 x 4096.',
+        'dimensions_too_large' => 'That image is too large in pixels. Use one up to 8192 pixels on each side and 40 megapixels in total.',
         'animated_gif' => "Animated images aren't supported.",
     ];
 

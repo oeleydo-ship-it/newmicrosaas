@@ -11,7 +11,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-function ownedPublishedProduct(?User $owner = null): Product
+function launchableProduct(?User $owner = null): Product
 {
     $owner ??= User::factory()->create();
 
@@ -21,7 +21,7 @@ function ownedPublishedProduct(?User $owner = null): Product
 it('denies non-owners with 403 when scheduling a launch', function () {
     $owner = User::factory()->create();
     $stranger = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     $date = LaunchSettings::today()->addDay()->toDateString();
 
     $this->actingAs($stranger)
@@ -37,7 +37,7 @@ it('denies non-owners with 403 when scheduling a launch', function () {
 
 it('denies unverified owners from scheduling a launch', function () {
     $unverified = User::factory()->unverified()->create();
-    $product = ownedPublishedProduct($unverified);
+    $product = launchableProduct($unverified);
     $date = LaunchSettings::today()->addDay()->toDateString();
 
     $this->actingAs($unverified)
@@ -79,7 +79,7 @@ it('rejects past dates in the configured launch timezone with 422', function () 
     $this->travelTo(CarbonImmutable::parse('2026-06-15 02:00:00', 'UTC'));
 
     $owner = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
 
     // 2026-06-13 is yesterday in LA -> 422.
     $this->actingAs($owner)
@@ -101,7 +101,7 @@ it('rejects past dates in the configured launch timezone with 422', function () 
         ->assertRedirect('/owner/launches');
 
     $launch = Launch::sole();
-    expect($launch->status)->toBe(LaunchStatus::Scheduled)
+    expect($launch->status)->toBe(LaunchStatus::Live) // its day has already begun in LA
         ->and($launch->launch_date->toDateString())->toBe('2026-06-14')
         // 2026-06-14 00:00 PDT (UTC-7) == 2026-06-14 07:00 UTC
         ->and($launch->scheduled_at->toIso8601String())->toBe('2026-06-14T07:00:00+00:00')
@@ -110,7 +110,7 @@ it('rejects past dates in the configured launch timezone with 422', function () 
 
 it('enforces one launch per product per day via validation and database unique index', function () {
     $owner = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     $date = LaunchSettings::today()->addDays(2)->toDateString();
 
     $this->actingAs($owner)
@@ -155,7 +155,7 @@ it('enforces one launch per product per day via validation and database unique i
 
 it('supports draft and pending_approval statuses and hides them from guests', function () {
     $owner = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     $date = LaunchSettings::today()->addDays(2)->toDateString();
 
     $draft = app(ScheduleLaunch::class)->handle($owner, $product, [
@@ -183,7 +183,7 @@ it('supports draft and pending_approval statuses and hides them from guests', fu
 
 it('allows owners to edit and cancel scheduled launches but not live ones', function () {
     $owner = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     $date = LaunchSettings::today()->addDays(2)->toDateString();
 
     $launch = app(ScheduleLaunch::class)->handle($owner, $product, [
@@ -219,7 +219,7 @@ it('allows owners to edit and cancel scheduled launches but not live ones', func
 it('stores launch votes in launch_votes without changing products.votes_count', function () {
     $owner = User::factory()->create();
     $voter = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     expect($product->fresh()->votes_count)->toBe(0);
 
     $launch = app(ScheduleLaunch::class)->handle($owner, $product, [
@@ -242,7 +242,7 @@ it('stores launch votes in launch_votes without changing products.votes_count', 
 
 it('renders the owner launches dashboard page', function () {
     $owner = User::factory()->create();
-    $product = ownedPublishedProduct($owner);
+    $product = launchableProduct($owner);
     app(ScheduleLaunch::class)->handle($owner, $product, [
         'launch_date' => LaunchSettings::today()->addDay()->toDateString(),
         'tagline' => 'Dashboard launch',

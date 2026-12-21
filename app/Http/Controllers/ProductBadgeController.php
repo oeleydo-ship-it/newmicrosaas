@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Services\HomeFeed;
+use App\Support\Security\SafeFetcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -113,7 +113,7 @@ SVG;
         return response($svg, 200, ['Content-Type' => 'image/svg+xml; charset=utf-8']);
     }
 
-    public function verifyBacklink(Request $request, string $slug): RedirectResponse
+    public function verifyBacklink(Request $request, string $slug, SafeFetcher $fetcher): RedirectResponse
     {
         $product = Product::query()->where('slug', $slug)->firstOrFail();
         $user = $request->user();
@@ -135,15 +135,8 @@ SVG;
         ]);
 
         try {
-            $resp = Http::timeout(10)
-                ->withUserAgent('NewMicroSaaS-BacklinkVerifier/1.0')
-                ->get($url);
-
-            if (! $resp->successful()) {
-                return back()->with('toast', ['id' => Str::random(8), 'message' => "Could not reach {$url} (HTTP {$resp->status()}).", 'variant' => 'error']);
-            }
-
-            $html = strtolower((string) $resp->body());
+            // The address was typed by a user: SafeFetcher refuses private and internal targets, also after a redirect.
+            $html = strtolower($fetcher->withLimits(totalTimeoutSeconds: 10)->get($url)->body);
             $found = false;
             foreach ($expectedHosts as $host) {
                 if ($host !== '' && str_contains($html, $host)) {

@@ -33,7 +33,10 @@ jobs:
           php-version: '8.3'
           extensions: pdo_pgsql, redis, gd, intl, bcmath
       - run: composer install --no-interaction --prefer-dist
-      - run: cp .env.testing.example .env.testing || true
+      - run: cp .env.testing.example .env.testing
+      - run: php artisan key:generate --env=testing
+      # phpunit.xml fixes these host names so that tests can never reach another database
+      - run: echo '127.0.0.1 postgres redis' | sudo tee -a /etc/hosts
       - run: php artisan test --parallel
         env:
           APP_ENV: testing
@@ -53,6 +56,12 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, redis, gd, intl, bcmath
+      # the server-side bundle imports Ziggy from vendor/
+      - run: composer install --no-interaction --prefer-dist --no-scripts
       - run: npm ci
       - run: npm run test:js
       - run: npx tsc --noEmit

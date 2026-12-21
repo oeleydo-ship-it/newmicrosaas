@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Concurrency: the submission row is locked first, so two moderators (or a double click) are serialized; the second
  * sees `approved` and gets `applied = false`: no second notification, no second audit row.
- * A user can never approve their own submission, whatever their role (super admins included).
+ * Moderators and admins can never approve their own submission; only a super admin can.
  */
 class ApproveSubmission
 {

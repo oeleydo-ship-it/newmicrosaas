@@ -291,7 +291,7 @@ class SettingsController extends Controller
         ]);
 
         $file = $request->file('logo');
-        $rawContents = (string) file_get_contents($file->getRealPath());
+        $rawContents = (string) $file->get();
         $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: '');
         $mime = strtolower((string) $file->getMimeType());
 

@@ -10,10 +10,10 @@ it('renders every primary nav and footer page without dead links', function () {
         '/alternatives' => 'Products/AlternativesIndex',
         '/collections' => 'Collections/Index',
         '/compare' => 'Compare/Index',
-        '/about' => 'Static/About',
+        '/about' => 'Cms/Show', // editable pages, like privacy and terms
         '/contact' => 'Static/Contact',
-        '/privacy' => 'Static/Privacy',
-        '/terms' => 'Static/Terms',
+        '/privacy' => 'Cms/Show',
+        '/terms' => 'Cms/Show',
     ];
 
     foreach ($pages as $uri => $component) {

@@ -23,6 +23,9 @@ const SSRF_ALLOWLIST = [
     'app/Infrastructure/CurlScreenshotServiceTransport.php' => 'client for the internal screenshot service only: base URL is fixed operator config (config/screenshots.php, validated in the constructor), path allow-list is [/capture, /render], no redirects, no env proxies, size-capped response; user URLs only travel in the JSON body, and the service applies its own SSRF controls (docs/SCREENSHOTS.md)',
     'app/Domain/Billing/Services/StripeClient.php' => 'Stripe REST client: the base URL is the constant https://api.stripe.com/v1/, paths are code literals (plus a rawurlencoded Stripe subscription id from our own database), never user-supplied URLs; 20 s timeout',
     'app/Infrastructure/BlogAiHttp.php' => 'AI providers of the blog automation; destinations are fixed hosts in config/blog.php, redirects are off, and no user or model URL is ever passed to it',
+    'app/Http/Controllers/Auth/OAuthController.php' => 'Google and GitHub sign-in: every address is a constant (oauth2.googleapis.com, www.googleapis.com, github.com, api.github.com); the user only supplies the one-time code, in the request body',
+    'app/Infrastructure/OpenAiSearchTranslator.php' => 'AI search: api.openai.com or the base URL a Super Admin configured; the visitor\'s text only travels in the JSON body',
+    'app/Domain/Extraction/Screenshot/PublicFallbackScreenshotCapturer.php' => 'public screenshot services at constant hosts (apiflash, screenshotone, microlink, thum.io, wp.com); the user URL is only a parameter for them, after UrlNormalizer, DNS and IpGuard checks',
     'app/Infrastructure/OpenAiHttpClientFactory.php' => 'PSR-18 client with timeouts for the OpenAI SDK; destination is fixed by the SDK (api.openai.com), never user-supplied, and no user URL is ever passed to it',
 ];
 

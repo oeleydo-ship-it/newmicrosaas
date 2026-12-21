@@ -105,7 +105,7 @@ it('20 parallel requests from one user create exactly one row, count 1, and no 5
         $procs = [];
         for ($i = 0; $i < 20; $i++) {
             $cmd = [PHP_BINARY, base_path('tests/Support/vote_request.php'), (string) $user->id, $p->slug, 'POST', '10.0.0.'.($i + 1)];
-            $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path()), $pipes];
+            $procs[] = [proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), ['DB_DATABASE' => DB::getDatabaseName()] + getenv()), $pipes];
         }
 
         $results = [];

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Launch\Actions;
 
+use App\Domain\Admin\Services\Settings;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Launch\Enums\LaunchStatus;
@@ -29,6 +30,11 @@ final class ScheduleLaunch
      */
     public function handle(User $owner, Product $product, array $data): Launch
     {
+        // Same rule as the `verified` middleware, for callers that do not come through a route.
+        if (! $owner->hasVerifiedEmail() && app(Settings::class)->get('require_email_verification', true)) {
+            throw new AuthorizationException('Verify your email address before scheduling a launch.');
+        }
+
         $isAdmin = $owner->hasAnyRole(['admin', 'super_admin']);
         $ownsOrSubmitted = $product->owner_id === $owner->id || $product->submitted_by === $owner->id;
 

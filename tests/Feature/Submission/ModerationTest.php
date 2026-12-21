@@ -192,7 +192,8 @@ test('the admin product list approve route is the same single path (one notifica
     Notification::assertSentToTimes($owner, ProductApproved::class, 1);
 });
 
-test('nobody can approve or reject their own submission, whatever their role', function (string $role) {
+// Only a super admin may decide on a submission of their own (covered in TeamModerationOAuthTest).
+test('moderators and admins cannot approve or reject their own submission', function (string $role) {
     Notification::fake();
     $self = roleUser($role);
     $s = submittedListing($self);
@@ -210,7 +211,7 @@ test('nobody can approve or reject their own submission, whatever their role', f
     // ...and a different moderator can.
     $this->actingAs(roleUser('moderator'))->post("/admin/submissions/{$s->id}/approve")->assertRedirect();
     expect($product->fresh()->status)->toBe(ProductStatus::Published);
-})->with(['moderator', 'admin', 'super_admin']);
+})->with(['moderator', 'admin']);
 
 test('only submitted listings can be approved', function () {
     $s = readySubmission();

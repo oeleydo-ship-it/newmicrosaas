@@ -111,7 +111,8 @@ test('terminal states are reported with no stage claimed current', function (Sub
 
     $res = $this->actingAs($owner)->getJson("/submissions/{$s->id}/status")->assertOk()->assertJsonPath('status', $status->value);
     expect(collect($res->json('stages'))->pluck('state')->contains('current'))->toBeFalse();
-    expect($res->json('can_edit'))->toBeFalse()->and($res->json('can_retry'))->toBeFalse();
+    // Editing sends the listing back to the review queue, so it stays possible after a decision; not after cancelling.
+    expect($res->json('can_edit'))->toBe($status !== SubmissionStatus::Cancelled)->and($res->json('can_retry'))->toBeFalse();
 })->with([SubmissionStatus::Submitted, SubmissionStatus::Approved, SubmissionStatus::Rejected, SubmissionStatus::Cancelled]);
 
 test('the status endpoint is rate limited per user', function () {
