@@ -10,7 +10,6 @@ use App\Domain\Content\Models\Page;
 use App\Domain\Discovery\Models\ProductCollection;
 use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
-use App\Domain\Forum\Support\ForumBody;
 use App\Domain\Forum\Support\ForumSeo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Bus\Queueable;
@@ -25,7 +24,8 @@ use Illuminate\Support\Str;
  * Generates chunked XML sitemaps and a sitemap index under storage/app/sitemaps/.
  * Includes ONLY indexable URLs: published products, categories with published products, public collections,
  * indexable CMS/blog pages, forum topics with threads, and visible, unlocked, non-thin forum threads.
- * Every <url> carries <lastmod>, <changefreq> and <priority>.
+ * Every <url> carries <changefreq> and <priority>, and <lastmod> wherever the date is known: Google only trusts dates
+ * that match real changes, so hub pages without one go without, and votes or views do not count as a change.
  *
  * Freshness: SitemapController regenerates when the files are older than MAX_AGE_SECONDS or after
  * markStale() (called when threads, topics, listings, categories or posts change; see AppServiceProvider).
@@ -106,15 +106,15 @@ class SitemapGenerator implements ShouldQueue
         $allUrls = [];
         $record = function (string $file, array $urls) use ($disk, &$chunks, &$allUrls): void {
             $this->writeUrlSet($disk, $file, $urls);
-            $chunks[] = $file;
+            $dates = array_filter(array_column($urls, 'lastmod'));
+            $chunks[$file] = $dates === [] ? null : max($dates);
             foreach ($urls as $u) {
                 $allUrls[] = $u;
             }
         };
 
         // 1. Static core pages (public, crawlable hubs; /submit needs an account so it is not listed).
-        $now = now()->toAtomString();
-        $static = fn (string $path, string $freq, float $priority) => ['loc' => $path === '/' ? rtrim(url('/'), '/').'/' : url($path), 'lastmod' => $now, 'changefreq' => $freq, 'priority' => $priority];
+        $static = fn (string $path, string $freq, float $priority) => ['loc' => $path === '/' ? rtrim(url('/'), '/').'/' : url($path), 'changefreq' => $freq, 'priority' => $priority];
         $staticUrls = [
             $static('/', 'daily', 1.0),
             $static('/forum', 'hourly', 0.9),
@@ -140,7 +140,7 @@ class SitemapGenerator implements ShouldQueue
         Product::query()
             ->where('status', ProductStatus::Published->value)
             ->orderBy('id')
-            ->select(['id', 'slug', 'updated_at'])
+            ->select(['id', 'slug', 'published_at', 'created_at', 'content_updated_at'])
             ->chunkById($chunkSize, function ($rows) use (&$pChunk, $record) {
                 $pChunk++;
                 $file = "products-{$pChunk}.xml";
@@ -148,7 +148,7 @@ class SitemapGenerator implements ShouldQueue
                 foreach ($rows as $p) {
                     $urls[] = [
                         'loc' => url("/products/{$p->slug}"),
-                        'lastmod' => $p->updated_at?->toAtomString(),
+                        'lastmod' => ($p->content_updated_at ?? $p->published_at ?? $p->created_at)?->toAtomString(),
                         'changefreq' => 'weekly',
                         'priority' => 0.8,
                     ];
@@ -226,7 +226,7 @@ class SitemapGenerator implements ShouldQueue
             ->published()
             ->where('noindex', false)
             ->orderBy('id')
-            ->select(['id', 'slug', 'updated_at'])
+            ->select(['id', 'slug', 'updated_at', 'content_updated_at'])
             ->chunkById($chunkSize, function ($rows) use (&$bChunk, $record) {
                 $bChunk++;
                 $file = "blog-{$bChunk}.xml";
@@ -234,7 +234,7 @@ class SitemapGenerator implements ShouldQueue
                 foreach ($rows as $bp) {
                     $urls[] = [
                         'loc' => url("/blog/{$bp->slug}"),
-                        'lastmod' => $bp->updated_at?->toAtomString(),
+                        'lastmod' => ($bp->content_updated_at ?? $bp->updated_at)?->toAtomString(),
                         'changefreq' => 'monthly',
                         'priority' => 0.6,
                     ];
@@ -247,7 +247,7 @@ class SitemapGenerator implements ShouldQueue
         ForumTopic::query()
             ->select(['forum_topics.id', 'forum_topics.slug'])
             ->selectSub(
-                ForumPost::query()->selectRaw('MAX(GREATEST(created_at, updated_at))')
+                ForumPost::query()->selectRaw('MAX(COALESCE(content_updated_at, created_at))')
                     ->whereColumn('forum_posts.topic_id', 'forum_topics.id')->whereNull('hidden_at'),
                 'last_activity_at'
             )
@@ -266,24 +266,24 @@ class SitemapGenerator implements ShouldQueue
             $record('forumtopics-1.xml', $topicUrls);
         }
 
-        // 7b. Forum threads: visible, not locked, not thin (ForumSeo::isThin, the same rule that noindexes them).
+        // 7b. Forum threads: visible, not locked, not thin (ForumSeo::isThinPost, the same rule that noindexes them).
         $fChunk = 0;
         ForumPost::query()
             ->whereNull('hidden_at')
             ->where('is_locked', false)
             ->orderBy('id')
-            ->select(['id', 'slug', 'body', 'image_url', 'video_url', 'link_url', 'comments_count', 'created_at', 'updated_at'])
+            ->select(['id', 'slug', 'body', 'image_url', 'video_url', 'link_url', 'comments_count', 'created_at', 'content_updated_at'])
             ->chunkById($chunkSize, function ($rows) use (&$fChunk, $record) {
                 $urls = [];
                 foreach ($rows as $fp) {
-                    $hasMedia = filled($fp->image_url) || filled($fp->video_url) || filled($fp->link_url) || ForumBody::firstImage((string) $fp->body) !== null;
-                    if (ForumSeo::isThin(ForumBody::plainText((string) $fp->body), (int) $fp->comments_count, $hasMedia)) {
+                    if (ForumSeo::isThinPost($fp)) {
                         continue;
                     }
-                    $fresh = $fp->updated_at?->gt(now()->subDays(7)) ?? false;
+                    $modified = $fp->content_updated_at ?? $fp->created_at;
+                    $fresh = $modified?->gt(now()->subDays(7)) ?? false;
                     $urls[] = [
                         'loc' => url("/forum/{$fp->slug}"),
-                        'lastmod' => ($fp->updated_at ?? $fp->created_at)?->toAtomString(),
+                        'lastmod' => $modified?->toAtomString(),
                         'changefreq' => $fresh ? 'daily' : 'weekly',
                         'priority' => (int) $fp->comments_count >= 5 ? 0.7 : 0.6,
                     ];
@@ -299,13 +299,13 @@ class SitemapGenerator implements ShouldQueue
         Product::query()
             ->where('status', ProductStatus::Published->value)
             ->whereNotNull('alternatives_to')
-            ->select(['alternatives_to', 'updated_at'])
+            ->select(['alternatives_to', 'published_at', 'content_updated_at'])
             ->get()
             ->each(function (Product $p) use (&$altSlugs) {
                 foreach ((array) ($p->alternatives_to ?? []) as $tool) {
                     $slug = Str::slug(trim((string) $tool));
                     if ($slug !== '') {
-                        $ts = $p->updated_at?->toAtomString();
+                        $ts = ($p->content_updated_at ?? $p->published_at)?->toAtomString();
                         if (! isset($altSlugs[$slug]) || ($ts !== null && $ts > $altSlugs[$slug])) {
                             $altSlugs[$slug] = $ts;
                         }
@@ -340,12 +340,11 @@ class SitemapGenerator implements ShouldQueue
         $this->writeUrlSet($disk, 'sitemap-all.xml', array_slice($allUrls, 0, 50000));
 
         // 11. Write sitemap index (/sitemap.xml).
-        $now = now()->toAtomString();
         $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         $xml .= "<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-        foreach ($chunks as $file) {
+        foreach ($chunks as $file => $modified) {
             $loc = htmlspecialchars(url('/sitemaps/'.$file), ENT_XML1, 'UTF-8');
-            $xml .= "  <sitemap><loc>{$loc}</loc><lastmod>{$now}</lastmod></sitemap>\n";
+            $xml .= "  <sitemap><loc>{$loc}</loc>".($modified ? "<lastmod>{$modified}</lastmod>" : '')."</sitemap>\n";
         }
         $xml .= "</sitemapindex>\n";
         $disk->put(self::DIR.'/sitemap.xml', $xml);
@@ -353,7 +352,7 @@ class SitemapGenerator implements ShouldQueue
         // Changes that happened while we were generating keep the stale flag (they may not be included).
         Cache::forever(self::GENERATED_KEY, $startedAt);
 
-        return $chunks;
+        return array_keys($chunks);
     }
 
     /**

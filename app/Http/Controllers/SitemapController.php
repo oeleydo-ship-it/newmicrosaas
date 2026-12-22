@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Admin\Services\Settings;
 use App\Domain\Discovery\Jobs\SitemapGenerator;
+use App\Domain\Indexing\Services\IndexingSettings;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +42,14 @@ TXT;
         }
 
         return response($body."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+    }
+
+    public function indexNowKey(string $key, IndexingSettings $settings): Response
+    {
+        $expected = $settings->indexNowKey();
+        abort_unless($expected !== null && hash_equals($expected, $key), 404);
+
+        return response($expected, 200, ['Content-Type' => 'text/plain; charset=utf-8', 'X-Robots-Tag' => 'noindex']);
     }
 
     public function index(): Response

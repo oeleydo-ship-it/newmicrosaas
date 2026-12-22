@@ -109,6 +109,14 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
 
         $this->bustSitemapOnContentChanges();
+        // New, changed and removed pages are announced to search engines (docs/SEARCH_ENGINES.md).
+        foreach (\App\Domain\Indexing\Services\PublicPage::TYPES as $model) {
+            // Not observe(): that boots the model right here and so changes the order of its own listeners.
+            foreach (['saving', 'created', 'updated', 'deleted'] as $event) {
+                $model::$event([\App\Domain\Indexing\Observers\AnnounceContent::class, $event]);
+            }
+        }
+        \App\Domain\Catalog\Models\ProductFeature::observe(\App\Domain\Indexing\Observers\AnnounceProductFeatures::class);
 
         // Password policy for registration, resets, changes and admin-created users: 8+ chars with letters and
         // numbers; in production also refused if it appears in a known breach corpus (k-anonymity API).

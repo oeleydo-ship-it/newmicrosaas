@@ -63,6 +63,7 @@ class BlogPost extends Model
             'seo_score' => 'integer',
             'published_at' => 'datetime',
             'approved_at' => 'datetime',
+            'content_updated_at' => 'datetime',
             'validation' => 'array',
         ];
     }

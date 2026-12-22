@@ -60,6 +60,8 @@ return Application::configure(basePath: dirname(__DIR__))
             return null;
         });
 
+        $exceptions->dontFlash(['google_credentials']); // a private key: never kept in the session after a validation error
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

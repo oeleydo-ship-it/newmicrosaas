@@ -26,6 +26,14 @@ final class ForumSeo
         return $commentsCount === 0 && ! $hasMedia && mb_strlen($plainBody) < self::THIN_TEXT_CHARS;
     }
 
+    /** The same rule for a stored thread. */
+    public static function isThinPost(ForumPost $post): bool
+    {
+        $hasMedia = filled($post->image_url) || filled($post->video_url) || filled($post->link_url) || ForumBody::firstImage((string) $post->body) !== null;
+
+        return self::isThin(ForumBody::plainText((string) $post->body), (int) $post->comments_count, $hasMedia);
+    }
+
     /**
      * @param  array{name: string, slug: string, description: ?string}|null  $topic
      * @return array<string, mixed>
@@ -109,7 +117,7 @@ final class ForumSeo
             'headline' => Str::limit((string) $post->title, 110, '…'),
             'text' => Str::limit($text, 5000, '…'),
             'datePublished' => $post->created_at?->toIso8601String(),
-            'dateModified' => ($post->updated_at ?? $post->created_at)?->toIso8601String(),
+            'dateModified' => ($post->content_updated_at ?? $post->created_at)?->toIso8601String(),
             'author' => self::person($post->author),
             'interactionStatistic' => [
                 self::counter('https://schema.org/CommentAction', (int) $post->comments_count),

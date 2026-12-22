@@ -52,6 +52,8 @@ Route::withoutMiddleware([
     Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
     Route::get('/llms.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsTxt'])->name('seo.llms');
     Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
+    // IndexNow key file: proves to Bing that the announcements come from this site.
+    Route::get('/{key}.txt', [SitemapController::class, 'indexNowKey'])->where('key', '[A-Za-z0-9-]{8,128}')->name('seo.indexnow');
     Route::get('/sitemap-all.xml', [SitemapController::class, 'all'])->name('seo.sitemap.all');
     Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'chunk'])->name('seo.sitemap.chunk');
     // Embeddable social-proof widget (cookie-free, cacheable; pasted into makers' own sites).
@@ -450,6 +452,16 @@ Route::middleware(['auth', 'verified', 'role:admin,super_admin'])->prefix('admin
     // Newsletter sponsorship inquiries (contact details of prospective sponsors: admins only).
     Route::get('/sponsorship-inquiries', [Admin\SponsorshipInquiryController::class, 'index'])->name('sponsorship-inquiries.index');
     Route::patch('/sponsorship-inquiries/{inquiry}', [Admin\SponsorshipInquiryController::class, 'update'])->name('sponsorship-inquiries.update');
+});
+
+// Search engines: announcing new pages to Bing and Google (docs/SEARCH_ENGINES.md). Super admins only.
+Route::middleware(['auth', 'verified', 'role:super_admin'])->prefix('admin/search-engines')->name('admin.search-engines.')->group(function () {
+    Route::get('/', [Admin\SearchEngineController::class, 'show'])->name('show');
+    Route::put('/', [Admin\SearchEngineController::class, 'update'])->name('update');
+    Route::post('/submit', [Admin\SearchEngineController::class, 'submit'])->middleware('throttle:10,1')->name('submit');
+    Route::get('/key-file', [Admin\SearchEngineController::class, 'keyFile'])->name('key-file');
+    Route::post('/key', [Admin\SearchEngineController::class, 'newKey'])->name('key');
+    Route::delete('/google', [Admin\SearchEngineController::class, 'forgetGoogle'])->name('google.forget');
 });
 
 // Moderators may list products and approve/reject/suspend/unsuspend (the policy is the inner guard).

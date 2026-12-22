@@ -144,3 +144,12 @@ All optional. Keys and schedule are normally set under Admin → Blog → Settin
 | `BLOG_AI_MAX_OUTPUT_TOKENS` | `16000` | Output cap per call; also used to reserve budget. |
 | `BLOG_OPENAI_RPM` / `BLOG_ANTHROPIC_RPM` / `BLOG_GEMINI_RPM` | `20` / `20` / `10` | Calls per minute to each provider. |
 | `BLOG_PUBLISH_GAP_MINUTES` | `60` | Gap between overdue articles after downtime. |
+
+## Search engine submissions (config/indexing.php)
+
+Optional. Switches and keys are set under Admin → Search engines. See `docs/SEARCH_ENGINES.md`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SEARCH_ENGINES_EXTERNAL` | `true` with `APP_ENV=production`, else `false` | Allow real calls to Bing and Google. |
+| `INDEXNOW_ENDPOINT` | `https://api.indexnow.org/indexnow` | Where page addresses are sent. |

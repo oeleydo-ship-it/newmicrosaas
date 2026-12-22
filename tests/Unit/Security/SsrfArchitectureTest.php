@@ -26,6 +26,8 @@ const SSRF_ALLOWLIST = [
     'app/Http/Controllers/Auth/OAuthController.php' => 'Google and GitHub sign-in: every address is a constant (oauth2.googleapis.com, www.googleapis.com, github.com, api.github.com); the user only supplies the one-time code, in the request body',
     'app/Infrastructure/OpenAiSearchTranslator.php' => 'AI search: api.openai.com or the base URL a Super Admin configured; the visitor\'s text only travels in the JSON body',
     'app/Domain/Extraction/Screenshot/PublicFallbackScreenshotCapturer.php' => 'public screenshot services at constant hosts (apiflash, screenshotone, microlink, thum.io, wp.com); the user URL is only a parameter for them, after UrlNormalizer, DNS and IpGuard checks',
+    'app/Domain/Indexing/Services/IndexNowClient.php' => 'IndexNow (Bing): the address is fixed operator config (config/indexing.php), redirects are off, 20 s timeout; the site\'s own page addresses only travel in the JSON body',
+    'app/Domain/Indexing/Services/GoogleSearchConsole.php' => 'Google Search Console: hosts are constants (oauth2.googleapis.com, www.googleapis.com), the token address in a pasted key is ignored, redirects are off; the property and sitemap address are rawurlencoded path segments',
     'app/Infrastructure/OpenAiHttpClientFactory.php' => 'PSR-18 client with timeouts for the OpenAI SDK; destination is fixed by the SDK (api.openai.com), never user-supplied, and no user URL is ever passed to it',
 ];
 

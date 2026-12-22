@@ -31,4 +31,12 @@ Schedule::call(fn () => \App\Domain\SocialProof\Models\SocialProofEvent::query()
 // AI blog automation: one heartbeat a minute decides everything from the database (docs/BLOG_AUTOMATION.md).
 Schedule::command('blog:tick')->everyMinute()->onOneServer()->withoutOverlapping(5);
 Schedule::command('blog:prune')->dailyAt('04:40')->onOneServer();
+// Pages waiting to be announced to Bing and Google, first tries and retries alike (docs/SEARCH_ENGINES.md).
+Schedule::call(function () {
+    if (\App\Domain\Indexing\Models\SearchSubmission::query()->due()->exists()) {
+        \App\Domain\Indexing\Jobs\SendSearchSubmissions::dispatch();
+    }
+})->everyMinute()->name('indexing:send')->onOneServer();
+Schedule::call(fn () => \App\Domain\Indexing\Models\SearchSubmission::query()->where('status', '!=', 'pending')->where('created_at', '<', now()->subDays((int) config('indexing.keep_days')))->delete())
+    ->dailyAt('04:50')->name('indexing:prune')->onOneServer();
 Schedule::command('horizon:snapshot')->everyFiveMinutes()->onOneServer();

@@ -41,6 +41,7 @@ class ForumPost extends Model
             'is_automated' => 'boolean',
             'status_badges' => 'array',
             'hidden_at' => 'datetime',
+            'content_updated_at' => 'datetime',
         ];
     }
 

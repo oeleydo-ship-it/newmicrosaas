@@ -71,6 +71,7 @@ class Product extends Model
             'backlink_verified_at' => 'datetime',
             'dofollow_enabled' => 'boolean',
             'last_activity_at' => 'datetime',
+            'content_updated_at' => 'datetime',
         ];
     }
 

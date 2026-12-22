@@ -621,7 +621,7 @@ class ForumController extends Controller
                 'value' => 1,
             ]);
 
-            $post->increment('comments_count');
+            $post->increment('comments_count', 1, ['content_updated_at' => now()]); // a reply is new text on the page
         });
 
         return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Comment posted.', 'variant' => 'success']);
