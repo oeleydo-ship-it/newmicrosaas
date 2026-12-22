@@ -36,6 +36,14 @@ final class PlanFeatures
         return $this->for($product->owner_id ? User::query()->find($product->owner_id) : null);
     }
 
+    /** Social proof follows the verified owner's plan, or the submitter's while the listing is unclaimed. */
+    public function forSocialProof(Product $product): array
+    {
+        $managerId = $product->owner_id ?? $product->submitted_by;
+
+        return $this->for($managerId ? User::query()->find($managerId) : null);
+    }
+
     public function allows(?User $user, string $feature): bool
     {
         return (bool) ($this->for($user)[$feature] ?? false);

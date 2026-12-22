@@ -20,7 +20,7 @@ trait OwnsProducts
             ->where(fn ($q) => $q->where('owner_id', $user->id)->orWhereIn('id', $team))
             ->when($publishedOnly, fn ($q) => $q->where('status', ProductStatus::Published->value))
             ->orderBy('name')
-            ->get(['id', 'name', 'slug', 'website_url', 'status', 'owner_id', 'logo_path', 'updated_at']);
+            ->get(['id', 'name', 'slug', 'website_url', 'status', 'owner_id', 'submitted_by', 'logo_path', 'updated_at']);
     }
 
     protected function assertOwns(User $user, Product $product): void

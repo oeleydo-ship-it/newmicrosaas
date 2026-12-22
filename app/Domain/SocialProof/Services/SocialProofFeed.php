@@ -54,12 +54,12 @@ class SocialProofFeed
     private function build(SocialProofWidget $widget): ?array
     {
         $product = Product::query()->where('id', $widget->product_id)->where('status', 'published')
-            ->first(['id', 'name', 'slug', 'tagline', 'logo_path', 'votes_count', 'rating_avg', 'reviews_count', 'owner_id']);
+            ->first(['id', 'name', 'slug', 'tagline', 'logo_path', 'votes_count', 'rating_avg', 'reviews_count', 'owner_id', 'submitted_by']);
         if ($product === null) {
             return null;
         }
 
-        $plan = $this->features->forProduct($product);
+        $plan = $this->features->forSocialProof($product);
         $settings = WidgetSettings::effective((array) $widget->settings, $plan['social_proof_features'], (int) $plan['social_proof_messages_max']);
 
         $types = array_keys(array_filter(self::SOURCE_OF, fn ($source) => $settings['sources'][$source]));

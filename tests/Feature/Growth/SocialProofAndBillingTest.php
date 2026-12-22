@@ -227,6 +227,37 @@ it('lets only an owner switch social proof on and saves sanitized settings', fun
         ->and($saved['accent'])->toBe('#00AA00');
 });
 
+it('lets the submitter of an approved, unclaimed product use social proof on their own plan', function () {
+    $submitter = roleUser('user');
+    spSubscribe($submitter);
+    $product = spProduct($submitter, ['owner_id' => null, 'submitted_by' => $submitter->id]);
+    spProduct($submitter, ['owner_id' => null, 'submitted_by' => $submitter->id, 'status' => ProductStatus::Pending]);
+    spProduct(null, ['owner_id' => null, 'submitted_by' => roleUser('user')->id]);
+
+    $this->actingAs($submitter)->get('/owner/social-proof')->assertOk()->assertInertia(fn ($page) => $page
+        ->has('products', 1)
+        ->where('products.0.id', $product->id)
+        ->where('products.0.plan', 'owner_pro'));
+
+    $this->actingAs($submitter)->post("/owner/products/{$product->id}/social-proof")->assertSessionHasNoErrors();
+    $widget = SocialProofWidget::query()->where('product_id', $product->id)->firstOrFail();
+    expect($widget->enabled)->toBeTrue();
+
+    // The live embed follows the submitter's plan too (Pro removes the branding).
+    $script = $this->get("/sp/{$widget->public_key}.js")->assertOk()->getContent();
+    expect(spScriptData($script)['branded'])->toBeFalse();
+
+    $this->actingAs(roleUser('user'))->post("/owner/products/{$product->id}/social-proof")->assertForbidden();
+});
+
+it('hands social proof over from the submitter once a verified owner claims the product', function () {
+    $submitter = roleUser('user');
+    $product = spProduct(roleUser('user'), ['submitted_by' => $submitter->id]);
+
+    $this->actingAs($submitter)->get('/owner/social-proof')->assertInertia(fn ($page) => $page->has('products', 0));
+    $this->actingAs($submitter)->post("/owner/products/{$product->id}/social-proof")->assertForbidden();
+});
+
 it('caps custom messages at the plan allowance', function () {
     $owner = roleUser('user');
     spSubscribe($owner, 'starter'); // 3 messages

@@ -36,7 +36,7 @@ class SocialProofRecorder
                 if ($product === null) {
                     return;
                 }
-                $plan = $this->features->forProduct($product);
+                $plan = $this->features->forSocialProof($product);
                 $settings = WidgetSettings::effective((array) $widget->settings, $plan['social_proof_features'], (int) $plan['social_proof_messages_max']);
                 $source = SocialProofFeed::SOURCE_OF[$event->type] ?? null;
                 if (! $settings['realtime'] || $source === null || ! $settings['sources'][$source]) {

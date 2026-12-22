@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Owner;
 
 use App\Domain\Billing\Services\Monetization;
 use App\Domain\Billing\Services\PlanFeatures;
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\SocialProof\Features;
 use App\Domain\SocialProof\Models\SocialProofEvent;
@@ -12,9 +13,11 @@ use App\Domain\SocialProof\Services\SocialProofFeed;
 use App\Domain\SocialProof\Services\WidgetSettings;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Owner\Concerns\OwnsProducts;
+use App\Models\User;
 use App\Support\Realtime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -29,12 +32,12 @@ class SocialProofController extends Controller
 
     public function index(Request $request): Response
     {
-        $products = $this->ownedProducts($request->user(), publishedOnly: true);
+        $products = $this->manageableProducts($request->user());
         $widgets = SocialProofWidget::query()->whereIn('product_id', $products->pluck('id'))->get()->keyBy('product_id');
 
         return Inertia::render('Owner/SocialProof', [
             'products' => $products->map(function (Product $p) use ($widgets) {
-                $plan = $this->features->forProduct($p);
+                $plan = $this->features->forSocialProof($p);
                 /** @var SocialProofWidget|null $w */
                 $w = $widgets->get($p->id);
 
@@ -68,7 +71,7 @@ class SocialProofController extends Controller
 
     public function enable(Request $request, Product $product): RedirectResponse
     {
-        $this->assertOwns($request->user(), $product);
+        $this->assertManages($request->user(), $product);
         if (! $this->isPublished($product)) {
             return back()->withErrors(['social_proof' => 'Social proof is available once the listing is published.']);
         }
@@ -87,9 +90,9 @@ class SocialProofController extends Controller
 
     public function update(Request $request, Product $product): RedirectResponse
     {
-        $this->assertOwns($request->user(), $product);
+        $this->assertManages($request->user(), $product);
         $widget = SocialProofWidget::query()->where('product_id', $product->id)->firstOrFail();
-        $plan = $this->features->forProduct($product);
+        $plan = $this->features->forSocialProof($product);
 
         $data = $request->validate([
             'sources' => ['required', 'array'],
@@ -128,11 +131,38 @@ class SocialProofController extends Controller
 
     public function disable(Request $request, Product $product): RedirectResponse
     {
-        $this->assertOwns($request->user(), $product);
+        $this->assertManages($request->user(), $product);
         SocialProofWidget::query()->where('product_id', $product->id)->update(['enabled' => false, 'updated_at' => now()]);
         SocialProofFeed::forget($product->id);
 
         return back()->with('toast', ['id' => uniqid('t', true), 'message' => 'Social proof paused. The embed shows nothing until you switch it back on.', 'variant' => 'success']);
+    }
+
+    /**
+     * Published products the user owns, plus those they submitted that no verified owner has claimed yet
+     * (approval leaves owner_id empty; only a claim sets it).
+     *
+     * @return Collection<int, Product>
+     */
+    private function manageableProducts(User $user): Collection
+    {
+        $submitted = Product::query()
+            ->whereNull('owner_id')
+            ->where('submitted_by', $user->id)
+            ->where('status', ProductStatus::Published->value)
+            ->get(['id', 'name', 'slug', 'website_url', 'status', 'owner_id', 'submitted_by', 'logo_path', 'updated_at']);
+
+        return $this->ownedProducts($user, publishedOnly: true)->concat($submitted)->unique('id')
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
+    }
+
+    private function assertManages(User $user, Product $product): void
+    {
+        if ($product->owner_id === null && $product->submitted_by === $user->id) {
+            return;
+        }
+
+        $this->assertOwns($user, $product);
     }
 
     /** @return array{totals: array{views: int, impressions: int, clicks: int, ctr: float|null}, days: list<array{day: string, views: int, impressions: int, clicks: int}>} */
