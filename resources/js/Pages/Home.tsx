@@ -2,6 +2,7 @@ import { CategoryCardData } from '@/Components/domain/CategoryCard';
 import { ProductCardData } from '@/Components/domain/ProductCard';
 import { SponsoredCard, SponsoredSlot } from '@/Components/domain/SponsoredSlot';
 import { TrendingThread, TrendingThreads } from '@/Components/domain/TrendingThreads';
+import { Pagination, PaginationLink } from '@/Components/ui/Pagination';
 import { useBranding } from '@/Components/layout/Logo';
 import PublicLayout from '@/Layouts/PublicLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -37,6 +38,14 @@ interface Feed {
     topLastWeek?: ProductCardData[];
     recentlyUpdated?: ProductCardData[];
     categories: CategoryCardData[];
+}
+
+interface Listing {
+    data: ProductCardData[];
+    links: PaginationLink[];
+    from: number;
+    tab: 'today' | 'week' | 'updated';
+    category: string | null;
 }
 
 interface HomeStats {
@@ -75,6 +84,7 @@ interface HeroSponsor {
 
 interface Props {
     feed: Feed;
+    listing: Listing;
     stats?: HomeStats;
     seo?: HomeSeo;
     heroSponsor?: HeroSponsor | null;
@@ -286,10 +296,9 @@ function SidebarNewsletter() {
     );
 }
 
-export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLaunches = [], sponsored = [], trendingThreads = [] }: Props) {
+export default function Home({ feed, listing, stats, seo, heroSponsor = null, upcomingLaunches = [], sponsored = [], trendingThreads = [] }: Props) {
     const { name } = useBranding();
-    const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-    const [feedTab, setFeedTab] = useState<'today' | 'week' | 'updated'>('today');
+    const { data: visibleItems, tab: feedTab, category: selectedCategory } = listing;
     const [notifiedIds, setNotifiedIds] = useState<Record<number, boolean>>({});
 
     // Deterministic ranked feed ordered by Votes (10x) + Site Clicks (3x) + Views (1x) from backend.
@@ -307,16 +316,9 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
         return merged;
     }, [feed]);
 
-    const visibleItems = useMemo(() => {
-        const source =
-            feedTab === 'week'
-                ? (feed.topThisWeek ?? [])
-                : feedTab === 'updated' && (feed.recentlyUpdated?.length ?? 0) > 0
-                  ? (feed.recentlyUpdated ?? [])
-                  : allFeedItems;
-        if (!selectedCategory) return source.slice(0, 12);
-        return source.filter((p) => p.category?.slug === selectedCategory).slice(0, 12);
-    }, [allFeedItems, feed.recentlyUpdated, feed.topThisWeek, feedTab, selectedCategory]);
+    // Tabs and categories are filtered on the server, so the numbered pages cover every matching product.
+    const show = (tab: Listing['tab'], category: string | null) =>
+        router.get('/', { ...(tab !== 'today' && { list: tab }), ...(category && { category }) }, { preserveScroll: true, preserveState: true });
 
     // Trending Today sidebar: always display a ranked top 3 (today -> week -> all -> feed).
     const trendingItems = useMemo(() => {
@@ -483,7 +485,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                     <button
                                         key={cat.id}
                                         type="button"
-                                        onClick={() => setSelectedCategory(active ? null : cat.slug)}
+                                        onClick={() => show(feedTab, active ? null : cat.slug)}
                                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                                             active
                                                 ? 'border-primary bg-primary-soft text-primary'
@@ -511,7 +513,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
             <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8 xl:px-10">
                 <div className="grid grid-cols-1 border-x border-b border-border bg-surface lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_380px]">
                     {/* Left Column: Today's Feed */}
-                    <section aria-labelledby="today-feed-heading" className="min-w-0">
+                    <section id="products" aria-labelledby="today-feed-heading" className="min-w-0 scroll-mt-20">
                         {/* Names the feed for screen readers and keeps the outline h1 > h2 > h3 (the tabs are buttons). */}
                         <h2 id="today-feed-heading" className="sr-only">
                             {feedTab === 'week' ? 'Top products this week' : feedTab === 'updated' ? 'Recently updated products' : "Today's product launches"}
@@ -520,7 +522,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setFeedTab('today')}
+                                    onClick={() => show('today', selectedCategory)}
                                     className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
                                         feedTab === 'today'
                                             ? 'bg-primary-soft text-primary'
@@ -533,7 +535,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setFeedTab('week')}
+                                    onClick={() => show('week', selectedCategory)}
                                     className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
                                         feedTab === 'week'
                                             ? 'bg-primary-soft text-primary'
@@ -544,7 +546,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setFeedTab('updated')}
+                                    onClick={() => show('updated', selectedCategory)}
                                     className={`rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
                                         feedTab === 'updated'
                                             ? 'bg-primary-soft text-primary'
@@ -557,7 +559,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                             {selectedCategory && (
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedCategory(null)}
+                                    onClick={() => show(feedTab, null)}
                                     className="text-xs font-medium text-primary hover:underline"
                                 >
                                     Clear filter
@@ -575,7 +577,7 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                                     {selectedCategory && (
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedCategory(null)}
+                                            onClick={() => show(feedTab, null)}
                                             className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
                                         >
                                             Show all products
@@ -592,10 +594,11 @@ export default function Home({ feed, stats, seo, heroSponsor = null, upcomingLau
                         ) : (
                             <div className="divide-y divide-border">
                                 {visibleItems.map((product, idx) => (
-                                    <FeedRow key={product.id} product={product} rank={idx + 1} />
+                                    <FeedRow key={product.id} product={product} rank={listing.from + idx} />
                                 ))}
                             </div>
                         )}
+                        <Pagination links={listing.links} preserveScroll={false} className="border-t border-border px-4 py-5" />
                     </section>
 
                     {/* Right Sidebar */}

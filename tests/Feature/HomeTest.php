@@ -124,3 +124,44 @@ it('stores a relative logo url in the cached payload', function () {
 
     expect(HomeFeed::build()['recent'][0]['logo_url'])->toBe('/storage/logos/a.png');
 });
+
+it('pages through every published product with numbered links', function () {
+    foreach (range(1, 30) as $i) {
+        Product::factory()->published()->create(['votes_count' => $i]);
+    }
+    Product::factory()->create(['votes_count' => 99]); // not published
+
+    $ids = [];
+    foreach ([1 => 12, 2 => 12, 3 => 6] as $page => $size) {
+        $this->get("/?page={$page}")->assertOk()->assertInertia(function (Assert $p) use (&$ids, $page, $size) {
+            $p->has('listing.data', $size)->where('listing.from', ($page - 1) * 12 + 1)
+                ->has('listing.links', 5) // previous, 1, 2, 3, next
+                ->where("listing.links.{$page}.active", true)
+                ->where('listing.links.2.url', '/?page=2#products')
+                ->where('seo.canonical', $page === 1 ? url('/') : url('/').'?page='.$page);
+            $ids = [...$ids, ...array_column($p->toArray()['props']['listing']['data'], 'id')];
+        });
+    }
+
+    expect($ids)->toBe(HomeFeed::rankedOrder(HomeFeed::published())->pluck('id')->all());
+});
+
+it('shows the last page for a page past the end and the first for an invalid one', function (string $page, int $from) {
+    Product::factory()->published()->count(14)->create();
+
+    $this->get('/?page='.$page)->assertOk()->assertInertia(fn (Assert $p) => $p->where('listing.from', $from));
+})->with([['99', 13], ['9223372036854775807', 13], ['-3', 1], ['abc', 1]]);
+
+it('pages the tabs and categories over all matching products', function () {
+    $cat = Category::factory()->create();
+    $old = Product::factory()->published()->count(13)->create(['published_at' => now()->subMonths(2), 'iso_week' => null]);
+    $cat->products()->attach($old->pluck('id'));
+    $new = Product::factory()->published()->create(['published_at' => now(), 'last_activity_at' => now()->addMinute()]);
+
+    $this->get("/?category={$cat->slug}&page=2")->assertInertia(fn (Assert $p) => $p->has('listing.data', 1)
+        ->where('listing.links.1.url', "/?category={$cat->slug}&page=1#products"));
+    $this->get('/?list=week')->assertInertia(fn (Assert $p) => $p->has('listing.data', 1)->where('listing.data.0.id', $new->id));
+    $this->get('/?list=updated')->assertInertia(fn (Assert $p) => $p->where('listing.data.0.id', $new->id)
+        ->where('listing.links.2.url', '/?list=updated&page=2#products'));
+    $this->get('/?category=nope')->assertOk()->assertInertia(fn (Assert $p) => $p->has('listing.data', 0));
+});

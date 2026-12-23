@@ -17,7 +17,16 @@ function plainLabel(label: string): string {
 
 const base = 'inline-flex h-9 min-w-9 items-center justify-center rounded-md px-3 text-sm font-medium';
 
-export function Pagination({ links, className }: { links: PaginationLink[]; className?: string }) {
+export function Pagination({
+    links,
+    className,
+    preserveScroll = true,
+}: {
+    links: PaginationLink[];
+    className?: string;
+    /** false lets the browser jump to the link's #fragment (or the top of the page). */
+    preserveScroll?: boolean;
+}) {
     if (links.length <= 3) return null;
 
     return (
@@ -46,7 +55,7 @@ export function Pagination({ links, className }: { links: PaginationLink[]; clas
                     <Link
                         key={i}
                         href={link.url}
-                        preserveScroll
+                        preserveScroll={preserveScroll}
                         aria-label={label}
                         aria-current={link.active ? 'page' : undefined}
                         className={cn(

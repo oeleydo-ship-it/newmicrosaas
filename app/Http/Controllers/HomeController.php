@@ -21,7 +21,15 @@ class HomeController extends Controller
     {
         app(\App\Domain\Launch\Actions\ActivateScheduledLaunches::class)->syncDue();
 
-        $feed = self::withViewerVotes(HomeFeed::build(), $request);
+        $tab = in_array($request->query('list'), ['week', 'updated'], true) ? $request->query('list') : 'today';
+        $category = $request->query('category');
+        $category = is_string($category) && $category !== '' ? $category : null;
+        $page = filter_var($request->query('page'), FILTER_VALIDATE_INT) ?: 1;
+        $listing = HomeFeed::listing($tab, $category, $page);
+
+        $feed = self::withViewerVotes(HomeFeed::build() + ['listing' => $listing->items()], $request);
+        $listing->setCollection(collect($feed['listing']));
+        unset($feed['listing']);
 
         $meta = \Illuminate\Support\Facades\Cache::remember('home:meta:v1', 30, function () use ($feed) {
             $totalProducts = Product::query()
@@ -173,6 +181,13 @@ class HomeController extends Controller
 
         return Inertia::render('Home', [
             'feed' => $feed,
+            'listing' => [
+                'data' => $listing->items(),
+                'links' => $listing->linkCollection()->all(),
+                'from' => $listing->firstItem() ?? 0,
+                'tab' => $tab,
+                'category' => $category,
+            ],
             'stats' => [
                 'today_launches_count' => $todayLaunchesCount,
                 'total_products_count' => $totalProducts,
@@ -182,7 +197,10 @@ class HomeController extends Controller
                 'title' => $seoTitle,
                 'description' => $seoDescription,
                 'og_image' => $seoOgImage,
-                'canonical' => url('/'),
+                // Numbered pages of the full list are pages of their own; tabs and category filters point to the homepage.
+                'canonical' => $tab === 'today' && $category === null && $listing->currentPage() > 1
+                    ? url('/').'?page='.$listing->currentPage()
+                    : url('/'),
                 'item_list' => $itemList,
             ],
             'heroSponsor' => $heroSponsor,
@@ -208,13 +226,14 @@ class HomeController extends Controller
             'topThisWeek' => $feed['topThisWeek'] ?? [],
             'topLastWeek' => $feed['topLastWeek'] ?? [],
             'recentlyUpdated' => $feed['recentlyUpdated'] ?? [],
+            'listing' => $feed['listing'] ?? [],
         ];
         foreach ($feed['trending'] as $window => $cards) {
             $groups['trending.'.$window] = $cards;
         }
         $marked = ViewerVotes::markGroups($groups, $request->user());
 
-        foreach (['ranked', 'featured', 'todayLaunches', 'recent', 'topRated', 'topThisWeek', 'topLastWeek', 'recentlyUpdated'] as $k) {
+        foreach (['ranked', 'featured', 'todayLaunches', 'recent', 'topRated', 'topThisWeek', 'topLastWeek', 'recentlyUpdated', 'listing'] as $k) {
             $feed[$k] = $marked[$k];
         }
         foreach (array_keys($feed['trending']) as $window) {
