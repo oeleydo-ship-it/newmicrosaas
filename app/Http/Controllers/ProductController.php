@@ -19,6 +19,7 @@ use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Identity\Services\PublicIdentity;
 use App\Domain\Launch\Enums\LaunchStatus;
 use App\Support\Seo\SeoData;
+use App\Domain\Discovery\Services\AlternativeTools;
 use App\Support\Seo\StructuredData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -240,6 +241,9 @@ class ProductController extends Controller
                 'tech_stack' => array_values(array_filter((array) ($product->tech_stack ?? []))),
                 'indie_tags' => array_values(array_filter((array) ($product->indie_tags ?? []))),
                 'alternatives_to' => array_values(array_filter((array) ($product->alternatives_to ?? []))),
+                'alternative_links' => AlternativeTools::links((array) ($product->alternatives_to ?? [])),
+                // This product's own "Best X Alternatives" page, once other products name it.
+                'tool_page' => AlternativeTools::all()[$product->slug]['slug'] ?? null,
                 'is_unique' => (bool) $product->is_unique,
                 'uptime' => self::publicUptime($product),
                 'starting_price' => $product->starting_price,

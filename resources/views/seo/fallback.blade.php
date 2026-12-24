@@ -4,6 +4,9 @@
         @foreach (['/' => 'Home', '/products' => 'Products', '/categories' => 'Categories', '/alternatives' => 'Alternatives', '/launches' => 'Launches', '/collections' => 'Collections', '/blog' => 'Blog', '/forum' => 'Forum', '/tools' => 'Free tools'] as $url => $label)
             <a href="{{ $url }}">{{ $label }}</a>
         @endforeach
+        @foreach ($fallback['nav'] as $link)
+            <a href="{{ $link['url'] }}">{{ $link['name'] }}</a>
+        @endforeach
     </nav>
     <main class="max-w-3xl space-y-4 text-foreground">
         <h1 class="text-3xl font-semibold tracking-tight">{{ $fallback['heading'] }}</h1>
@@ -24,5 +27,22 @@
                 @endforeach
             </ul>
         @endif
+        @foreach ($fallback['groups'] as $title => $links)
+            <h2 class="pt-4 text-lg font-semibold">{{ $title }}</h2>
+            <ul class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+                @foreach ($links as $link)
+                    <li><a href="{{ $link['url'] }}">{{ $link['name'] }}</a></li>
+                @endforeach
+            </ul>
+        @endforeach
     </main>
+    <footer class="mt-12 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
+        @foreach ($fallback['footer'] as $title => $links)
+            <nav aria-label="{{ $title }}" class="flex flex-wrap gap-x-4 gap-y-2">
+                @foreach ($links as $link)
+                    <a href="{{ $link['url'] }}">{{ $link['name'] }}</a>
+                @endforeach
+            </nav>
+        @endforeach
+    </footer>
 </div>

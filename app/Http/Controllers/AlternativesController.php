@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Discovery\Services\AlternativesFinder;
+use App\Domain\Discovery\Services\AlternativeTools;
 use App\Support\Seo\PageTitle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,6 +37,8 @@ class AlternativesController extends Controller
 
         return Inertia::render('Products/AlternativesIndex', [
             'products' => $products,
+            // Every generated tool page, on the first page only.
+            'tools' => $products->currentPage() === 1 ? AlternativeTools::links(array_column(AlternativeTools::all(), 'name')) : [],
         ]);
     }
 
@@ -84,7 +87,7 @@ class AlternativesController extends Controller
      * Programmatic SEO route: /alternatives/{toolSlug} (e.g. /alternatives/notion, /alternatives/intercom).
      * Lists all published micro-SaaS alternatives tagged as replacing that tool with SoftwareApplication/ItemList JSON-LD.
      */
-    public function byTool(Request $request, string $toolSlug): Response
+    public function byTool(Request $request, string $toolSlug): Response|RedirectResponse
     {
         $slug = strtolower(trim($toolSlug));
         $allTagged = Product::query()
@@ -107,6 +110,11 @@ class AlternativesController extends Controller
                     break;
                 }
             }
+        }
+
+        // Product pages used to link "Copy.ai" as copy-ai; its page is copyai.
+        if ($matched->isEmpty() && ($known = AlternativeTools::sameNameSlug($slug)) !== null) {
+            return redirect("/alternatives/{$known}", 301);
         }
 
         // Also match if there's an actual published product with that slug via AlternativesFinder.
@@ -165,6 +173,7 @@ class AlternativesController extends Controller
         return Inertia::render('Products/AlternativeToTool', [
             'tool' => ['name' => $displayTool, 'slug' => $slug],
             'alternatives' => $cards,
+            'related_tools' => AlternativeTools::related($slug),
             'seo' => [
                 'title' => $title,
                 'description' => $description,

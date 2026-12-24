@@ -1,4 +1,5 @@
 import { ProductCard, ProductCardData } from '@/Components/domain/ProductCard';
+import { ToolLinks } from '@/Components/domain/ToolLinks';
 import { Button } from '@/Components/ui/Button';
 import { EmptyState } from '@/Components/ui/EmptyState';
 import PublicLayout from '@/Layouts/PublicLayout';
@@ -8,6 +9,7 @@ import { ArrowLeft, Layers } from 'lucide-react';
 interface Props {
     tool: { name: string; slug: string };
     alternatives: ProductCardData[];
+    related_tools: { name: string; slug: string }[];
     seo: {
         title: string;
         description: string;
@@ -16,7 +18,7 @@ interface Props {
     };
 }
 
-export default function AlternativeToTool({ tool, alternatives, seo }: Props) {
+export default function AlternativeToTool({ tool, alternatives, related_tools, seo }: Props) {
     return (
         <PublicLayout>
             <Head title={seo.title}>
@@ -62,6 +64,15 @@ export default function AlternativeToTool({ tool, alternatives, seo }: Props) {
                             <ProductCard key={p.id} product={p} />
                         ))}
                     </div>
+                )}
+
+                {related_tools.length > 0 && (
+                    <section aria-labelledby="related-tools" className="mt-12 border-t border-border pt-8">
+                        <h2 id="related-tools" className="mb-4 text-lg font-semibold">
+                            Related alternatives
+                        </h2>
+                        <ToolLinks tools={related_tools} />
+                    </section>
                 )}
             </div>
         </PublicLayout>

@@ -8,6 +8,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\Page;
 use App\Domain\Discovery\Models\ProductCollection;
+use App\Domain\Discovery\Services\AlternativeTools;
 use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
 use App\Domain\Forum\Support\ForumSeo;
@@ -18,7 +19,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 /**
  * Generates chunked XML sitemaps and a sitemap index under storage/app/sitemaps/.
@@ -295,33 +295,16 @@ class SitemapGenerator implements ShouldQueue
             });
 
         // 8. Programmatic "Alternative To" tool pages.
-        $altSlugs = [];
-        Product::query()
-            ->where('status', ProductStatus::Published->value)
-            ->whereNotNull('alternatives_to')
-            ->select(['alternatives_to', 'published_at', 'content_updated_at'])
-            ->get()
-            ->each(function (Product $p) use (&$altSlugs) {
-                foreach ((array) ($p->alternatives_to ?? []) as $tool) {
-                    $slug = Str::slug(trim((string) $tool));
-                    if ($slug !== '') {
-                        $ts = ($p->content_updated_at ?? $p->published_at)?->toAtomString();
-                        if (! isset($altSlugs[$slug]) || ($ts !== null && $ts > $altSlugs[$slug])) {
-                            $altSlugs[$slug] = $ts;
-                        }
-                    }
-                }
-            });
-        if ($altSlugs !== []) {
-            $altUrls = [];
-            foreach ($altSlugs as $slug => $lastmod) {
-                $altUrls[] = [
-                    'loc' => url("/alternatives/{$slug}"),
-                    'lastmod' => $lastmod,
-                    'changefreq' => 'weekly',
-                    'priority' => 0.5,
-                ];
-            }
+        $altUrls = [];
+        foreach (AlternativeTools::compute() as $tool) {
+            $altUrls[] = [
+                'loc' => url("/alternatives/{$tool['slug']}"),
+                'lastmod' => $tool['lastmod'],
+                'changefreq' => 'weekly',
+                'priority' => 0.5,
+            ];
+        }
+        if ($altUrls !== []) {
             $record('alternatives-1.xml', $altUrls);
         }
 

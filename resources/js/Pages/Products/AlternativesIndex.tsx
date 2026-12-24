@@ -1,3 +1,4 @@
+import { ToolLinks } from '@/Components/domain/ToolLinks';
 import { Badge } from '@/Components/ui/Badge';
 import { Card } from '@/Components/ui/Card';
 import { EmptyState } from '@/Components/ui/EmptyState';
@@ -17,9 +18,11 @@ interface ProductSummary {
 
 interface Props {
     products: { data: ProductSummary[]; links: PaginationLink[]; total: number };
+    /** Every tool with its own alternatives page; empty after the first page. */
+    tools: { name: string; slug: string }[];
 }
 
-export default function AlternativesIndex({ products }: Props) {
+export default function AlternativesIndex({ products, tools }: Props) {
     return (
         <PublicLayout>
             <Head title="AI &amp; SaaS Software Alternatives" />
@@ -81,6 +84,16 @@ export default function AlternativesIndex({ products }: Props) {
                 )}
 
                 <Pagination links={products.links} className="mt-6" />
+
+                {tools.length > 0 && (
+                    <section aria-labelledby="alternatives-by-tool" className="mt-12 border-t border-border pt-8">
+                        <h2 id="alternatives-by-tool" className="text-xl font-semibold tracking-tight">
+                            Alternatives by tool
+                        </h2>
+                        <p className="mb-5 mt-1 text-sm text-muted-foreground">Products in the directory that can replace a tool you already use.</p>
+                        <ToolLinks tools={tools} />
+                    </section>
+                )}
             </div>
         </PublicLayout>
     );

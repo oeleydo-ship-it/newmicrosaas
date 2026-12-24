@@ -47,6 +47,9 @@ interface ProductDetail extends ProductCardData {
     tech_stack?: string[];
     indie_tags?: string[];
     alternatives_to?: string[];
+    /** The "Best X Alternatives" pages of the tools above; the server owns the slugs. */
+    alternative_links?: { name: string; slug: string }[];
+    tool_page?: string | null;
     is_unique?: boolean;
     uptime?: { status: 'up' | 'down' | 'unknown'; uptime_30d: number | null; last_checked_at: string | null } | null;
     starting_price?: string | null;
@@ -547,22 +550,24 @@ export default function Show({
                                             </span>
                                         </div>
                                     )}
-                                    {(product.alternatives_to?.length ?? 0) > 0 && (
+                                    {(product.alternative_links?.length ?? 0) > 0 && (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-medium text-foreground/75">Alternative to:</span>
-                                            {(product.alternatives_to ?? []).map((tool) => {
-                                                const toolSlug = tool.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-                                                return (
-                                                    <Link
-                                                        key={tool}
-                                                        href={`/alternatives/${toolSlug}`}
-                                                        className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-medium text-foreground hover:border-primary hover:text-primary"
-                                                    >
-                                                        {tool}
-                                                    </Link>
-                                                );
-                                            })}
+                                            {(product.alternative_links ?? []).map((tool) => (
+                                                <Link
+                                                    key={tool.slug}
+                                                    href={`/alternatives/${tool.slug}`}
+                                                    className="rounded-full border border-border bg-surface px-2.5 py-0.5 font-medium text-foreground hover:border-primary hover:text-primary"
+                                                >
+                                                    {tool.name}
+                                                </Link>
+                                            ))}
                                         </div>
+                                    )}
+                                    {product.tool_page && (
+                                        <Link href={`/alternatives/${product.tool_page}`} className="inline-block font-medium text-primary hover:underline">
+                                            Best {product.name} alternatives
+                                        </Link>
                                     )}
                                     {(product.indie_tags?.length ?? 0) > 0 && (
                                         <div className="flex flex-wrap items-center gap-2">

@@ -2,6 +2,7 @@
 
 namespace App\Support\Seo;
 
+use App\Domain\Content\Services\FooterNavigation;
 use App\Domain\Forum\Support\ForumBody;
 use App\Support\Security\HtmlSanitizer;
 use Illuminate\Support\Str;
@@ -15,9 +16,18 @@ final class PageFallback
 {
     private const MAX_LINKS = 60;
 
+    /** The tools listed on /tools (freeTools in resources/js/lib/toolsApi.ts). */
+    private const TOOLS = [
+        ['name' => 'Uptime Checker', 'href' => '/tools/uptime-checker'],
+        ['name' => 'SEO Checker', 'href' => '/tools/seo-checker'],
+        ['name' => 'Site Scan', 'href' => '/tools/site-scan'],
+        ['name' => 'UTM Builder', 'href' => '/tools/utm-builder'],
+        ['name' => 'Color Contrast Checker', 'href' => '/tools/contrast-checker'],
+    ];
+
     /**
      * @param  array<string, mixed>  $page  the Inertia page object, with `seo_meta` resolved
-     * @return array{heading: string, intro: string, text: list<string>, html: string, links: list<array{name: string, url: string, note: string}>}|null null for pages without a public heading (dashboards, sign-in, admin)
+     * @return array{heading: string, intro: string, text: list<string>, html: string, links: list<array{name: string, url: string, note: string}>, groups: array<string, list<array{name: string, url: string}>>, nav: list<array{name: string, url: string}>, footer: array<string, list<array{name: string, url: string}>>}|null null for pages without a public heading (dashboards, sign-in, admin)
      */
     public static function forPage(array $page): ?array
     {
@@ -74,6 +84,9 @@ final class PageFallback
             'text' => array_values(array_filter(array_map(fn ($t) => trim((string) $t), $text))),
             'html' => $html,
             'links' => self::links($component, $get),
+            'groups' => self::groups($component, $get),
+            'nav' => self::named((array) $get('cms.nav_pages')),
+            'footer' => self::footer((array) $get('cms.footer_pages')),
         ];
     }
 
@@ -87,6 +100,81 @@ final class PageFallback
         return preg_replace('#<(/?)h1\b#i', '<$1h2', HtmlSanitizer::sanitize($content)) ?? '';
     }
 
+    /**
+     * The page's other internal links, by heading: page numbers, topics, generated pages. Every indexable page must be
+     * linked from somewhere in this HTML (tests/Feature/Seo/InternalLinkingTest.php crawls it).
+     *
+     * @return array<string, list<array{name: string, url: string}>>
+     */
+    private static function groups(string $component, callable $get): array
+    {
+        $groups = match ($component) {
+            'Home' => [
+                'Categories' => self::named((array) $get('feed.categories'), '/categories/'),
+                'More' => [['name' => 'Sponsor the newsletter', 'url' => '/newsletter/sponsor']],
+            ],
+            'Products/AlternativesIndex' => ['Alternatives by tool' => self::named((array) $get('tools'), '/alternatives/', ' alternatives')],
+            'Products/AlternativeToTool' => ['Related alternatives' => self::named((array) $get('related_tools'), '/alternatives/', ' alternatives')],
+            'Products/Show' => ['Alternative to' => self::named([
+                ...(array) $get('product.alternative_links'),
+                ...($get('product.tool_page') ? [['name' => 'Best '.$get('product.name').' alternatives', 'slug' => $get('product.tool_page')]] : []),
+            ], '/alternatives/')],
+            'Forum/Index' => ['Topics' => self::named((array) $get('topics'), '/forum/t/')],
+            default => [],
+        };
+
+        $list = match ($component) {
+            'Home' => 'listing',
+            'Products/Index', 'Categories/Show', 'Products/AlternativesIndex' => 'products',
+            'Products/Deals' => 'deals',
+            'Launches/Index' => 'launches',
+            'Collections/Index' => 'collections',
+            'Blog/Index', 'Forum/Index' => 'posts',
+            default => null,
+        };
+        $pages = [];
+        foreach ($list === null ? [] : (array) $get($list.'.links') as $link) {
+            if (is_string($link['url'] ?? null) && ctype_digit((string) ($link['label'] ?? ''))) {
+                $pages[] = ['name' => 'Page '.$link['label'], 'url' => SeoMeta::canonicalUrl($link['url'])];
+            }
+        }
+        if (count($pages) > 1) {
+            $groups['Pages'] = $pages;
+        }
+
+        return array_filter($groups);
+    }
+
+    /** The site footer, as SiteFooter.tsx shows it. @return array<string, list<array{name: string, url: string}>> */
+    private static function footer(array $pages): array
+    {
+        $columns = [];
+        foreach (app(FooterNavigation::class)->current()['columns'] as $column) {
+            $extra = array_filter($pages, fn ($p) => ($p['group'] ?? null) === $column['title']);
+            $columns[$column['title']] = [...$columns[$column['title']] ?? [], ...self::named([...$column['links'], ...$extra])];
+        }
+
+        return array_filter($columns);
+    }
+
+    /**
+     * @param  array<mixed>  $items  rows with a name or label, and an href or a slug under $base
+     * @return list<array{name: string, url: string}>
+     */
+    private static function named(array $items, string $base = '', string $suffix = ''): array
+    {
+        $links = [];
+        foreach ($items as $item) {
+            $name = trim((string) ($item['name'] ?? $item['label'] ?? ''));
+            $url = (string) ($item['href'] ?? (($item['slug'] ?? '') !== '' ? $base.$item['slug'] : ''));
+            if ($name !== '' && FooterNavigation::isSafeHref($url)) {
+                $links[$url] ??= ['name' => $name.$suffix, 'url' => $url];
+            }
+        }
+
+        return array_values($links);
+    }
+
     /** The items the page lists. @return list<array{name: string, url: string, note: string}> */
     private static function links(string $component, callable $get): array
     {
@@ -97,6 +185,7 @@ final class PageFallback
             'Products/Alternatives', 'Products/AlternativeToTool' => [$get('alternatives'), '/products/'],
             'Products/Deals' => [$get('deals.data'), '/products/'],
             'Products/Show' => [[...array_map(fn ($c) => ['name' => $c['name'], 'href' => '/categories/'.$c['slug']], (array) $get('product.categories')), ...(array) $get('similar')], '/products/'],
+            'Tools/Index' => [self::TOOLS, ''],
             'Launches/Index' => [array_map(fn ($l) => ['slug' => $l['slug'], 'name' => $l['product']['name'] ?? '', 'tagline' => $l['tagline'] ?? ''], (array) $get('launches.data')), '/launches/'],
             'Launches/Show' => [[$get('product')], '/products/'],
             'Categories/Index' => [$get('categories'), '/categories/'],
