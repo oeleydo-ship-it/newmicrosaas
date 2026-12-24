@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Phase 4 AI Search Visibility & Interactive Discovery:
- * - GET /llms.txt          -> Clean Markdown directory index for LLMs & answer engines
+ * - GET /llms.txt          -> The brand and its key pages for LLMs, hand-written in resources/llms.txt
+ * - GET /llms-full.txt     -> Clean Markdown directory index of the published products
  * - GET /api/v1/feed.json  -> Structured JSON catalog grouped by category
  * - GET /random            -> Redirects to a random published micro-SaaS product
  */
@@ -21,7 +22,12 @@ class DiscoveryFeedController extends Controller
 {
     public function llmsTxt(): Response
     {
-        $markdown = Cache::remember('discovery:llms_txt:v1', 900, function () {
+        return $this->markdown((string) file_get_contents(resource_path('llms.txt')));
+    }
+
+    public function llmsFullTxt(): Response
+    {
+        $markdown = Cache::remember('discovery:llms_full_txt:v1', 900, function () {
             $appName = (string) config('app.name', 'NewMicroSaaS');
             $siteUrl = rtrim(url('/'), '/');
             $grouped = $this->groupedProducts();
@@ -54,7 +60,12 @@ class DiscoveryFeedController extends Controller
             return implode("\n", $lines);
         });
 
-        return response($markdown, 200, [
+        return $this->markdown($markdown);
+    }
+
+    private function markdown(string $text): Response
+    {
+        return response($text, 200, [
             'Content-Type' => 'text/markdown; charset=utf-8',
             'Cache-Control' => 'public, max-age=900',
         ]);

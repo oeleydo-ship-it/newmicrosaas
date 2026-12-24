@@ -4,8 +4,8 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use Illuminate\Support\Facades\Cache;
 
-it('serves /llms.txt Markdown index, /api/v1/feed.json, /random redirect, /compare?ids=, and /deals', function () {
-    Cache::forget('discovery:llms_txt:v1');
+it('serves /llms.txt and /llms-full.txt Markdown, /api/v1/feed.json, /random redirect, /compare?ids=, and /deals', function () {
+    Cache::forget('discovery:llms_full_txt:v1');
     Cache::forget('discovery:json_feed:v1');
 
     $p1 = Product::factory()->create([
@@ -31,7 +31,17 @@ it('serves /llms.txt Markdown index, /api/v1/feed.json, /random redirect, /compa
     // 1. /llms.txt
     $llms = $this->get('/llms.txt')->assertOk();
     expect($llms->headers->get('Content-Type'))->toContain('text/markdown');
-    expect($llms->getContent())->toContain('DealSpark')->toContain('MetricFlow');
+    expect($llms->getContent())->toBe(file_get_contents(resource_path('llms.txt')))->toStartWith('# New Micro Saas');
+    // Every page it names exists.
+    preg_match_all('#https://newmicrosaas\.com(/[^)\s]*)#', $llms->getContent(), $m);
+    expect(count($m[1]))->toBe(17);
+    foreach ($m[1] as $path) {
+        $this->get($path)->assertOk();
+    }
+
+    $full = $this->get('/llms-full.txt')->assertOk();
+    expect($full->headers->get('Content-Type'))->toContain('text/markdown');
+    expect($full->getContent())->toContain('DealSpark')->toContain('MetricFlow');
 
     // 2. /api/v1/feed.json
     $this->getJson('/api/v1/feed.json')

@@ -51,6 +51,7 @@ Route::withoutMiddleware([
 ])->group(function () {
     Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
     Route::get('/llms.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsTxt'])->name('seo.llms');
+    Route::get('/llms-full.txt', [App\Http\Controllers\DiscoveryFeedController::class, 'llmsFullTxt'])->name('seo.llms-full');
     Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
     // IndexNow key file: proves to Bing that the announcements come from this site.
     Route::get('/{key}.txt', [SitemapController::class, 'indexNowKey'])->where('key', '[A-Za-z0-9-]{8,128}')->name('seo.indexnow');

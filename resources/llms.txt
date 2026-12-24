@@ -1,0 +1,29 @@
+# New Micro Saas
+
+> New Micro Saas is a curated directory and community platform for discovering newly launched AI and SaaS products. It combines product listings, category browsing, alternatives comparisons, launch voting, collections, deals and perks, a blog, a founder forum, and free tools, with an emphasis on honest reviews from real users.
+
+Industry: Software Directory & Discovery Platform
+Audience: Indie founders, solo builders, micro-SaaS creators, developers, startup teams, and software buyers seeking new AI and SaaS tools
+
+## Key Pages
+- [New Micro Saas — Discover & Launch the Best Micro-SaaS & AI Tools](https://newmicrosaas.com/): Discover newly launched AI and SaaS products in a curated directory, featuring honest reviews from real users.
+- [Community Forum for AI & SaaS Founders — NewMicroSaas](https://newmicrosaas.com/forum): Discuss AI tools, workflows, launches and feedback with founders and builders.
+- [Browse AI and SaaS products — NewMicroSaas](https://newmicrosaas.com/products): Discover and compare AI and SaaS products by category, pricing, and rating.
+- [Product Launches — NewMicroSaas](https://newmicrosaas.com/launches): See the AI and SaaS products launching now and coming up next, and vote for your favourites.
+- [AI & SaaS Software Categories — NewMicroSaas](https://newmicrosaas.com/categories): Browse AI and SaaS products by category, from CRM and marketing to developer tools and security.
+- [Deals & Perks — Micro-SaaS Discounts & Promo Codes](https://newmicrosaas.com/deals): Indie micro-SaaS promo codes, lifetime deals, and founder discounts from products in the directory.
+- [AI & SaaS Software Alternatives — NewMicroSaas](https://newmicrosaas.com/alternatives): Pick an AI or SaaS product and see similar tools, matched by category, tags and features.
+- [Curated AI & SaaS Product Collections — NewMicroSaas](https://newmicrosaas.com/collections): Curated lists of AI and SaaS products, put together by the community.
+- [Blog: AI & SaaS Guides and Comparisons — NewMicroSaas](https://newmicrosaas.com/blog): Guides, comparisons and product insights from the NewMicroSaas blog.
+- [Free website tools — NewMicroSaas](https://newmicrosaas.com/tools): Free tools for makers: uptime and SEO checks, a whole-site scan, a UTM campaign URL builder and a WCAG colour contrast checker.
+- [Website Uptime Checker: is it down? — NewMicroSaas](https://newmicrosaas.com/tools/uptime-checker): Free uptime checker: see instantly if a website is up or down, with HTTP status code and response time.
+- [Free SEO Checker: audit any page — NewMicroSaas](https://newmicrosaas.com/tools/seo-checker): Free SEO checker: more than 30 checks on titles, headings, indexing, speed, structured data and social cards, with a score and fixes.
+- [Free Website SEO Scanner: check your whole site](https://newmicrosaas.com/tools/site-scan): Scan up to 25 pages of your website for broken pages, duplicate titles, missing descriptions and more, and keep a private report.
+- [Free UTM Builder: campaign URL generator — NewMicroSaas](https://newmicrosaas.com/tools/utm-builder): Build campaign URLs with UTM parameters in your browser. Keeps your existing query string and copies the link in one click.
+- [Free WCAG Color Contrast Checker — NewMicroSaas](https://newmicrosaas.com/tools/contrast-checker): Check the contrast ratio between text and background colours against WCAG AA and AAA, right in your browser.
+
+## Sitemap
+- https://newmicrosaas.com/sitemap.xml
+
+## Optional
+- [Full product list](https://newmicrosaas.com/llms-full.txt): Published products by category, with pricing and website.
