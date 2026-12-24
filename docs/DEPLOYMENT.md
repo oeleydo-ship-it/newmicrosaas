@@ -67,14 +67,14 @@ Migration `2026_12_18_000500_billing_seo_and_social_proof` runs with `php artisa
 - **Social proof** (`/owner/social-proof`): 16 features, plan-gated server-side. Public endpoints `/sp/{key}.js`, `/sp/{key}/feed.json` (CORS `*`, cached 60 s) and `/sp/{key}/track` (CSRF-exempt beacon, throttled 60/min per IP). Activity older than 31 days is pruned daily.
 
 ## Server-side rendering (needed for SEO)
-Without it the HTML holds the head tags but no heading, text or links: crawlers that skip JavaScript see an empty page.
+Without it crawlers that skip JavaScript get a plain fallback (`App\Support\Seo\PageFallback`): the page's own `<h1>`, main text and links, but not the full page. With it they get exactly what visitors see.
 
 1. Node 22+ on the server. `npm ci && npm run build` builds the browser bundle and `bootstrap/ssr/ssr.js` (repeat on every deploy).
 2. Keep the renderer running under supervisor/systemd as the site user: `php artisan inertia:start-ssr` (listens on 127.0.0.1:13714; do not expose the port).
 3. `.env`: `INERTIA_SSR_ENABLED=true`, then `php artisan config:cache`.
 4. On each deploy, after the build: `php artisan inertia:stop-ssr` (supervisor starts it again with the new bundle).
 
-Check: `curl -s https://your-domain/ | grep -c "<h1"` prints 1. If the renderer is down, pages fall back to browser rendering by themselves.
+Check: `curl -s https://your-domain/ | grep -c "<h1"` prints 1 either way; `curl -s https://your-domain/ | grep -c data-server-fallback` prints 0 when the renderer answers and 1 when the fallback is in use.
 
 ## Response time
 A warm home page needs about 100 ms of PHP. If even `/tools` takes over a second, the server is reloading the framework on each request: enable OPcache for PHP-FPM and run `php artisan optimize` on every deploy.

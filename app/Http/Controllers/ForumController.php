@@ -248,8 +248,7 @@ class ForumController extends Controller
             return back()->withErrors(['body' => 'Your post triggered the community spam filter. Please revise and try again.'])->withInput();
         }
 
-        $baseSlug = Str::slug($validated['title']) ?: 'post';
-        $slug = Str::limit($baseSlug, 180, '').'-'.Str::lower(Str::random(6));
+        $slug = \App\Support\Seo\ShortSlug::random($validated['title'], 'post');
 
         $post = DB::transaction(function () use ($request, $validated, $slug) {
             $post = ForumPost::create([

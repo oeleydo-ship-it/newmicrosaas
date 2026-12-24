@@ -26,7 +26,7 @@ export default function Show({
 }) {
     return (
         <PublicLayout>
-            <Head title={`Best ${category.name} software`}>
+            <Head title={props.seo.title ?? category.name}>
                 {category.description && <meta head-key="description" name="description" content={category.description} />}
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">

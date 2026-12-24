@@ -22,7 +22,7 @@ interface Props {
 export default function AlternativesIndex({ products }: Props) {
     return (
         <PublicLayout>
-            <Head title="AI SaaS Alternatives" />
+            <Head title="AI &amp; SaaS Software Alternatives" />
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <header className="mb-8">
                     <h1 className="text-3xl font-semibold tracking-tight">Find Alternatives</h1>

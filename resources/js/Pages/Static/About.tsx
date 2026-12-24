@@ -5,7 +5,7 @@ import { Head, Link } from '@inertiajs/react';
 export default function About() {
     return (
         <PublicLayout>
-            <Head title="About" />
+            <Head title="About: AI &amp; SaaS product directory" />
             <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold tracking-tight">About AI SaaS Directory</h1>
                 <div className="mt-6 space-y-4 text-base leading-relaxed text-muted-foreground">

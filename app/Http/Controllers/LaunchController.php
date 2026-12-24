@@ -10,6 +10,7 @@ use App\Domain\Launch\Models\Launch;
 use App\Domain\Launch\Models\LaunchComment;
 use App\Domain\Launch\Models\LaunchRanking;
 use App\Domain\Launch\Services\LaunchSettings;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -157,7 +158,7 @@ class LaunchController extends Controller
 
         return Inertia::render('Launches/Show', [
             'seo' => [
-                'title' => "{$product->name} Launch ({$launch->launch_date->toDateString()})",
+                'title' => PageTitle::fit($product->name, 40)." Launch ({$launch->launch_date->toDateString()})",
                 'description' => $launch->tagline ?: $product->tagline ?: "{$product->name} on launch day: votes, comments and details.",
                 'canonical' => url("/launches/{$launch->slug}"),
             ],

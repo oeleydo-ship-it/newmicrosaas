@@ -12,7 +12,7 @@ it('gives pages without their own SEO data a title and description of their own'
 })->with([
     ['/tools/seo-checker', 'Free SEO Checker: audit any page'],
     ['/tools', 'Free website tools'],
-    ['/contact', 'Contact'],
+    ['/contact', 'Contact us: questions and feedback'],
     ['/login', 'Log in'],
 ]);
 
@@ -22,7 +22,8 @@ it('keeps the server titles equal to the titles the pages set themselves', funct
         if (preg_match('/<Head title="([^"]+)"/', $source, $m)) {
             expect(html_entity_decode($m[1]))->toBe($text['title'], $component);
         }
-        expect(mb_strlen($text['description']))->toBeLessThanOrEqual(160, $component);
+        expect(mb_strlen($text['description'] ?? ''))->toBeLessThanOrEqual(160, $component)
+            ->and(mb_strlen($text['title'] ?? ''))->toBeLessThanOrEqual(60, $component);
     }
 });
 

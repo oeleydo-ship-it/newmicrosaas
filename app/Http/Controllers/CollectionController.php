@@ -8,6 +8,7 @@ use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Discovery\Models\ProductCollection;
 use App\Domain\Identity\Services\PublicIdentity;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,10 +95,12 @@ class CollectionController extends Controller
                 'updated_at' => $collection->updated_at?->toIso8601String(),
             ],
             'products' => $cards,
-            'seo' => [
+            'seo' => array_filter([
+                'title' => PageTitle::extend(PageTitle::fit($collection->name), $collection->description ?: 'Curated AI & SaaS products'),
+                'description' => $collection->description,
                 'canonical' => url("/collections/{$collection->slug}"),
                 'noindex' => ! $collection->is_public,
-            ],
+            ], fn ($v) => $v !== null),
         ]);
     }
 

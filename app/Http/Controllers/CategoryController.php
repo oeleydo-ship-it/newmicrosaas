@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Queries\ProductDirectoryQuery;
+use App\Support\Seo\PageTitle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,7 +46,7 @@ class CategoryController extends Controller
         // An empty category is a thin page too.
         $props['seo']['noindex'] = array_diff_key($filters, ['category' => 1]) !== [] || $sort !== 'recent'
             || $props['products']->currentPage() > 1 || $props['products']->total() === 0;
-        $props['seo']['title'] = "Best {$category->name} software";
+        $props['seo']['title'] = PageTitle::fit("Best {$category->name} software");
         $props['seo']['description'] = $category->description ?: "Compare the best {$category->name} tools: features, pricing and community reviews.";
         $props['seo']['breadcrumbs'] = [
             ['name' => 'Home', 'url' => '/'],

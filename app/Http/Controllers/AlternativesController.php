@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
 use App\Domain\Community\Services\ViewerVotes;
 use App\Domain\Discovery\Services\AlternativesFinder;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,11 @@ class AlternativesController extends Controller
                 'categories' => $product->categories->map(fn ($c) => ['name' => $c->name, 'slug' => $c->slug])->values()->all(),
             ],
             'alternatives' => $cards,
-            'seo' => ['canonical' => url("/products/{$product->slug}/alternatives")],
+            'seo' => [
+                'title' => PageTitle::fit("Best {$product->name} Alternatives"),
+                'description' => "Compare the best alternatives to {$product->name}: features, pricing and community reviews.",
+                'canonical' => url("/products/{$product->slug}/alternatives"),
+            ],
         ]);
     }
 
@@ -122,7 +127,7 @@ class AlternativesController extends Controller
         );
 
         $canonical = url("/alternatives/{$slug}");
-        $title = "Best {$displayTool} Alternatives (".now()->year.") — Micro-SaaS Directory";
+        $title = PageTitle::fit("Best {$displayTool} Alternatives (".now()->year.')');
         $description = "Compare ".count($cards)." indie and micro-SaaS alternatives to {$displayTool}. Explore pricing, free tiers, tech stacks, and real user reviews.";
 
         $jsonLd = [

@@ -7,6 +7,7 @@ use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumTopic;
 use App\Domain\Forum\Models\ForumVote;
 use App\Models\User;
+use App\Support\Seo\ShortSlug;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -52,7 +53,7 @@ final class EnsureLaunchForumThread
             180,
             ''
         );
-        $slug = Str::limit(Str::slug("discuss-{$product->name}") ?: 'launch', 170, '').'-'.Str::lower(Str::random(6));
+        $slug = ShortSlug::random("discuss-{$product->name}", 'launch');
 
         $body = trim((string) ($product->description ?: $tagline ?: "Welcome to the official launch discussion for {$product->name}!"));
 

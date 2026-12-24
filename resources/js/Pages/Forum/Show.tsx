@@ -83,7 +83,7 @@ interface Props {
     allow_comments?: boolean;
     flag_reasons?: Record<string, string>;
     related?: RelatedLinks;
-    seo?: { breadcrumbs?: Crumb[] };
+    seo?: { title?: string; breadcrumbs?: Crumb[] };
 }
 
 type CommentSort = 'best' | 'new' | 'old';
@@ -445,7 +445,7 @@ export default function ForumShow({
 
     return (
         <PublicLayout>
-            <Head title={post.title} />
+            <Head title={seo?.title ?? post.title} />
 
             <ForumShell
                 left={<ForumLeftRail topics={topics} activeSlug={post.topic?.slug} sort={null} />}

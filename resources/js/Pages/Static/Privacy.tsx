@@ -4,7 +4,7 @@ import { Head } from '@inertiajs/react';
 export default function Privacy() {
     return (
         <PublicLayout>
-            <Head title="Privacy Policy" />
+            <Head title="Privacy Policy: how we use your data" />
             <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
                 <h1 className="text-3xl font-semibold tracking-tight">Privacy Policy</h1>
                 <div className="mt-6 space-y-4 text-sm leading-relaxed text-muted-foreground">

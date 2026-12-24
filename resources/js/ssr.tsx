@@ -1,3 +1,4 @@
+import type { SeoMeta } from '@/Components/seo/SeoHead';
 import { renderPage } from '@/Components/seo/renderPage';
 import { ToastProvider } from '@/Components/ui/Toast';
 import { withSiteName } from '@/lib/siteTitle';
@@ -10,9 +11,8 @@ import { route } from '../../vendor/tightenco/ziggy';
 const defaultAppName = import.meta.env.VITE_APP_NAME || 'NewMicroSaaS';
 
 createServer((page) => {
-    const settings = (page.props as { settings?: Record<string, unknown> })?.settings;
-    const siteName =
-        (typeof settings?.app_name === 'string' && settings.app_name.trim()) || defaultAppName;
+    // The name the server resolved (saved setting, else APP_NAME), as in the Blade head and window.__SITE_NAME__.
+    const siteName = (page.props as { seo_meta?: SeoMeta }).seo_meta?.og['og:site_name'] || defaultAppName;
 
     return createInertiaApp({
         page,

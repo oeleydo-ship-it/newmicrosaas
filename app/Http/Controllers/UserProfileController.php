@@ -10,6 +10,7 @@ use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Community\Models\Review;
 use App\Domain\Identity\Models\Profile;
 use App\Domain\Identity\Services\PublicIdentity;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -79,7 +80,7 @@ class UserProfileController extends Controller
             'products' => $products,
             'reviews' => $reviews,
             'seo' => [
-                'title' => "{$name} (@{$profile->username})",
+                'title' => PageTitle::extend(PageTitle::fit("{$name} (@{$profile->username})"), 'Community profile'),
                 'description' => $bio !== '' ? $bio : "{$name} on the community: products, reviews and discussions.",
                 'canonical' => url('/u/'.$profile->username),
                 'type' => 'profile',

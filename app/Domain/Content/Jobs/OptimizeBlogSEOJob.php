@@ -13,6 +13,7 @@ use App\Domain\Content\Models\BlogGenerationLog;
 use App\Domain\Content\Models\BlogGenerationRun;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Services\SeoAnalyzer;
+use App\Support\Seo\PageTitle;
 use Illuminate\Support\Str;
 
 /** Metadata, slug, taxonomy, FAQ and internal links. The result is saved on the draft in one step. */
@@ -37,7 +38,7 @@ class OptimizeBlogSEOJob extends BlogPipelineJob
         $title = $value('title', $post->title, 110);
         $post->fill([
             'title' => $title,
-            'meta_title' => $value('meta_title', $title, 65),
+            'meta_title' => PageTitle::fit($value('meta_title', $title, 110)),
             'meta_description' => $value('meta_description', $intro, 160),
             'excerpt' => $value('excerpt', $intro, 280),
             'category' => $this->category($brief, (string) ($seo['category'] ?? $post->category)),

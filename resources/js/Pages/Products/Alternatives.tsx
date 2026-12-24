@@ -22,13 +22,13 @@ interface Props {
         categories: { name: string; slug: string }[];
     };
     alternatives: AlternativeCard[];
-    seo: { canonical: string };
+    seo: { title: string; canonical: string };
 }
 
 export default function Alternatives({ product, alternatives, seo }: Props) {
     return (
         <PublicLayout>
-            <Head title={`Best ${product.name} Alternatives`}>
+            <Head title={seo.title}>
                 <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Presenters\ProductCardPresenter;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,7 +41,7 @@ class ComparisonController extends Controller
 
                     return Inertia::render('Compare/Show', [
                         'products' => $ordered,
-                        'seo' => ['canonical' => url('/compare?ids='.implode(',', $selected->pluck('id')->all()))],
+                        'seo' => self::compareSeo($ordered) + ['canonical' => url('/compare?ids='.implode(',', $selected->pluck('id')->all()))],
                     ]);
                 }
             }
@@ -106,8 +107,19 @@ class ComparisonController extends Controller
 
         return Inertia::render('Compare/Show', [
             'products' => $ordered,
-            'seo' => ['canonical' => url("/compare/{$canonicalParam}")],
+            'seo' => self::compareSeo($ordered) + ['canonical' => url("/compare/{$canonicalParam}")],
         ]);
+    }
+
+    /** @param  list<array<string, mixed>>  $products  @return array{title: string, description: string} */
+    private static function compareSeo(array $products): array
+    {
+        $names = implode(' vs ', array_column($products, 'name'));
+
+        return [
+            'title' => PageTitle::extend(PageTitle::fit("Compare {$names}"), 'Features, pricing and reviews'),
+            'description' => "{$names}: compare features, pricing and reviews side by side.",
+        ];
     }
 
     /** @return array<string, mixed> */

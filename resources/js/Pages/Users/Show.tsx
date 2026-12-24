@@ -46,7 +46,7 @@ interface Props {
     profile: ProfileData;
     reviews: { data: ProfileReview[]; links: PaginationLink[]; total: number } | null;
     products?: FounderProduct[];
-    seo: { canonical: string; noindex: boolean };
+    seo: { title: string; canonical: string; noindex: boolean };
 }
 
 function hostname(url: string): string {
@@ -60,7 +60,7 @@ function hostname(url: string): string {
 export default function Show({ profile, reviews, products = [], seo }: Props) {
     return (
         <PublicLayout>
-            <Head title={`${profile.name} (@${profile.username})`}>
+            <Head title={seo.title}>
                 <link head-key="canonical" rel="canonical" href={seo.canonical} />
                 {seo.noindex && <meta head-key="robots" name="robots" content="noindex, follow" />}
             </Head>

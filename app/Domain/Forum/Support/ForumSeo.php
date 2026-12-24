@@ -5,6 +5,7 @@ namespace App\Domain\Forum\Support;
 use App\Domain\Forum\Models\ForumComment;
 use App\Domain\Forum\Models\ForumPost;
 use App\Models\User;
+use App\Support\Seo\PageTitle;
 use App\Support\Seo\SeoMeta;
 use Illuminate\Support\Str;
 
@@ -41,7 +42,7 @@ final class ForumSeo
     public static function forFeed(?array $topic, int $page, int $total, bool $filtered): array
     {
         $path = $topic ? '/forum/t/'.$topic['slug'] : '/forum';
-        $title = $topic ? $topic['name'].' discussions' : 'Community Forum';
+        $title = $topic ? PageTitle::fit($topic['name'].' discussions') : 'Community Forum for AI & SaaS Founders';
         if ($page > 1) {
             $title .= " (page {$page})";
         }
@@ -81,7 +82,8 @@ final class ForumSeo
         $hasMedia = $image !== null || filled($post->video_url) || filled($post->link_url);
 
         return [
-            'title' => $post->title,
+            // The heading keeps the full title; threads opened with a long tagline are too long for search results.
+            'title' => PageTitle::extend(PageTitle::fit($post->title), ($post->topic?->name ?? 'Community').' discussion'),
             'description' => $text !== '' ? Str::limit($text, SeoMeta::DESCRIPTION_MAX - 1, '…') : 'A discussion in the community forum.',
             'canonical' => $canonical,
             'type' => 'article',

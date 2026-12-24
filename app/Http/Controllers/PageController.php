@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Content\Models\Page;
+use App\Support\Seo\PageTitle;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,6 +22,11 @@ class PageController extends Controller
 
     public function renderPage(Page $page): Response
     {
+        // About, privacy and terms fall back to the text of the built-in page they replace.
+        $summary = $page->excerpt ?: (config('page_seo')['Static/'.ucfirst($page->slug)]['description'] ?? null);
+        $metaTitle = PageTitle::extend(PageTitle::editorial($page->meta_title, $page->title), $summary);
+        $metaDescription = $page->meta_description ?: $summary;
+
         return Inertia::render('Cms/Show', [
             'page' => [
                 'id' => $page->id,
@@ -31,8 +37,8 @@ class PageController extends Controller
                 'updated_at' => $page->updated_at?->toIso8601String(),
                 'published_at' => $page->published_at?->toIso8601String(),
                 'seo' => [
-                    'meta_title' => $page->meta_title ?: $page->title,
-                    'meta_description' => $page->meta_description ?: $page->excerpt,
+                    'meta_title' => $metaTitle,
+                    'meta_description' => $metaDescription,
                     'meta_keywords' => $page->meta_keywords,
                     'canonical_url' => $page->canonical_url ?: url($page->publicUrl()),
                     'og_image_url' => $page->og_image_url,
@@ -40,8 +46,8 @@ class PageController extends Controller
                 ],
             ],
             'seo' => [
-                'title' => $page->meta_title ?: $page->title,
-                'description' => $page->meta_description ?: $page->excerpt,
+                'title' => $metaTitle,
+                'description' => $metaDescription,
                 'canonical' => $page->canonical_url ?: url($page->publicUrl()),
                 'noindex' => (bool) $page->noindex,
                 'image' => $page->og_image_url,

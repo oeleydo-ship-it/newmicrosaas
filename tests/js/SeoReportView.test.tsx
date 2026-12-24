@@ -46,6 +46,10 @@ describe('helpers', () => {
         expect(withSiteName('New Micro Saas — Tools', 'NewMicroSaaS')).toBe('New Micro Saas — Tools');
         expect(withSiteName('Pricing', 'NewMicroSaaS')).toBe('Pricing — NewMicroSaaS');
         expect(withSiteName('', 'NewMicroSaaS')).toBe('NewMicroSaaS');
+        // Left out when the title would pass 60 characters; "&amp;" counts as one.
+        expect(withSiteName('a'.repeat(45), 'NewMicroSaaS')).toBe(`${'a'.repeat(45)} — NewMicroSaaS`);
+        expect(withSiteName('a'.repeat(46), 'NewMicroSaaS')).toBe('a'.repeat(46));
+        expect(withSiteName(`${'a'.repeat(44)}&amp;`, 'NewMicroSaaS')).toBe(`${'a'.repeat(44)}&amp; — NewMicroSaaS`);
     });
 
     it('writes times the same way on the server and in every browser timezone', () => {

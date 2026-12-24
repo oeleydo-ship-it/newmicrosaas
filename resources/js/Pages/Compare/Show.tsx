@@ -24,7 +24,7 @@ interface ComparedProduct {
 
 interface Props {
     products: ComparedProduct[];
-    seo: { canonical: string };
+    seo: { title: string; canonical: string };
 }
 
 export default function CompareShow({ products, seo }: Props) {
@@ -32,7 +32,7 @@ export default function CompareShow({ products, seo }: Props) {
 
     return (
         <PublicLayout>
-            <Head title={`Compare ${title}`}>
+            <Head title={seo.title}>
                 <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">

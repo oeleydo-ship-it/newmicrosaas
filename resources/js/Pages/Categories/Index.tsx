@@ -7,7 +7,7 @@ import { Folder } from 'lucide-react';
 export default function Index({ categories, seo }: { categories: CategoryCardData[]; seo: { canonical: string } }) {
     return (
         <PublicLayout>
-            <Head title="Categories">
+            <Head title="AI &amp; SaaS Software Categories">
                 <link head-key="canonical" rel="canonical" href={seo.canonical} />
             </Head>
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">

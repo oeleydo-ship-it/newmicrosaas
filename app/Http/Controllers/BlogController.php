@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Content\Models\BlogCategory;
 use App\Domain\Content\Models\BlogPost;
 use App\Domain\Content\Models\BlogTag;
+use App\Support\Seo\PageTitle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -60,7 +61,7 @@ class BlogController extends Controller
                 ->orderByDesc('posts_count')->orderBy('name')->limit(20)->get()->map(fn (BlogTag $t) => ['name' => $t->name, 'slug' => $t->slug])->all(),
             // Category pages are real landing pages; thin tag and empty pages stay out of the index.
             'seo' => array_filter([
-                'title' => match (true) { $category !== '' => "{$category} articles", $tagName !== null => "Articles tagged {$tagName}", default => 'Blog' },
+                'title' => match (true) { $category !== '' => PageTitle::fit("{$category} articles and guides"), $tagName !== null => "Articles tagged {$tagName}", default => 'Blog: AI & SaaS Guides and Comparisons' },
                 'description' => ($category !== '' ? BlogCategory::query()->where('name', $category)->value('description') : null)
                     ?: ($category !== '' ? "Guides and articles about {$category} from the ".config('app.name').' blog.' : 'Guides, comparisons and product insights from the '.config('app.name').' blog.'),
                 'noindex' => $search !== '' || $tag !== '' || ($category !== '' && $posts->total() === 0) ?: null,
@@ -83,13 +84,13 @@ class BlogController extends Controller
         $related = $this->related($post);
 
         $canonical = $post->canonical_url ?: url('/blog/'.$post->slug);
-        $metaTitle = $post->meta_title ?: $post->title;
+        $metaTitle = PageTitle::extend(PageTitle::editorial($post->meta_title, $post->title), $post->excerpt);
         $metaDescription = $post->meta_description ?: ($post->excerpt ?: '');
 
         $jsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'BlogPosting',
-            'headline' => $metaTitle,
+            'headline' => $post->title,
             'description' => $metaDescription,
             'url' => $canonical,
             'datePublished' => ($post->published_at ?? $post->created_at)?->toIso8601String(),

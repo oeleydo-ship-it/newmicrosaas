@@ -15,11 +15,11 @@ it('provides title, description, canonical and OpenGraph metadata on product pag
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('Products/Show')
-            ->where('seo.title', 'Orbit AI')
+            ->where('seo.title', 'Orbit AI — Fast workflow automation for teams')
             ->where('seo.description', 'Fast workflow automation for teams')
             ->where('seo.canonical', url('/products/orbit-ai'))
             ->where('seo.noindex', false)
-            ->where('seo.og.title', 'Orbit AI')
+            ->where('seo.og.title', 'Orbit AI — Fast workflow automation for teams')
             ->where('seo.og.description', 'Fast workflow automation for teams')
             ->where('seo.og.url', url('/products/orbit-ai'))
             ->where('seo.og.type', 'website'));

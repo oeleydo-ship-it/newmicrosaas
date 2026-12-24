@@ -7,9 +7,9 @@ use App\Domain\Forum\Models\ForumPost;
 use App\Domain\Forum\Models\ForumVote;
 use App\Domain\Forum\Services\TrendingThreads;
 use App\Models\User;
+use App\Support\Seo\ShortSlug;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /** Posts a checked thread, exactly once per run. */
 class PublishAutomatedThread
@@ -24,7 +24,7 @@ class PublishAutomatedThread
             if (BlogGenerationRun::query()->active()->lockForUpdate()->find($run->id) === null) {
                 return null;
             }
-            $post = new ForumPost($thread + ['user_id' => $author->id, 'slug' => Str::limit(Str::slug($thread['title']) ?: 'post', 180, '').'-'.Str::lower(Str::random(6)), 'status_badges' => [], 'score' => 1]);
+            $post = new ForumPost($thread + ['user_id' => $author->id, 'slug' => ShortSlug::random($thread['title'], 'post'), 'status_badges' => [], 'score' => 1]);
             $post->forceFill(['is_automated' => true])->save();
             // Like every post on the forum, it starts with its author's own vote.
             ForumVote::query()->create(['post_id' => $post->id, 'user_id' => $author->id, 'value' => 1]);

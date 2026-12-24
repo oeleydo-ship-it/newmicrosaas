@@ -58,6 +58,7 @@
         $__inertiaSsrDispatched = true;
         $__inertiaSsrResponse = app(\Inertia\Ssr\Gateway::class)->dispatch($page);
     }
+    $fallback = $__inertiaSsrResponse ? null : \App\Support\Seo\PageFallback::forPage($page);
 
     $schemaGraph = [
         [
@@ -203,7 +204,12 @@
             <!-- End Google Tag Manager (noscript) -->
         @endif
 
-        @inertia
+        {{-- No server renderer: the same mount element as @inertia, with the page's heading, text and links inside it. --}}
+        @if ($fallback !== null)
+            <div id="app" data-page="{{ json_encode($page) }}">@include('seo.fallback')</div>
+        @else
+            @inertia
+        @endif
 
         @if (trim($customBodyScripts) !== '')
             {!! $customBodyScripts !!}

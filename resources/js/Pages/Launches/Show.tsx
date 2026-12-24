@@ -58,6 +58,7 @@ interface Props {
     };
     comments: CommentNode[];
     timezone: string;
+    seo: { title: string };
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -270,7 +271,7 @@ function CommentCard({
     );
 }
 
-export default function Show({ launch, product, comments, timezone }: Props) {
+export default function Show({ launch, product, comments, timezone, seo }: Props) {
     const { auth } = usePage<PageProps>().props;
     const commentForm = useForm({ body: '' });
 
@@ -284,7 +285,7 @@ export default function Show({ launch, product, comments, timezone }: Props) {
 
     return (
         <PublicLayout>
-            <Head title={`${product.name} Launch (${launch.launch_date})`} />
+            <Head title={seo.title} />
             <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
                 <AdminFlash />
                 <div className="mb-4 text-sm text-muted-foreground">

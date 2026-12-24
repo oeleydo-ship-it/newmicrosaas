@@ -13,7 +13,11 @@ final class SeoData
     /** @return array<string, mixed> */
     public static function forProduct(Product $product, string $canonical): array
     {
-        $title = $product->name;
+        // The bare name says little in search results: add the tagline, or what the page holds.
+        $category = $product->categories->first()?->name;
+        $contents = $category ? "{$category} software: pricing, features and reviews" : 'Pricing, features and reviews';
+        $title = PageTitle::describe($product->name, trim((string) $product->tagline) ?: $contents);
+        $title = PageTitle::extend($title, $contents);
         $description = trim((string) ($product->tagline ?: mb_strimwidth((string) ($product->description ?? ''), 0, 160, '…')));
         if ($description === '') {
             $description = "Discover {$product->name} on AI SaaS Directory.";

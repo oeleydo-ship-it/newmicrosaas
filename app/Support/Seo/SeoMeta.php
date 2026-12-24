@@ -230,7 +230,10 @@ final class SeoMeta
         ];
     }
 
-    /** Same rule as the client withSiteName() in lib/siteTitle.ts, so server and client titles match. */
+    /**
+     * Appends the site name when the title lacks it and still fits in PageTitle::MAX characters. Same rule as the
+     * client withSiteName() in lib/siteTitle.ts, so server and client titles match.
+     */
     public static function withSiteName(string $title, string $siteName): string
     {
         if ($title === '') {
@@ -241,7 +244,12 @@ final class SeoMeta
         $bare = fn (string $s): string => (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($s));
         $name = $bare($siteName);
 
-        return $name !== '' && str_contains($bare($title), $name) ? $title : $title.' — '.$siteName;
+        if ($name !== '' && str_contains($bare($title), $name)) {
+            return $title;
+        }
+        $full = $title.' — '.$siteName;
+
+        return mb_strlen($full) > PageTitle::MAX ? $title : $full;
     }
 
     /** @return list<array<string, mixed>> */

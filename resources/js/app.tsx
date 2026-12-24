@@ -28,7 +28,8 @@ createInertiaApp({
         );
         // Server-rendered markup (Inertia SSR) is present: hydrate it instead of
         // wiping it. import.meta.env.SSR is always false in the client bundle.
-        if (el.hasChildNodes()) {
+        // The plain Blade fallback (views/seo/fallback) is not React markup: render() replaces it.
+        if (el.hasChildNodes() && !el.querySelector(':scope > [data-server-fallback]')) {
             hydrateRoot(el, tree);
             return;
         }

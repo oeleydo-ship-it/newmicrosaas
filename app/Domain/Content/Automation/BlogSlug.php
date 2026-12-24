@@ -3,6 +3,7 @@
 namespace App\Domain\Content\Automation;
 
 use App\Domain\Content\Models\BlogPost;
+use App\Support\Seo\ShortSlug;
 use Illuminate\Support\Str;
 
 final class BlogSlug
@@ -10,7 +11,7 @@ final class BlogSlug
     /** A free slug; deleted posts keep theirs. The unique index settles a race, and the job then tries again. */
     public static function unique(string $text, ?int $exceptPost = null): string
     {
-        $base = rtrim(Str::limit(Str::slug($text) ?: 'article-'.Str::lower(Str::random(6)), 100, ''), '-');
+        $base = ShortSlug::from($text, 'article-'.Str::lower(Str::random(6)));
         $slug = $base;
         for ($i = 2; BlogPost::withTrashed()->where('slug', $slug)->when($exceptPost, fn ($q) => $q->whereKeyNot($exceptPost))->exists(); $i++) {
             $slug = "{$base}-{$i}";

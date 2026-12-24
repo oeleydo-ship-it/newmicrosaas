@@ -34,7 +34,7 @@ export default function Pricing({ plans, sponsored, feature_catalog, monetizatio
 
     return (
         <PublicLayout>
-            <Head title="Pricing">
+            <Head title="Pricing: plans for product makers">
                 <meta
                     head-key="description"
                     name="description"

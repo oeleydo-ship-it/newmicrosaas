@@ -25,13 +25,13 @@ interface Props {
         updated_at: string | null;
     };
     products: CollectionProduct[];
-    seo: { canonical: string; noindex: boolean };
+    seo: { title: string; canonical: string; noindex: boolean };
 }
 
 export default function CollectionShow({ collection, products, seo }: Props) {
     return (
         <PublicLayout>
-            <Head title={collection.name}>
+            <Head title={seo.title}>
                 <link head-key="canonical" rel="canonical" href={seo.canonical} />
                 {seo.noindex && <meta head-key="robots" name="robots" content="noindex, follow" />}
             </Head>
